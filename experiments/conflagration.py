@@ -18,7 +18,10 @@ def validate_controls(config):
         'density_floor','noise_scale','noise_speed','height_irregularity','detail_count','detail_size_variation',
         'smoke_scatter_density','smoke_absorption_density','smoke_color','smoke_radius_gain','layer_absorption_density',
         'light_volume_gain','fire_light_energy'}
-    if set(p)!=required:raise ValueError('Missing/unused conflagration parameter')
+    optional={'smoke_density_floor','fire_top_emission_floor','body_top_softness'}
+    if not required<=set(p) or set(p)-required-optional:raise ValueError('Missing/unused conflagration parameter')
+    for name in optional & set(p):
+        if not 0<=finite(p[name])<=1:raise ValueError('Invalid volume edge control: '+name)
     for name in required-{'detail_count','smoke_color'}:
         if not 0<finite(p[name])<=100:raise ValueError('Invalid conflagration control: '+name)
     if type(p['detail_count']) is not int or not 1<=p['detail_count']<=16:raise ValueError('Detail budget must be <=16')

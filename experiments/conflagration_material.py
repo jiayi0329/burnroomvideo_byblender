@@ -28,10 +28,12 @@ def build_material(bpy,name,config,kind):
     fine=node('ShaderNodeTexNoise','CF_FineNoise');fine.noise_dimensions='4D'
     fine.inputs['Scale'].default_value=p['noise_scale']*2.31;fine.inputs['Detail'].default_value=2
     links.new(flow.outputs[0],fine.inputs['Vector'])
-    mask=math_node('MULTIPLY',noise.outputs['Fac'],1-p['density_floor'])
+    floor=p.get('smoke_density_floor',p['density_floor']) if kind in ('smoke','layer') else p['density_floor']
+    material['density_mask_floor']=floor
+    mask=math_node('MULTIPLY',noise.outputs['Fac'],1-floor)
     # A positive interior density floor supplies a connected body; emission is
     # separately broken by finer moving noise, rather than a solid orange block.
-    mask=math_node('ADD',mask,p['density_floor'])
+    mask=math_node('ADD',mask,floor)
     density=node('ShaderNodeValue','DensityEnvelope').outputs[0]
     controls={'density':density}
     if kind in ('smoke','layer'):
@@ -54,7 +56,13 @@ def build_material(bpy,name,config,kind):
         generated=node('ShaderNodeTexCoord');height=node('ShaderNodeSeparateXYZ')
         links.new(generated.outputs['Generated'],height.inputs[0])
         fade=math_node('SUBTRACT',1,height.outputs['Z'])
-        selector=math_node('MULTIPLY',fade,noise.outputs['Fac'])
+        softness=p.get('body_top_softness',0)
+        opacity=math_node('ADD',math_node('MULTIPLY',fade,softness),1-softness)
+        links.new(math_node('MULTIPLY',math_node('MULTIPLY',mask,density),opacity),volume.inputs['Density'])
+        floor_emission=p.get('fire_top_emission_floor',0)
+        material['fire_top_emission_floor']=floor_emission;material['body_top_softness']=softness
+        emission_fade=math_node('ADD',math_node('MULTIPLY',fade,1-floor_emission),floor_emission)
+        selector=math_node('MULTIPLY',emission_fade,noise.outputs['Fac'])
         colors=node('ShaderNodeValToRGB','CF_R3Colors')
         entries=colors.color_ramp.elements;entries[0].position=0;entries[1].position=.9
         entries[0].color=style['art']['flame']['colors'][0];entries[1].color=style['art']['flame']['colors'][3]
@@ -62,7 +70,7 @@ def build_material(bpy,name,config,kind):
         links.new(selector,colors.inputs['Fac']);links.new(colors.outputs['Color'],volume.inputs['Emission Color'])
         emission=node('ShaderNodeValue','EmissionEnvelope').outputs[0];controls['emission']=emission
         ribbons=math_node('MULTIPLY',noise.outputs['Fac'],fine.outputs['Fac'])
-        links.new(math_node('MULTIPLY',math_node('MULTIPLY',ribbons,fade),emission),volume.inputs['Emission Strength'])
+        links.new(math_node('MULTIPLY',math_node('MULTIPLY',ribbons,emission_fade),emission),volume.inputs['Emission Strength'])
         links.new(volume.outputs['Volume'],out.inputs['Volume'])
     material['kind']=kind;material['representation']='continuous_shared_space_extinction_or_fire'
     return material,controls
@@ -89,6 +97,7 @@ def material_settings(material):
             'volume_output_connected':any(n.inputs['Volume'].is_linked for n in nodes if n.bl_idname=='ShaderNodeOutputMaterial'),
             'noise_scale':nodes['CF_Noise'].inputs['Scale'].default_value,
             'node_types':[n.bl_idname for n in nodes]}
+    result.update({k:material.get(k) for k in ('density_mask_floor','fire_top_emission_floor','body_top_softness')})
     for label in ('AbsorptionEnvelope','EmissionEnvelope'):
         if nodes.get(label):result[label]=nodes[label].outputs[0].default_value
     if nodes.get('CF_DarkScatter'):result['scatter_color']=list(nodes['CF_DarkScatter'].inputs['Color'].default_value)

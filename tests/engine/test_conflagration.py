@@ -93,3 +93,18 @@ class ConflagrationTests(unittest.TestCase):
             self.assertEqual(controls['absorption'].default_value,3.2 if kind=='smoke' else 2.6)
         events=[json.loads(line) for p in Path(self.temp.name).glob('*.jsonl') for line in p.read_text().splitlines()]
         self.assertTrue(all(e['trace_id']=='conflagration-test' for e in events))
+
+    def test_v07_soft_edges_and_separate_smoke_floor_keep_geometry_unchanged(self):
+        before=geometry(self.field,self.ring,self.c,9)
+        self.c=json.loads((ROOT/'configs/experiments/room8_continuous_a_v07.json').read_text())
+        self.assertFalse(self.c['render_authorized'])
+        self.assertEqual(geometry(self.field,self.ring,self.c,9),before)
+        mat,controls,nodes=self.shader('body');update_material(mat,controls,self.c,'body',9)
+        self.assertEqual(controls['density'].default_value,1.1)
+        assignments={call.args[0]:call.args[1] for call in mat.__setitem__.call_args_list}
+        self.assertEqual(assignments['density_mask_floor'],.25);self.assertEqual(assignments['fire_top_emission_floor'],.3)
+        self.assertEqual(assignments['body_top_softness'],.9)
+        mat,controls,nodes=self.shader('smoke');update_material(mat,controls,self.c,'smoke',9)
+        assignments={call.args[0]:call.args[1] for call in mat.__setitem__.call_args_list}
+        self.assertEqual(assignments['density_mask_floor'],.04)
+        self.assertEqual(controls['absorption'].default_value,.85)

@@ -6,7 +6,7 @@
 
 ## 先看这里
 
-2026-11-24当前方向：A连续火灾视觉验证优先，B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。新增独立CPU连续场实验，尚无新火烟渲染结果；A1静态证据、空间假设与测试限制见[项目状态](docs/PROJECT_STATUS.md)。既有网页/R3/V1与安全机制保留，不因旧网页冲刺排期提前集成。
+2026-11-27当前方向：A连续火灾视觉验证优先，B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。V06 only-fire/only-smoke已真实渲染但视觉未通过，V07材质修正仅离线验证；详见[专项记录](docs/rendering/conflagration_review.md)。既有网页/R3/V1与安全机制保留，不提前集成。
 
 | 想了解什么 | 文档 |
 | --- | --- |
@@ -93,7 +93,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **247** 个文件。
+清单共 **248** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（11份，不在生产R3保护清单/部署包）</summary>
@@ -107,7 +107,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/visual_composition.py](experiments/visual_composition.py) | 连续支持上的不规则R3火舌簇、卷曲烟柱及活动边界适配 | CPU，视觉待实测 |
 | [experiments/visual_review.py](experiments/visual_review.py) | A—E对照配置与正交构图拟合 | CPU，不授权渲染 |
 | [experiments/conflagration.py](experiments/conflagration.py) | 连续大火主体高度场、平滑阶段及稀疏表面细节 | CPU，视觉待实测 |
-| [experiments/conflagration_material.py](experiments/conflagration_material.py) | 共享空间火体、消光主导黑烟与逐时材质检查 | Blender专用，尚未GPU验收 |
+| [experiments/conflagration_material.py](experiments/conflagration_material.py) | 共享空间火体、消光主导黑烟与逐时材质检查 | V06已执行未视觉通过，V07待渲染 |
 | [experiments/blender_visual.py](experiments/blender_visual.py) | 独立Blender集合、材质/屋顶/相机和绝对时间适配 | 尚未Blender视觉验收 |
 | [experiments/run_visual.py](experiments/run_visual.py) | 默认CPU计划；后续独立批准后复用GPU锁的关键帧入口 | 不接生产API |
 | [experiments/blender_worker.py](experiments/blender_worker.py) | 继承锁与指纹/NVIDIA检查的独立关键帧worker | 禁止直接绕过启动器 |
@@ -269,7 +269,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（10份）</summary>
+<summary>configs：公共预设与实验配置（11份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -278,7 +278,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v03.json](configs/experiments/room8_continuous_a_v03.json) | 冻结R3材质节点适配、先烟/低位蔓延/持续大火阶段、独立背景对照 | 仅离线验证，渲染授权关闭 |
 | [configs/experiments/room8_continuous_a_v04.json](configs/experiments/room8_continuous_a_v04.json) | 12秒假设情景脚本、4秒切正式V1总览、阶段及范围计算 | 仅离线验证，渲染授权关闭 |
 | [configs/experiments/room8_continuous_a_v05.json](configs/experiments/room8_continuous_a_v05.json) | 加速假设传播、实际R3火舌/烟柱、三机位；已完成独立获批D模式四帧 | 整体视觉未通过，默认授权关闭 |
-| [configs/experiments/room8_continuous_a_v06.json](configs/experiments/room8_continuous_a_v06.json) | 独立连续大火体、初期可见强度、稀疏细节与黑烟消光控制 | 未渲染，授权关闭 |
+| [configs/experiments/room8_continuous_a_v06.json](configs/experiments/room8_continuous_a_v06.json) | 独立连续大火体、稀疏细节与黑烟消光；已完成B9/C9 | 视觉未通过，默认授权关闭 |
+| [configs/experiments/room8_continuous_a_v07.json](configs/experiments/room8_continuous_a_v07.json) | 基于B/C实图软化暗顶与烟雾不透光问题，同几何/机位/质量对照 | 仅离线验证，授权关闭 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -399,7 +400,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/README.md](docs/README.md) | 当前需求、架构、状态、指南与归档的阅读索引 | 文档/约束 |
 | [docs/RELEASES.md](docs/RELEASES.md) | Room8 V1固定资产/任务/配置/视频/性能/缺失项；原运行路径保持历史含义 | 文档/约束 |
 | [docs/rendering/continuous_visual_review.md](docs/rendering/continuous_visual_review.md) | A2三帧根因、V04/V05参数、允许视觉域、对照及四帧审核边界 | 视觉未验收，不授权GPU |
-| [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06连续大火专项根因、参数连接、离线范围与后续五帧候选 | 尚无V06图片，不授权GPU |
+| [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06分项实图结论、V07局部修正与后续验收边界 | combined暂停，不授权追加GPU |
 | [docs/database.md](docs/database.md) | PostgreSQL当前路径、真实导入前备份/预览/人工关系/幂等与恢复计划 | 文档/约束 |
 | [docs/rendering/animation.md](docs/rendering/animation.md) | 完整代码包、overview动画、GPU证据、逐帧观察、视频验收及续跑 | 文档/约束 |
 | [docs/rendering/room_assets.md](docs/rendering/room_assets.md) | 核验→面级裁切→基础blend/GLB→展示检查及平层近似边界 | 文档/约束 |
