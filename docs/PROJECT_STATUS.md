@@ -1,5 +1,7 @@
 # 项目状态与下一步
 
+2026-11-28修正版CPU构建复验通过：Blender 4.2保存482976字节prototype.blend，SHA为ed4667c4b9ba176070f3fdcd81a9fb6c96f96167b3de3a240529651def101063；独立证据目录release/out/mantaflow-cpu-build/2cd0f522766e4937944bab10c825c86d。原型以流体修改器休眠状态保存，构建API/保存路径通过，不代表求解器或缓存验证。启动器耗时约1.005秒，Blender进程峰值RSS约289MiB，缓存0字节，无烘焙/渲染。下一轮6秒简化模拟与1/3/6秒三图执行包已冻结于release/out/mantaflow-minimal-review/candidate-01，等待用户明确批准；不含动态源、Room8或视频。下文“修正版待CPU复验”为历史阶段状态。
+
 2026-11-28 CPU构建首轮实测：SSH、镜像及GPU预检通过，Blender 4.2在创建Flow后立即view_layer.update时抛出NoneType.getDataPointer/SystemError，未保存prototype.blend；资源记录cache_bytes=0，未发起bake或render。独立实验修正为先禁用流体修改器求值再配置RNA，CPU构建保存休眠场景；只有已批准的bake分支才整体启用求值，原GPU锁、指纹、资源检查及授权门槛不变。24项专项/62项相关离线测试通过，但修正后的真实CPU构建仍待复验，不宣称API或视觉通过。失败证据保留于release/out/mantaflow-cpu-build/fbb3afe174f14ca48cf1f0ab55858fe6。
 
 2026-11-28：A主实验改为Mantaflow Fire+Smoke。新增独立简化场景构建/分阶段入口、默认关闭的64格6秒配置、连续薄发射候选、缓存指纹及离线测试。仅实际运行CPU计划和离线测试；本机无Blender，场景构建/API运行、真实烘焙、缓存重载、GPU渲染与视觉均未验收。第二阶段动态Flow的缓存影响待第一阶段通过后验证，第三阶段Room8未执行。V07退出主线；原资产、生产服务、数据库和API未变。预算与命令见根README，真实模拟仍需用户再次确认。
