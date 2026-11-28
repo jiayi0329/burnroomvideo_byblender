@@ -10,7 +10,7 @@ from contextlib import ExitStack,redirect_stdout
 
 from experiments.continuous_field import build_field,inside
 from experiments.mantaflow_plan import (check_cache,cache_inventory,dynamic_emitter,frame_at,plan,source_state,validate)
-from experiments.blender_mantaflow import assign
+from experiments.blender_mantaflow import assign,dormant_fluid,activate_fluid_for_bake
 from experiments.run_mantaflow import ROOT,authorize,execute,load_snapshot,main,prepare,write_new
 from render_engine.jobs.operation_logging import JsonlSink,bind_context
 
@@ -189,6 +189,41 @@ class MantaflowPrototypeTests(unittest.TestCase):
             @value.setter
             def value(self,v):pass
         with self.assertRaises(RuntimeError):assign(Clamp(),{'value':3})
+
+    def test_fluid_rna_is_dormant_before_type_assignment(self):
+        from types import SimpleNamespace
+        for kind in ('DOMAIN','FLOW','EFFECTOR'):
+            class Modifier:
+                type='FLUID'
+                show_viewport=True;show_render=True
+                domain_settings=object();flow_settings=object();effector_settings=object()
+                @property
+                def fluid_type(self):return self.kind
+                @fluid_type.setter
+                def fluid_type(self,value):
+                    if self.show_viewport or self.show_render:raise AssertionError('Premature fluid evaluation')
+                    self.kind=value
+            modifier=Modifier()
+            obj=SimpleNamespace(modifiers=SimpleNamespace(new=lambda name,type_:modifier))
+            actual,settings=dormant_fluid(obj,'test',kind)
+            self.assertIs(actual,modifier);self.assertIsNotNone(settings)
+            self.assertFalse(modifier.show_viewport);self.assertFalse(modifier.show_render)
+
+    def test_missing_rna_stops_without_forced_dependency_update(self):
+        from types import SimpleNamespace
+        modifier=SimpleNamespace(flow_settings=None)
+        obj=SimpleNamespace(modifiers=SimpleNamespace(new=lambda name,type_:modifier))
+        with self.assertRaisesRegex(RuntimeError,'RNA initialization'):
+            dormant_fluid(obj,'test','FLOW')
+
+    def test_bake_activation_requires_complete_prototype(self):
+        from types import SimpleNamespace
+        def obj(kind):return SimpleNamespace(modifiers=[SimpleNamespace(type='FLUID',fluid_type=kind,show_viewport=False,show_render=False)])
+        objects=[obj(k) for k in ('DOMAIN','EFFECTOR','FLOW')]
+        with self.assertRaises(RuntimeError):activate_fluid_for_bake(objects[:1])
+        self.assertFalse(objects[0].modifiers[0].show_viewport)
+        activate_fluid_for_bake(objects)
+        self.assertTrue(all(o.modifiers[0].show_viewport and o.modifiers[0].show_render for o in objects))
 
     def test_logging_tracks_success_and_failure(self):
         plan(self.c);bad=deepcopy(self.c);bad['stage']='Room8'

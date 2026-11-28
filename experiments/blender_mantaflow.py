@@ -6,6 +6,29 @@ from pathlib import Path
 from experiments.mantaflow_plan import frame_at, source_state, validate
 
 
+def dormant_fluid(obj,name,kind):
+    """Create RNA settings without evaluating an incomplete gas solver.
+
+    CPU build leaves all fluid modifiers dormant in the saved file. The approved
+    bake worker explicitly enables them together after loading the complete scene.
+    """
+    modifier=obj.modifiers.new(name,'FLUID')
+    modifier.show_viewport=False;modifier.show_render=False
+    modifier.fluid_type=kind
+    settings=getattr(modifier,{'DOMAIN':'domain_settings','FLOW':'flow_settings','EFFECTOR':'effector_settings'}[kind])
+    if settings is None:raise RuntimeError('Fluid RNA initialization failed before evaluation: '+kind)
+    return modifier,settings
+
+
+def activate_fluid_for_bake(objects):
+    """Only the separately approved bake branch calls this, never CPU build."""
+    modifiers=[m for obj in objects for m in obj.modifiers if m.type=='FLUID']
+    if sorted(m.fluid_type for m in modifiers)!=['DOMAIN','EFFECTOR','FLOW']:
+        raise RuntimeError('Unexpected prototype fluid modifier set')
+    for modifier in modifiers:
+        modifier.show_viewport=True;modifier.show_render=True
+
+
 def assign(target, values):
     """Fail on missing RNA, invalid enums or Blender silently clamping settings."""
     for key, value in values.items():
@@ -62,8 +85,7 @@ def construct(bpy, config, cache_directory):
         obj.dimensions=size; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
         return obj
     size=d['size_m']; domain=cube('MF_Domain',(0,0,size[2]/2),size)
-    mod=domain.modifiers.new('Mantaflow','FLUID'); mod.fluid_type='DOMAIN'; bpy.context.view_layer.update()
-    ds=mod.domain_settings
+    mod,ds=dormant_fluid(domain,'Mantaflow','DOMAIN')
     settings={'domain_type':'GAS','resolution_max':d['resolution'],'cache_type':'MODULAR',
               'cache_data_format':'OPENVDB','cache_directory':str(Path(cache_directory).resolve()),
               'cache_frame_start':1,'cache_frame_end':scene.frame_end,'cache_frame_offset':0,
@@ -74,13 +96,12 @@ def construct(bpy, config, cache_directory):
     settings.update({'use_collision_border_'+side:side not in d['open_sides'] for side in ('front','back','left','right','top','bottom')})
     assign(ds, settings); domain.data.materials.append(field_material(bpy,config))
     roof=cube('MF_RoofCollision',(0,0,d['roof_z_m']+d['roof_thickness_m']/2),(size[0],size[1],d['roof_thickness_m']))
-    modifier=roof.modifiers.new('RoofEffector','FLUID'); modifier.fluid_type='EFFECTOR'; bpy.context.view_layer.update()
-    assign(modifier.effector_settings,{'effector_type':'COLLISION','use_effector':True,'surface_distance':0.0})
+    modifier,effector=dormant_fluid(roof,'RoofEffector','EFFECTOR')
+    assign(effector,{'effector_type':'COLLISION','use_effector':True,'surface_distance':0.0})
     # The roof remains in physics. Only after baking is its display hidden.
     floor=cube('MF_Floor',(0,0,-.05),(size[0],size[1],.1))
     source=cube('MF_LocalSource',(*s['center_xy_m'],s['bottom_z_m']+s['thickness_m']/2),(*s['size_xy_m'],s['thickness_m']))
-    modifier=source.modifiers.new('FireSmokeInflow','FLUID'); modifier.fluid_type='FLOW'; bpy.context.view_layer.update()
-    fs=modifier.flow_settings
+    modifier,fs=dormant_fluid(source,'FireSmokeInflow','FLOW')
     assign(fs,{'flow_type':'BOTH','flow_behavior':'INFLOW','flow_source':'MESH','use_absolute':True,
                'surface_distance':s['surface_distance_voxels'],'volume_density':1.0,
                'temperature':s['temperature_difference'],'use_initial_velocity':True,
@@ -110,7 +131,7 @@ def construct(bpy, config, cache_directory):
     scene.frame_set(1)
     return scene,domain,{'blender_version':bpy.app.version_string,'domain_settings':settings,
                         'roof_engineering_assumption':True,'source_settings':s,'material_fields':['density','flame','temperature'],
-                        'build_only':True,'simulation_completed':False,'render_completed':False}
+                        'build_only':True,'fluid_evaluation_enabled':False,'simulation_completed':False,'render_completed':False}
 
 
 def install_dynamic_source(bpy, objects, field, ring, config):

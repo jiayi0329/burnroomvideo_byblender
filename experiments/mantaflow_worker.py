@@ -26,6 +26,10 @@ def main():
         if args.action=='build':
             from experiments.blender_mantaflow import construct
             scene,domain,details=construct(bpy,c,run/'cache')
+            if any(m.show_viewport or m.show_render for obj in scene.objects for m in obj.modifiers if m.type=='FLUID'):
+                raise RuntimeError('CPU build must not enable fluid evaluation')
+            if (run/'cache').exists() and any((run/'cache').rglob('*')):
+                raise RuntimeError('CPU build unexpectedly wrote cache; stop')
             if (run/'prototype.blend').exists():raise ValueError('Refuse overwrite')
             bpy.ops.wm.save_as_mainfile(filepath=str(run/'prototype.blend'))
             write_new(run/'build-receipt.json',{'binding':s['binding'],'blend_sha256':file_sha(run/'prototype.blend'),'details':details})
@@ -37,6 +41,8 @@ def main():
             if Path(ds.cache_directory).resolve()!=(run/'cache').resolve():raise ValueError('Cache path mismatch')
             if args.action=='bake':
                 if (run/'cache').exists():raise ValueError('Refuse cache reuse')
+                from experiments.blender_mantaflow import activate_fluid_for_bake
+                activate_fluid_for_bake(scene.objects)
                 bpy.context.view_layer.objects.active=domain;domain.select_set(True)
                 result=bpy.ops.fluid.bake_data()
                 if 'FINISHED' not in result or not ds.has_cache_baked_data:raise RuntimeError('Bake did not finish')
