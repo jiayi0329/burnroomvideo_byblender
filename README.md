@@ -6,7 +6,7 @@
 
 ## 先看这里
 
-2026-11-27当前方向：A连续火灾视觉验证优先，B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。V06 only-fire/only-smoke已真实渲染但视觉未通过，V07材质修正仅离线验证；详见[专项记录](docs/rendering/conflagration_review.md)。既有网页/R3/V1与安全机制保留，不提前集成。
+2026-11-28当前方向：A改为连续传播场驱动的Mantaflow主实验，先简化场景→动态发射缓存验证→Room8，禁止跳过阶段。V06/V07保留对照，不再以填充式包络小修作为主线。简化原型代码与离线计划已建立，尚未在Blender构建、烘焙或渲染，视觉未验收。B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。既有网页/R3/V1与安全机制保留，不提前集成。
 
 | 想了解什么 | 文档 |
 | --- | --- |
@@ -23,6 +23,34 @@
 | 旧实验与迁移过程 | [主题归档](docs/archive/20261111_process/README.md) |
 
 ## 当前能力与限制
+
+### Mantaflow简化原型：执行与审核
+
+第一阶段配置为`configs/experiments/mantaflow_prototype_v01.json`：3×3×2.7m域，最长边64格，名义64×64×58、体素4.6875cm；顶板底面Z=2.2m、厚0.14m，front通风、其余域边界碰撞。这是简化试验箱，不是Room8层高。单个0.5×0.5×0.18m Fire+Smoke源，0.25秒开始烟、0.75秒开始燃料，燃料1.2、温差控制1.5、向上初速度0.8m/s。Volume Info的density/flame/temperature分别驱动烟密度、发光与黑体颜色；密度倍率1.5、发光8、艺术温度映射1000–2400K，不是实测事故温度。
+
+6秒/12fps、帧1–73（72时间间隔，实际求解子步数未知），关闭高分辨率Noise，MODULAR/OpenVDB缓存。只计划1/3/6秒三张640×360、64采样EEVEE图。预算上限：4线程、进程组RSS采样阈值8GiB、缓存4GiB、启动空余磁盘至少6GiB；构建90秒、烘焙900秒、三图渲染300秒。0.5秒采样存在延迟，不是操作系统硬配额。CPU时间、内存、缓存及GPU实际耗时/显存尚未测量，不把上限当实测。复用原GPU锁、冲突检查、温度保护与NVIDIA图形验证。
+
+本机可执行的离线命令，不启动Blender：
+
+```powershell
+& .\release\out\backend-test-env\python.exe -B -m experiments.run_mantaflow --action plan
+& .\release\out\backend-test-env\python.exe -B -m unittest tests.engine.test_mantaflow_prototype -q
+```
+
+下一轮Linux审核模板（本轮未执行）：先将独立源码放在私有实验目录，不覆盖生产/app。CPU构建可用默认关闭配置；真实模拟/渲染须用户明确批准后另建私有授权配置、生成新计划，核对其精确snapshot SHA。默认配置直接bake/render会拒绝，不能仅加命令参数越过开关。所有阶段一次性，不自动重试。
+
+```bash
+python3 -B -m experiments.run_mantaflow --action plan --config <reviewed-private-config.json> --output-root /app/data/experiments/mantaflow-prototype --data-root /app/data
+python3 -B -m experiments.run_mantaflow --action build --snapshot <new-run>/snapshot.json
+python3 -B -m experiments.run_mantaflow --action bake --snapshot <new-run>/snapshot.json --approved-snapshot-sha <exact-SHA256> --confirm-experiment
+python3 -B -m experiments.run_mantaflow --action render --snapshot <new-run>/snapshot.json --approved-snapshot-sha <exact-SHA256> --confirm-experiment
+```
+
+产物分别为prototype.blend/build-receipt、cache和baked.blend/cache-receipt、独立进程重载后的render-receipt及三张PNG；另有Blender日志、公共结构化操作日志、资源采样和CPU时间。缓存校验包括源码/配置绑定、文件SHA、非空VDB及重载density/flame字段。这些技术成功不等于视觉认可。MODULAR分离烘焙与着色复验；REPLAY依赖播放，不用于本实验；ALL捆绑阶段不利定位，首轮不开放。OpenVDB是缓存格式，不是其他模拟方法。
+
+第二阶段仅提供`dynamic_emitter`和`install_dynamic_source`候选：既有四邻域到达场生成薄的连续发射网格，烟/火两个来源共享单源传播顺序，无逐格流源、无可见V07火体。逐帧回调更新网格并标记依赖图；handler不随blend持久化，后续烘焙进程须重注册。当前执行器拒绝dynamic_emission/Room8，不声称动态源已影响缓存。第一阶段通过后，需固定源/动态源两份独立缓存的空间对照；若无差异、断连或异常则停止。最小替代候选为少量相邻宽火带源分段激活，另审后实现，不退回V07或每格一个流源。
+
+本机无Blender：CPU场景构建、API运行、真实模拟、缓存重载、EEVEE图片与视觉均未验收。Blender 4.2官方RNA已静态核对；运行时字段缺失、枚举不支持或参数被钳位立即失败，不删检查。三张静态图不足以证明翻腾运动，后续需单独批准少量相邻帧或运动预览。未通过前不进入Room8。本轮未获得可读取的真实火灾照片文件，只依据用户文字目标。
 
 - Room8：独立裁切/UV材质贴图保留、13内部点BFS、R3火烟、独立overview、NVIDIA GPU动画、MP4与回执已远端跑通。正式视频24秒/1280×720/24fps/576帧；当次约6分钟，证据和限制见发布基线。
 - XY人工核验为6条房间记录、22个点位，不是6个有效渲染房间；22客厅、32门口、42户型外、Room11无效。仅Room8有完整资产/视频验收。
@@ -93,10 +121,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **248** 个文件。
+清单共 **254** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（11份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（15份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -107,7 +135,11 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/visual_composition.py](experiments/visual_composition.py) | 连续支持上的不规则R3火舌簇、卷曲烟柱及活动边界适配 | CPU，视觉待实测 |
 | [experiments/visual_review.py](experiments/visual_review.py) | A—E对照配置与正交构图拟合 | CPU，不授权渲染 |
 | [experiments/conflagration.py](experiments/conflagration.py) | 连续大火主体高度场、平滑阶段及稀疏表面细节 | CPU，视觉待实测 |
-| [experiments/conflagration_material.py](experiments/conflagration_material.py) | 共享空间火体、消光主导黑烟与逐时材质检查 | V06已执行未视觉通过，V07待渲染 |
+| [experiments/conflagration_material.py](experiments/conflagration_material.py) | 旧共享空间火体、消光黑烟与逐时材质检查 | V06/V07历史对照，视觉未通过，退出主线 |
+| [experiments/mantaflow_plan.py](experiments/mantaflow_plan.py) | 简化原型契约、帧/预算计划、连续薄发射面、缓存指纹 | CPU；不读取Room8、不启动Blender |
+| [experiments/blender_mantaflow.py](experiments/blender_mantaflow.py) | Blender 4.2气体域、单源、顶板、字段材质、动态发射候选回调 | API运行/缓存效应待真实验证 |
+| [experiments/run_mantaflow.py](experiments/run_mantaflow.py) | 默认离线计划；独立构建/烘焙/重载渲染、原锁及资源监测 | 烘焙/渲染默认关闭，拒绝Room8/第二阶段执行 |
+| [experiments/mantaflow_worker.py](experiments/mantaflow_worker.py) | 继承锁的Blender进程、分阶段回执及非零缓存字段检查 | 未真实执行；不代表视觉通过 |
 | [experiments/blender_visual.py](experiments/blender_visual.py) | 独立Blender集合、材质/屋顶/相机和绝对时间适配 | 尚未Blender视觉验收 |
 | [experiments/run_visual.py](experiments/run_visual.py) | 默认CPU计划；后续独立批准后复用GPU锁的关键帧入口 | 不接生产API |
 | [experiments/blender_worker.py](experiments/blender_worker.py) | 继承锁与指纹/NVIDIA检查的独立关键帧worker | 禁止直接绕过启动器 |
@@ -269,7 +301,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（11份）</summary>
+<summary>configs：公共预设与实验配置（12份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -279,7 +311,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v04.json](configs/experiments/room8_continuous_a_v04.json) | 12秒假设情景脚本、4秒切正式V1总览、阶段及范围计算 | 仅离线验证，渲染授权关闭 |
 | [configs/experiments/room8_continuous_a_v05.json](configs/experiments/room8_continuous_a_v05.json) | 加速假设传播、实际R3火舌/烟柱、三机位；已完成独立获批D模式四帧 | 整体视觉未通过，默认授权关闭 |
 | [configs/experiments/room8_continuous_a_v06.json](configs/experiments/room8_continuous_a_v06.json) | 独立连续大火体、稀疏细节与黑烟消光；已完成B9/C9 | 视觉未通过，默认授权关闭 |
-| [configs/experiments/room8_continuous_a_v07.json](configs/experiments/room8_continuous_a_v07.json) | 基于B/C实图软化暗顶与烟雾不透光问题，同几何/机位/质量对照 | 仅离线验证，授权关闭 |
+| [configs/experiments/room8_continuous_a_v07.json](configs/experiments/room8_continuous_a_v07.json) | 同几何/机位/质量的材质修正，保留历史对照 | B9/C9已渲染未视觉通过，默认授权关闭 |
+| [configs/experiments/mantaflow_prototype_v01.json](configs/experiments/mantaflow_prototype_v01.json) | 3×3×2.7m、64格、6秒简化实验；单源、顶板和通风 | simulation/render授权均关闭 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -309,7 +342,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（54份）</summary>
+<summary>tests：测试（55份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -317,6 +350,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_continuous_visual.py](tests/engine/test_continuous_visual.py) | 包络闭合/边界/时序/屋顶模式、独立计划/指纹/授权/日志回归 | 不启动Blender |
 | [tests/engine/test_visual_review.py](tests/engine/test_visual_review.py) | 加速单源、R3真实网格、活动边界、三镜头及A—E对照隔离 | CPU，不代表视觉验收 |
 | [tests/engine/test_conflagration.py](tests/engine/test_conflagration.py) | 连续主体独立性、平滑过渡、参数作用及黑烟模拟节点连接 | 离线，不代表视觉验收 |
+| [tests/engine/test_mantaflow_prototype.py](tests/engine/test_mantaflow_prototype.py) | 原型预算/阶段门禁、连续发射、缓存篡改拒绝、安全停止和操作日志 | 离线，不声称Mantaflow/动态缓存/视觉通过 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |
