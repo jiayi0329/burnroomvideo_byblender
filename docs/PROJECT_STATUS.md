@@ -1,5 +1,7 @@
 # 项目状态与下一步
 
+2026-11-30简化真实实验candidate-01已停止：CPU构建通过，bake进程在调用fluid.bake_data之前因Cache path mismatch退出；缓存采样0字节，render未启动，没有图片或有效模拟缓存，不能判断Mantaflow视觉优劣。已在取回的BLEND中查见//cache；原代码以Path.resolve误解Blender相对路径。独立实验改为先bpy.path.abspath再严格比对当前run/cache，并在baked.blend重载后再次检查；不重写意外目录、不删除校验。26项专项/64项相关离线测试通过，真实修复未验收。candidate-01证据保留，candidate-02同配置、预算及三图范围的新包已冻结，等待用户明确批准一次复验；不自动重试或迁移Room8。
+
 2026-11-28修正版CPU构建复验通过：Blender 4.2保存482976字节prototype.blend，SHA为ed4667c4b9ba176070f3fdcd81a9fb6c96f96167b3de3a240529651def101063；独立证据目录release/out/mantaflow-cpu-build/2cd0f522766e4937944bab10c825c86d。原型以流体修改器休眠状态保存，构建API/保存路径通过，不代表求解器或缓存验证。启动器耗时约1.005秒，Blender进程峰值RSS约289MiB，缓存0字节，无烘焙/渲染。下一轮6秒简化模拟与1/3/6秒三图执行包已冻结于release/out/mantaflow-minimal-review/candidate-01，等待用户明确批准；不含动态源、Room8或视频。下文“修正版待CPU复验”为历史阶段状态。
 
 2026-11-28 CPU构建首轮实测：SSH、镜像及GPU预检通过，Blender 4.2在创建Flow后立即view_layer.update时抛出NoneType.getDataPointer/SystemError，未保存prototype.blend；资源记录cache_bytes=0，未发起bake或render。独立实验修正为先禁用流体修改器求值再配置RNA，CPU构建保存休眠场景；只有已批准的bake分支才整体启用求值，原GPU锁、指纹、资源检查及授权门槛不变。24项专项/62项相关离线测试通过，但修正后的真实CPU构建仍待复验，不宣称API或视觉通过。失败证据保留于release/out/mantaflow-cpu-build/fbb3afe174f14ca48cf1f0ab55858fe6。

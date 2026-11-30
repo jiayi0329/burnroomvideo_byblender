@@ -10,7 +10,7 @@ from contextlib import ExitStack,redirect_stdout
 
 from experiments.continuous_field import build_field,inside
 from experiments.mantaflow_plan import (check_cache,cache_inventory,dynamic_emitter,frame_at,plan,source_state,validate)
-from experiments.blender_mantaflow import assign,dormant_fluid,activate_fluid_for_bake
+from experiments.blender_mantaflow import assign,dormant_fluid,activate_fluid_for_bake,checked_cache_path
 from experiments.run_mantaflow import ROOT,authorize,execute,load_snapshot,main,prepare,write_new
 from render_engine.jobs.operation_logging import JsonlSink,bind_context
 
@@ -189,6 +189,22 @@ class MantaflowPrototypeTests(unittest.TestCase):
             @value.setter
             def value(self,v):pass
         with self.assertRaises(RuntimeError):assign(Clamp(),{'value':3})
+
+    def test_blender_relative_cache_path_matches_absolute_binding(self):
+        from types import SimpleNamespace
+        # Emulates documented Blender path resolution, not actual Blender API IO.
+        def abspath(value):return str(self.root/value[2:]) if value.startswith('//') else value
+        bpy=SimpleNamespace(path=SimpleNamespace(abspath=abspath))
+        self.assertEqual(checked_cache_path(bpy,'//cache',self.root),(self.root/'cache').resolve())
+        self.assertEqual(checked_cache_path(bpy,str(self.root/'cache'),self.root),(self.root/'cache').resolve())
+
+    def test_wrong_cache_directory_remains_rejected(self):
+        from types import SimpleNamespace
+        def abspath(value):return str(self.root/value[2:]) if value.startswith('//') else value
+        bpy=SimpleNamespace(path=SimpleNamespace(abspath=abspath))
+        for value in ('//other-cache','//../cache',str(self.root/'other-run/cache')):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError,'Cache path mismatch'):checked_cache_path(bpy,value,self.root)
 
     def test_fluid_rna_is_dormant_before_type_assignment(self):
         from types import SimpleNamespace

@@ -38,7 +38,8 @@ def main():
             if receipt['binding']!=s['binding'] or receipt['blend_sha256']!=file_sha(run/'prototype.blend'):raise ValueError('Scene fingerprint mismatch')
             bpy.ops.wm.open_mainfile(filepath=str(run/'prototype.blend'));scene=bpy.context.scene;domain=bpy.data.objects['MF_Domain']
             ds=domain.modifiers['Mantaflow'].domain_settings
-            if Path(ds.cache_directory).resolve()!=(run/'cache').resolve():raise ValueError('Cache path mismatch')
+            from experiments.blender_mantaflow import checked_cache_path
+            checked_cache_path(bpy,ds.cache_directory,run)
             if args.action=='bake':
                 if (run/'cache').exists():raise ValueError('Refuse cache reuse')
                 from experiments.blender_mantaflow import activate_fluid_for_bake
@@ -59,6 +60,7 @@ def main():
                 if file_sha(run/'baked.blend')!=cache['baked_blend_sha256']:raise ValueError('Baked scene changed')
                 bpy.ops.wm.open_mainfile(filepath=str(run/'baked.blend'));scene=bpy.context.scene
                 domain=bpy.data.objects['MF_Domain'];ds=domain.modifiers['Mantaflow'].domain_settings
+                checked_cache_path(bpy,ds.cache_directory,run)
                 if not ds.has_cache_baked_data:raise RuntimeError('Reload did not retain baked data')
                 bpy.data.objects['MF_RoofCollision'].hide_render=True
                 from render_engine.blender.F8_room_animation import renderer_info

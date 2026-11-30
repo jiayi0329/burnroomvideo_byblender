@@ -6,6 +6,18 @@ from pathlib import Path
 from experiments.mantaflow_plan import frame_at, source_state, validate
 
 
+def checked_cache_path(bpy,directory,run):
+    """Resolve Blender // relative to the open blend, then enforce exact binding.
+
+    Do not silently replace an unexpected path or interpret // using pathlib's
+    OS-root/UNC convention. Absolute paths and equivalent //cache are accepted.
+    """
+    actual=Path(bpy.path.abspath(directory)).resolve()
+    expected=(Path(run)/'cache').resolve()
+    if actual!=expected:raise ValueError('Cache path mismatch after Blender path resolution')
+    return actual
+
+
 def dormant_fluid(obj,name,kind):
     """Create RNA settings without evaluating an incomplete gas solver.
 
