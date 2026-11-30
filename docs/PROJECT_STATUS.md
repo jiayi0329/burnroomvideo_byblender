@@ -1,5 +1,9 @@
 # 项目状态与下一步
 
+2026-11-30 A/B/C同缓存对照已实现并冻结待GPU批准：真实只读探针完成，证据release/out/mantaflow-cache-inspection/42958df5a129496798a6e63e0265ed6c。三时刻Flame范围0–0.98926；有效火焰RNA Temperature约1.515–2.984，符合1.5+1.5*Flame，原0–1钳位对这些RNA样本全部达上限。该结果不等同GPU节点逐点采样，不能把RNA推导温度与VDB存储temperature/heat混为独立实测温度。3/6秒顶板下约2.060–2.200m带内存在烟密度，Density>0.05的水平面积约7.90/8.21㎡，顶板以上密度为0；这是烟已接近顶板并广泛铺开的数据证据，不是完整运动验收。速度仅保留原生数值，不冒充m/s。EEVEE实值tile=8、体积步64、体积阴影关闭，曝光-0.35、AgX。
+
+仅提出原缓存第73帧A6/B6/C6三图，640×360/64采样，保留tile8/步64、原背景/灯光/机位/曝光。A：Flame*8发光、固定橙色、无密度；B：原Density*1.5与原烟色，无发光；C：A的强度不变，仅换成Blackbody(1000+1400*Flame)艺术颜色。C不冒称物理温度或已修复GPU Temperature读取。原顶板按旧渲染相同方式内存隐藏；缓存碰撞不变。新worker逐项比对原场景控制、缓存字段与SHA，无烘焙/保存入口；Combined、Cycles、tile精度试验、其他时间及Room8均排除。执行包release/out/mantaflow-abc-review/candidate-01/approval-review.json，尚未渲染；拟4线程、RSS采样1.5GiB、三图总120秒上限，缓存不下载/不修改。失败即停，不自动转其他模式。GPU执行仍需用户明确批准。
+
 2026-11-30同缓存诊断：新增纯CPU字段统计、Blender节点/EEVEE审计、只读缓存worker及分项材质候选。只读探针对既有candidate-02的1/3/6秒读取density/flame/temperature/heat/velocity（不可读时显式缺失），核对73帧缓存与baked.blend的SHA；在独立临时目录输出，不烘焙/渲染/保存原场景。尚待用户终端完成SSH认证并运行CPU探针，不能编造空间统计或宣称顶板积烟已验证。源码核查：RNA temperature_grid由flame及flame_ignition/flame_max_temp推导，heat_grid另有0.5缩放，不是独立实测温度。原0–1夹断映射有颜色压缩风险，但实际夹断比例及EEVEE值待探针。A6固定色纯Flame发光、B6原密度材质关闭发光、C6仅将A颜色换成Flame驱动的艺术黑体色；同机位/曝光/灯光/分辨率/缓存。Temperature直接着色变体须确认shader单位，Combined/Cycles/采样控制均非默认渲染。真实GPU仍待另批；本轮未改原模拟或旧渲染源码。
 
 2026-11-30 Mantaflow简化实验candidate-02技术链路完成：73帧VDB及73份配置文件，缓存210272634字节（200.53MiB），远端逐文件SHA核验、独立进程重载及1/3/6秒非零density/flame字段通过，三张640×360/64采样NVIDIA L20图已取回，30份附件SHA复核一致。真实缓存保留远端/tmp/mf-simple-approved-pohe7xjp/code/release/out/simple-experiment/mf-a1a7ff92b067456598c16ad0a36f5462/cache，未下载整份VDB；证据在release/out/mantaflow-minimal-review/candidate-02/download。日志Bake Data耗时85.41秒，worker总85.689秒、CPU累计289.267秒、进程峰RSS434.04MiB；渲染调用及验证累计2.173秒，GPU0采样显存最大776MB/利用率15%，非真实瞬时峰。没有超限或日志异常。

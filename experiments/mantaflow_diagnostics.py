@@ -128,3 +128,27 @@ def diagnostic_recipes():
             'D':{'prepared':False,'reason':'only after A/B/C establish separately visible components'},
             'quality_control':{'default_included':False,'purpose':'optional same A6 material with only tile/steps changed after actual settings audit'},
             'cycles':{'default_included':False,'purpose':'only if EEVEE sampling control cannot distinguish field/material effects'}}
+
+
+def validate_abc_request(request):
+    """No command-line expansion of modes/time/quality; caller freezes this JSON."""
+    if request['modes']!=['A','B','C'] or request['seconds']!=6 or request['frame']!=73:
+        raise ValueError('Only A6/B6/C6 are proposed')
+    if request['resolution']!=[640,360] or request['samples']!=64 or request['tile_size']!='8' or request['volume_steps']!=64:
+        raise ValueError('Original renderer quality must remain fixed for ABC comparison')
+    if request['rebake'] is not False or request['combined'] is not False or request['cycles'] is not False:
+        raise ValueError('No simulation, Combined or Cycles in this request')
+    if type(request['gpu_authorized']) is not bool:raise ValueError('Explicit GPU flag required')
+    if request['timeout_s']!=120 or request['rss_limit_mib']!=1536 or request['threads']!=4:
+        raise ValueError('ABC resource ceiling differs')
+    return request
+
+
+def fixed_scene_controls(audit):
+    """Material slot changes alone are allowed; preserve scene and render controls."""
+    return {k:audit[k] for k in ('engine','resolution','eevee','view','camera','lights','world_nodes','roof')}
+
+
+def verify_abc_controls(expected,actual):
+    if fixed_scene_controls(expected)!=fixed_scene_controls(actual):
+        raise ValueError('ABC camera, exposure, lights, roof or render settings changed')

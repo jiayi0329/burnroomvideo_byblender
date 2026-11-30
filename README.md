@@ -127,10 +127,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **258** 个文件。
+清单共 **259** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（18份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（19份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -149,6 +149,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/mantaflow_diagnostics.py](experiments/mantaflow_diagnostics.py) | 字段范围、火烟重叠、连通性、空间/高度分布、近顶面积与A/B/C单因素方案 | CPU；不把静态分布解释为完整运动 |
 | [experiments/blender_mantaflow_diagnostics.py](experiments/blender_mantaflow_diagnostics.py) | 原材质节点/镜头/灯光/EEVEE审计、现有缓存字段读取及分项材质候选 | 无烘焙/渲染操作；温度含义分开记录 |
 | [experiments/mantaflow_inspect_worker.py](experiments/mantaflow_inspect_worker.py) | 继承原锁的只读Blender探针，1/3/6秒CPU统计，原缓存/场景前后SHA校验 | 尚待真实只读核验；不保存原BLEND |
+| [experiments/mantaflow_abc_worker.py](experiments/mantaflow_abc_worker.py) | 原缓存A6/B6/C6独立材质渲染，固定机位/曝光/灯光/采样，原缓存前后SHA校验 | 独立GPU授权与原锁必需；不烘焙、不保存原场景 |
 | [experiments/blender_visual.py](experiments/blender_visual.py) | 独立Blender集合、材质/屋顶/相机和绝对时间适配 | 尚未Blender视觉验收 |
 | [experiments/run_visual.py](experiments/run_visual.py) | 默认CPU计划；后续独立批准后复用GPU锁的关键帧入口 | 不接生产API |
 | [experiments/blender_worker.py](experiments/blender_worker.py) | 继承锁与指纹/NVIDIA检查的独立关键帧worker | 禁止直接绕过启动器 |
