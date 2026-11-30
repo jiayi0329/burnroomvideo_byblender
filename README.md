@@ -56,6 +56,8 @@ CPU构建首轮已在远端Blender 4.2尝试，失败于Flow创建后的依赖�
 
 后续修正版CPU复验已通过：Blender 4.2成功保存prototype.blend（482976字节，SHA ed4667c4b9ba176070f3fdcd81a9fb6c96f96167b3de3a240529651def101063），启动器约1.005秒，进程峰值RSS约289MiB；依旧无缓存、无模拟和渲染。构建/保存路径可用，模拟求值、缓存重载和视觉仍未验证。6秒简化模拟及三图的独立执行包待用户再次批准，不复用旧CPU构建快照改签运行；以此补充为当前状态。
 
+2026-11-30最新实测：candidate-02已完成批准的6秒顺序烘焙、缓存重载及1/3/6秒三图；缓存200.53MiB，73帧VDB完整，30份取回附件SHA一致，NVIDIA L20验证通过。自然火焰与黑烟视觉尚未通过：火体仍偏淡橙模糊，烟层不易辨认。下一步只建议基于同一缓存做有限的字段/着色诊断，不自动重烘焙或迁移Room8。详见PROJECT_STATUS及私有release/out/mantaflow-minimal-review/candidate-02/visual-review/index.html；前述“尚未模拟”均为历史阶段状态。
+
 - Room8：独立裁切/UV材质贴图保留、13内部点BFS、R3火烟、独立overview、NVIDIA GPU动画、MP4与回执已远端跑通。正式视频24秒/1280×720/24fps/576帧；当次约6分钟，证据和限制见发布基线。
 - XY人工核验为6条房间记录、22个点位，不是6个有效渲染房间；22客厅、32门口、42户型外、Room11无效。仅Room8有完整资产/视频验收。
 - PostgreSQL本场景已导入版本1：6条房间记录、5条有效、22点，人工关联及查询核对通过；Room8指定6份交付已上传MinIO并登记，重复登记、任务关系和视频签名Range读取通过。
@@ -125,10 +127,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **254** 个文件。
+清单共 **258** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（15份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（18份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -144,6 +146,9 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/blender_mantaflow.py](experiments/blender_mantaflow.py) | Blender 4.2气体域、单源、顶板、字段材质、动态发射候选回调 | API运行/缓存效应待真实验证 |
 | [experiments/run_mantaflow.py](experiments/run_mantaflow.py) | 默认离线计划；独立构建/烘焙/重载渲染、原锁及资源监测 | 烘焙/渲染默认关闭，拒绝Room8/第二阶段执行 |
 | [experiments/mantaflow_worker.py](experiments/mantaflow_worker.py) | 继承锁的Blender进程、分阶段回执及非零缓存字段检查 | 未真实执行；不代表视觉通过 |
+| [experiments/mantaflow_diagnostics.py](experiments/mantaflow_diagnostics.py) | 字段范围、火烟重叠、连通性、空间/高度分布、近顶面积与A/B/C单因素方案 | CPU；不把静态分布解释为完整运动 |
+| [experiments/blender_mantaflow_diagnostics.py](experiments/blender_mantaflow_diagnostics.py) | 原材质节点/镜头/灯光/EEVEE审计、现有缓存字段读取及分项材质候选 | 无烘焙/渲染操作；温度含义分开记录 |
+| [experiments/mantaflow_inspect_worker.py](experiments/mantaflow_inspect_worker.py) | 继承原锁的只读Blender探针，1/3/6秒CPU统计，原缓存/场景前后SHA校验 | 尚待真实只读核验；不保存原BLEND |
 | [experiments/blender_visual.py](experiments/blender_visual.py) | 独立Blender集合、材质/屋顶/相机和绝对时间适配 | 尚未Blender视觉验收 |
 | [experiments/run_visual.py](experiments/run_visual.py) | 默认CPU计划；后续独立批准后复用GPU锁的关键帧入口 | 不接生产API |
 | [experiments/blender_worker.py](experiments/blender_worker.py) | 继承锁与指纹/NVIDIA检查的独立关键帧worker | 禁止直接绕过启动器 |
@@ -346,7 +351,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（55份）</summary>
+<summary>tests：测试（56份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -355,6 +360,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_visual_review.py](tests/engine/test_visual_review.py) | 加速单源、R3真实网格、活动边界、三镜头及A—E对照隔离 | CPU，不代表视觉验收 |
 | [tests/engine/test_conflagration.py](tests/engine/test_conflagration.py) | 连续主体独立性、平滑过渡、参数作用及黑烟模拟节点连接 | 离线，不代表视觉验收 |
 | [tests/engine/test_mantaflow_prototype.py](tests/engine/test_mantaflow_prototype.py) | 原型预算/阶段门禁、连续发射、缓存篡改拒绝、安全停止和操作日志 | 离线，不声称Mantaflow/动态缓存/视觉通过 |
+| [tests/engine/test_mantaflow_diagnostics.py](tests/engine/test_mantaflow_diagnostics.py) | 合成网格空间索引/高度/温度关系、字段缺失、A/B/C节点隔离和无渲染探针 | 离线；不代替实际缓存统计 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |

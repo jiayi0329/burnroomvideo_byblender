@@ -1,5 +1,11 @@
 # 项目状态与下一步
 
+2026-11-30同缓存诊断：新增纯CPU字段统计、Blender节点/EEVEE审计、只读缓存worker及分项材质候选。只读探针对既有candidate-02的1/3/6秒读取density/flame/temperature/heat/velocity（不可读时显式缺失），核对73帧缓存与baked.blend的SHA；在独立临时目录输出，不烘焙/渲染/保存原场景。尚待用户终端完成SSH认证并运行CPU探针，不能编造空间统计或宣称顶板积烟已验证。源码核查：RNA temperature_grid由flame及flame_ignition/flame_max_temp推导，heat_grid另有0.5缩放，不是独立实测温度。原0–1夹断映射有颜色压缩风险，但实际夹断比例及EEVEE值待探针。A6固定色纯Flame发光、B6原密度材质关闭发光、C6仅将A颜色换成Flame驱动的艺术黑体色；同机位/曝光/灯光/分辨率/缓存。Temperature直接着色变体须确认shader单位，Combined/Cycles/采样控制均非默认渲染。真实GPU仍待另批；本轮未改原模拟或旧渲染源码。
+
+2026-11-30 Mantaflow简化实验candidate-02技术链路完成：73帧VDB及73份配置文件，缓存210272634字节（200.53MiB），远端逐文件SHA核验、独立进程重载及1/3/6秒非零density/flame字段通过，三张640×360/64采样NVIDIA L20图已取回，30份附件SHA复核一致。真实缓存保留远端/tmp/mf-simple-approved-pohe7xjp/code/release/out/simple-experiment/mf-a1a7ff92b067456598c16ad0a36f5462/cache，未下载整份VDB；证据在release/out/mantaflow-minimal-review/candidate-02/download。日志Bake Data耗时85.41秒，worker总85.689秒、CPU累计289.267秒、进程峰RSS434.04MiB；渲染调用及验证累计2.173秒，GPU0采样显存最大776MB/利用率15%，非真实瞬时峰。没有超限或日志异常。
+
+视觉仍未通过：火焰有上升且3/6秒轮廓不同，但淡橙模糊体积感仍强，黑烟与顶板下水平积烟不清楚；三张静帧不能证明翻腾运动或碰顶流向。模拟/缓存/EEVEE运行已证实，不能据此宣称效果明显优于V07或可直接迁移Room8。建议仅用现有缓存做一次有针对性的字段空间检查及火/烟分项着色复验，不重新烘焙或无限调源参数；追加真实渲染需另批。动态传播驱动缓存尚未验证，Room8、视频、B2与网页均未启动。本轮只核验与归档，不改火烟配置或追加远端任务。
+
 2026-11-30简化真实实验candidate-01已停止：CPU构建通过，bake进程在调用fluid.bake_data之前因Cache path mismatch退出；缓存采样0字节，render未启动，没有图片或有效模拟缓存，不能判断Mantaflow视觉优劣。已在取回的BLEND中查见//cache；原代码以Path.resolve误解Blender相对路径。独立实验改为先bpy.path.abspath再严格比对当前run/cache，并在baked.blend重载后再次检查；不重写意外目录、不删除校验。26项专项/64项相关离线测试通过，真实修复未验收。candidate-01证据保留，candidate-02同配置、预算及三图范围的新包已冻结，等待用户明确批准一次复验；不自动重试或迁移Room8。
 
 2026-11-28修正版CPU构建复验通过：Blender 4.2保存482976字节prototype.blend，SHA为ed4667c4b9ba176070f3fdcd81a9fb6c96f96167b3de3a240529651def101063；独立证据目录release/out/mantaflow-cpu-build/2cd0f522766e4937944bab10c825c86d。原型以流体修改器休眠状态保存，构建API/保存路径通过，不代表求解器或缓存验证。启动器耗时约1.005秒，Blender进程峰值RSS约289MiB，缓存0字节，无烘焙/渲染。下一轮6秒简化模拟与1/3/6秒三图执行包已冻结于release/out/mantaflow-minimal-review/candidate-01，等待用户明确批准；不含动态源、Room8或视频。下文“修正版待CPU复验”为历史阶段状态。
