@@ -6,7 +6,7 @@
 
 ## 先看这里
 
-2026-11-28当前方向：A改为连续传播场驱动的Mantaflow主实验，先简化场景→动态发射缓存验证→Room8，禁止跳过阶段。V06/V07保留对照，不再以填充式包络小修作为主线。简化原型代码与离线计划已建立，尚未在Blender构建、烘焙或渲染，视觉未验收。B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。既有网页/R3/V1与安全机制保留，不提前集成。
+2026-12-02当前方向：按用户选择回到Room8 V07程序化火烟＋EEVEE。参考两图已SHA确认分别为V07 C9烟与B9火；用户认可火焰，要求黑烟更浓。V08仅新增黑烟候选配置，V07火焰/传播/几何/机位/照明不改，尚未渲染验收或获批短片。Mantaflow实验及证据保留，暂停追加测试。B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。既有网页/R3/V1及安全机制保留，不提前集成。
 
 | 想了解什么 | 文档 |
 | --- | --- |
@@ -57,6 +57,8 @@ CPU构建首轮已在远端Blender 4.2尝试，失败于Flow创建后的依赖�
 后续修正版CPU复验已通过：Blender 4.2成功保存prototype.blend（482976字节，SHA ed4667c4b9ba176070f3fdcd81a9fb6c96f96167b3de3a240529651def101063），启动器约1.005秒，进程峰值RSS约289MiB；依旧无缓存、无模拟和渲染。构建/保存路径可用，模拟求值、缓存重载和视觉仍未验证。6秒简化模拟及三图的独立执行包待用户再次批准，不复用旧CPU构建快照改签运行；以此补充为当前状态。
 
 2026-11-30最新实测：candidate-02已完成批准的6秒顺序烘焙、缓存重载及1/3/6秒三图；缓存200.53MiB，73帧VDB完整，30份取回附件SHA一致，NVIDIA L20验证通过。自然火焰与黑烟视觉尚未通过：火体仍偏淡橙模糊，烟层不易辨认。下一步只建议基于同一缓存做有限的字段/着色诊断，不自动重烘焙或迁移Room8。详见PROJECT_STATUS及私有release/out/mantaflow-minimal-review/candidate-02/visual-review/index.html；前述“尚未模拟”均为历史阶段状态。
+
+后续A6/B6/C6同缓存真实对照已完成（release/out/mantaflow-abc-review/candidate-01/visual-review/index.html）：A关闭烟消光仍模糊，C仅改色未改善轮廓，B在原背景下烟不易辨认；缓存与场景控制保持一致。没有证据把问题唯一归因于烟、色阶或模拟分辨率。建议只用一张同缓存A6的tile2控制进一步区分EEVEE采样影响，不自动追加、重烘焙或迁移Room8。视觉未通过，Combined关闭。
 
 - Room8：独立裁切/UV材质贴图保留、13内部点BFS、R3火烟、独立overview、NVIDIA GPU动画、MP4与回执已远端跑通。正式视频24秒/1280×720/24fps/576帧；当次约6分钟，证据和限制见发布基线。
 - XY人工核验为6条房间记录、22个点位，不是6个有效渲染房间；22客厅、32门口、42户型外、Room11无效。仅Room8有完整资产/视频验收。
@@ -127,7 +129,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **259** 个文件。
+清单共 **261** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（19份，不在生产R3保护清单/部署包）</summary>
@@ -311,7 +313,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（12份）</summary>
+<summary>configs：公共预设与实验配置（13份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -323,6 +325,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v06.json](configs/experiments/room8_continuous_a_v06.json) | 独立连续大火体、稀疏细节与黑烟消光；已完成B9/C9 | 视觉未通过，默认授权关闭 |
 | [configs/experiments/room8_continuous_a_v07.json](configs/experiments/room8_continuous_a_v07.json) | 同几何/机位/质量的材质修正，保留历史对照 | B9/C9已渲染未视觉通过，默认授权关闭 |
 | [configs/experiments/mantaflow_prototype_v01.json](configs/experiments/mantaflow_prototype_v01.json) | 3×3×2.7m、64格、6秒简化实验；单源、顶板和通风 | simulation/render授权均关闭 |
+| [configs/experiments/room8_continuous_a_v08_black_smoke.json](configs/experiments/room8_continuous_a_v08_black_smoke.json) | V07已认可火焰不变，仅加深黑烟色与吸收、降低散射 | 独立候选、默认渲染关闭，视觉未验收 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -352,7 +355,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（56份）</summary>
+<summary>tests：测试（57份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -362,6 +365,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_conflagration.py](tests/engine/test_conflagration.py) | 连续主体独立性、平滑过渡、参数作用及黑烟模拟节点连接 | 离线，不代表视觉验收 |
 | [tests/engine/test_mantaflow_prototype.py](tests/engine/test_mantaflow_prototype.py) | 原型预算/阶段门禁、连续发射、缓存篡改拒绝、安全停止和操作日志 | 离线，不声称Mantaflow/动态缓存/视觉通过 |
 | [tests/engine/test_mantaflow_diagnostics.py](tests/engine/test_mantaflow_diagnostics.py) | 合成网格空间索引/高度/温度关系、字段缺失、A/B/C节点隔离和无渲染探针 | 离线；不代替实际缓存统计 |
+| [tests/engine/test_room8_black_smoke.py](tests/engine/test_room8_black_smoke.py) | V08仅改烟4项参数、火焰/几何不变、有效材质输入和授权关闭 | CPU/模拟节点，不证明实际黑烟效果 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |
