@@ -55,6 +55,8 @@ def main():
                 from render_engine.blender.F8_room_animation import camera_parameters
                 record['effective_camera']=camera_parameters(scene.camera)
             if 'accelerated_visual' in snapshot['config']:record['composition']=json.loads(scene['a2_composition_json'])
+            if 'billowing_smoke' in snapshot['config']:
+                record['billowing_smoke']=json.loads(scene['a2_billow_smoke_json'])
             if 'conflagration' in snapshot['config']:record['continuous_materials']=[cf_settings(m) for m in continuous]
             if 'r3_adaptation' in snapshot['config']:
                 record['material_controls']=[{'name':m.name,'density':m.node_tree.nodes['DensityEnvelope'].outputs[0].default_value,

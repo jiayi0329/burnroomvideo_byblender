@@ -84,6 +84,9 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
     config_path=Path(config_path).resolve(strict=True);candidate_path=Path(candidate_path).resolve(strict=True)
     asset=Path(asset).resolve(strict=True);points=Path(points).resolve(strict=True);output_root=Path(output_root).resolve()
     config=read(config_path);validate(config);candidate=read(candidate_path);manifest=read(asset/'manifest.json')
+    if 'billowing_smoke' in config:
+        from experiments.smoke_billows import controls
+        controls(config)
     for name,expected in config['asset_binding'].items():
         if name not in ('manifest.json','room.blend','room.glb','validation.json','points.json'):raise ValueError('Unexpected asset binding')
         if sha(points if name=='points.json' else asset/name)!=expected:raise ValueError('Frozen input differs')
@@ -170,6 +173,10 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
     for t in config['key_times_s']:
         state=geometry(field,snapshot['polygon'],config,t)
         stats.append({'seconds':t,'meshes':{name:{'vertices':len(v['vertices']),'faces':len(v['faces'])} for name,v in state.items()}})
+        if 'billowing_smoke' in config:
+            from experiments.smoke_billows import packets
+            stats[-1]['billowing_smoke']=packets(field,snapshot['polygon'],config,t)
+            stats[-1]['legacy_smoke_hidden']=True
     (run/'geometry-plan.json').write_text(json.dumps({'rendered':False,'samples':stats},indent=2),encoding='utf-8')
     check_guards({'guards':guards})
     return run,snapshot

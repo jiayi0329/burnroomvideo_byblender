@@ -129,10 +129,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **261** 个文件。
+清单共 **265** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（19份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（21份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -155,6 +155,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/blender_visual.py](experiments/blender_visual.py) | 独立Blender集合、材质/屋顶/相机和绝对时间适配 | 尚未Blender视觉验收 |
 | [experiments/run_visual.py](experiments/run_visual.py) | 默认CPU计划；后续独立批准后复用GPU锁的关键帧入口 | 不接生产API |
 | [experiments/blender_worker.py](experiments/blender_worker.py) | 继承锁与指纹/NVIDIA检查的独立关键帧worker | 禁止直接绕过启动器 |
+| [experiments/smoke_billows.py](experiments/smoke_billows.py) | V09到达场驱动稀疏烟源、绝对时间上升/碰顶扩展、边界及烟团预算 | 程序化视觉，非流体模拟，未真实渲染 |
+| [experiments/blender_smoke_billows.py](experiments/blender_smoke_billows.py) | 独立体积烟团、零密度软边、共享噪声及生命周期；关闭旧烟罩 | Blender节点与视觉待验收 |
 
 </details>
 
@@ -313,7 +315,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（13份）</summary>
+<summary>configs：公共预设与实验配置（14份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -326,6 +328,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v07.json](configs/experiments/room8_continuous_a_v07.json) | 同几何/机位/质量的材质修正，保留历史对照 | B9/C9已渲染未视觉通过，默认授权关闭 |
 | [configs/experiments/mantaflow_prototype_v01.json](configs/experiments/mantaflow_prototype_v01.json) | 3×3×2.7m、64格、6秒简化实验；单源、顶板和通风 | simulation/render授权均关闭 |
 | [configs/experiments/room8_continuous_a_v08_black_smoke.json](configs/experiments/room8_continuous_a_v08_black_smoke.json) | V07已认可火焰不变，仅加深黑烟色与吸收、降低散射 | 独立候选、默认渲染关闭，视觉未验收 |
+| [configs/experiments/room8_continuous_a_v09_billow_smoke.json](configs/experiments/room8_continuous_a_v09_billow_smoke.json) | 保留火焰/相机/曝光，替换烟罩为上升烟团及碰顶扩展 | 仅离线通过，渲染关闭 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -355,7 +358,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（57份）</summary>
+<summary>tests：测试（58份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -366,6 +369,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_mantaflow_prototype.py](tests/engine/test_mantaflow_prototype.py) | 原型预算/阶段门禁、连续发射、缓存篡改拒绝、安全停止和操作日志 | 离线，不声称Mantaflow/动态缓存/视觉通过 |
 | [tests/engine/test_mantaflow_diagnostics.py](tests/engine/test_mantaflow_diagnostics.py) | 合成网格空间索引/高度/温度关系、字段缺失、A/B/C节点隔离和无渲染探针 | 离线；不代替实际缓存统计 |
 | [tests/engine/test_room8_black_smoke.py](tests/engine/test_room8_black_smoke.py) | V08仅改烟4项参数、火焰/几何不变、有效材质输入和授权关闭 | CPU/模拟节点，不证明实际黑烟效果 |
+| [tests/engine/test_smoke_billows.py](tests/engine/test_smoke_billows.py) | V09烟源/绝对时间/边界/碰顶/连续过渡/闭合网格/节点连接/关联日志 | CPU及模拟节点，不等于视觉验收 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |

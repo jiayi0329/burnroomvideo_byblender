@@ -198,6 +198,10 @@ def construct(snapshot):
         light_data.shadow_soft_size=fire_style['light_radius'];light_data.use_custom_distance=True
         light_data.cutoff_distance=fire_style['light_distance'];light_data.volume_factor=fire_style['light_volume_factor']
         if continuous_materials:light_data.volume_factor*=config['conflagration']['light_volume_gain']
+    billow_apply=None
+    if 'billowing_smoke' in config:
+        from experiments.blender_smoke_billows import attach
+        billow_apply=attach(bpy,collection,scene,field,ring,config)
     def apply(seconds):
         if scenario_cameras:
             from experiments.scenario_timeline import camera_at
@@ -256,6 +260,18 @@ def construct(snapshot):
             light_data.energy=fire_style['light_energy']*adaptation_state(config,seconds)['ground_fraction'] if config['visual']['mode'] in ('combined','flame') else 0
             if continuous_materials:light_data.energy=config['conflagration']['fire_light_energy']*adaptation_state(config,seconds)['ground_fraction'] if config['visual']['mode'] in ('combined','flame') else 0
         else:light_data.energy=(config['visual']['light_energy']*min(1,max(0,seconds-config['visual']['smoke_lead_s'])/2) if config['visual']['mode']=='combined' else 0)
+        if billow_apply is not None:
+            # Opt-in only: old configs retain their exact smoke representation.
+            # Do not stack the V08 filled fog shells or old R3 plume over V09.
+            for name in ('smoke','layer'):objects[name].hide_render=True
+            for name,obj in patch_objects.items():
+                if name.startswith('plume-'):obj.hide_render=True
+            billow_apply(seconds)
+            if layout is not None:
+                audit=json.loads(scene['a2_composition_json'])
+                for name in ('smoke','layer'):audit['bulk_geometry'][name]['hide_render']=True
+                audit['plumes']=0;audit['billowing_smoke_enabled']=True
+                scene['a2_composition_json']=json.dumps(audit)
     def frame_change(current,*args):apply((current.frame_current-1)/current.render.fps)
     bpy.app.handlers.frame_change_pre.append(frame_change)
     apply(0)
