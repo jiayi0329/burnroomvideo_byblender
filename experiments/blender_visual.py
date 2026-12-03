@@ -200,7 +200,10 @@ def construct(snapshot):
         if continuous_materials:light_data.volume_factor*=config['conflagration']['light_volume_gain']
     billow_apply=None
     if 'billowing_smoke' in config:
-        from experiments.blender_smoke_billows import attach
+        if 'merged_smoke' in config:
+            from experiments.blender_smoke_field import attach
+        else:
+            from experiments.blender_smoke_billows import attach
         billow_apply=attach(bpy,collection,scene,field,ring,config)
     def apply(seconds):
         if scenario_cameras:

@@ -87,6 +87,9 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
     if 'billowing_smoke' in config:
         from experiments.smoke_billows import controls
         controls(config)
+    if 'merged_smoke' in config:
+        from experiments.smoke_volume_field import controls as merged_controls
+        merged_controls(config)
     for name,expected in config['asset_binding'].items():
         if name not in ('manifest.json','room.blend','room.glb','validation.json','points.json'):raise ValueError('Unexpected asset binding')
         if sha(points if name=='points.json' else asset/name)!=expected:raise ValueError('Frozen input differs')
@@ -177,6 +180,9 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
             from experiments.smoke_billows import packets
             stats[-1]['billowing_smoke']=packets(field,snapshot['polygon'],config,t)
             stats[-1]['legacy_smoke_hidden']=True
+            if 'merged_smoke' in config:
+                from experiments.smoke_volume_field import density_grid,summary
+                stats[-1]['merged_smoke']=summary(density_grid(field,snapshot['polygon'],config,t))
     (run/'geometry-plan.json').write_text(json.dumps({'rendered':False,'samples':stats},indent=2),encoding='utf-8')
     check_guards({'guards':guards})
     return run,snapshot
