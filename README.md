@@ -129,10 +129,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **281** 个文件。
+清单共 **285** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（29份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（31份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -165,6 +165,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/blender_covered_smoke.py](experiments/blender_covered_smoke.py) | 保留V09烟团，增加真实多边形边界内的顶部连贯烟层 | 独立体积，非平面贴图；真实渲染待验收 |
 | [experiments/edge_smoke.py](experiments/edge_smoke.py) | 固定参考视角下的前沿/两端烟层下沿、边界带及到达时间控制 | 绝对时间、CPU投影检查，非物理预测 |
 | [experiments/blender_edge_smoke.py](experiments/blender_edge_smoke.py) | 保留V09烟团与顶部层，新增相连的侧缘烟体；原光学系数不变 | 非平面幕布，真实GPU/视觉待验收 |
+| [experiments/shortfilm_plan.py](experiments/shortfilm_plan.py) | 冻结已选视觉、12秒分镜/时钟、持续燃烧检查及CPU线框布局 | 纯CPU，无渲染入口 |
+| [experiments/blender_shortfilm.py](experiments/blender_shortfilm.py) | 独立镜头/输出适配、保留材质12fps时钟、实际扫描遮挡门禁 | 仅供受控Blender进程调用，非GPU启动器 |
 
 </details>
 
@@ -323,7 +325,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（18份）</summary>
+<summary>configs：公共预设与实验配置（19份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -341,6 +343,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v09_upper_smoke_4x.json](configs/experiments/room8_continuous_a_v09_upper_smoke_4x.json) | V09材质/火焰不变，9秒约4倍烟团，上层新增而非密度乘四 | 独立候选及单帧执行包，主配置渲染关闭 |
 | [configs/experiments/room8_continuous_a_v09_full_ceiling_smoke.json](configs/experiments/room8_continuous_a_v09_full_ceiling_smoke.json) | 保留四倍上层烟量，顶部沿轮廓铺开，9秒完成覆盖 | 仅CPU计划通过，主配置渲染关闭 |
 | [configs/experiments/room8_continuous_a_v09_edge_smoke.json](configs/experiments/room8_continuous_a_v09_edge_smoke.json) | 前侧/两端下沿连接及轮廓、固定机位参考、渐进展开 | 独立候选，默认GPU关闭 |
+| [configs/experiments/room8_shortfilm_v01.json](configs/experiments/room8_shortfilm_v01.json) | 选中视觉SHA、三阶段两机位、24fps/288帧/720p及独立校验契约 | GPU预览与完整视频主开关均关闭 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -370,7 +373,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（62份）</summary>
+<summary>tests：测试（63份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -386,6 +389,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_upper_smoke.py](tests/engine/test_upper_smoke.py) | 上层数量/时序/边界/材质复用/独立上限/日志 | CPU和Blender替身，不等于视觉通过 |
 | [tests/engine/test_ceiling_coverage.py](tests/engine/test_ceiling_coverage.py) | 全顶部采样/几何覆盖/时序/不可达拒绝/节点参数和关联日志 | 不等于真实画面处处可见 |
 | [tests/engine/test_edge_smoke.py](tests/engine/test_edge_smoke.py) | 前沿/两端选择、内部留空、上下衔接、时间/边界/节点及日志 | CPU及节点替身，不代替真实图像 |
+| [tests/engine/test_shortfilm_plan.py](tests/engine/test_shortfilm_plan.py) | 分镜冻结/24fps唯一采样/半帧时钟/持续燃烧/镜头适配及日志 | 未生成正式视频 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |
