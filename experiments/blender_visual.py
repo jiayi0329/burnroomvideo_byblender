@@ -200,7 +200,13 @@ def construct(snapshot):
         if continuous_materials:light_data.volume_factor*=config['conflagration']['light_volume_gain']
     billow_apply=None
     if 'billowing_smoke' in config:
-        if 'merged_smoke' in config:
+        if 'ceiling_coverage' in config:
+            if 'merged_smoke' in config:raise ValueError('Incompatible smoke representations')
+            from experiments.blender_covered_smoke import attach
+        elif 'upper_smoke' in config:
+            if 'merged_smoke' in config:raise ValueError('Incompatible smoke representations')
+            from experiments.blender_upper_smoke import attach
+        elif 'merged_smoke' in config:
             from experiments.blender_smoke_field import attach
         else:
             from experiments.blender_smoke_billows import attach
