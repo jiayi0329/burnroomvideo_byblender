@@ -97,6 +97,9 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
     if 'ceiling_coverage' in config:
         from experiments.ceiling_coverage import controls as ceiling_controls
         ceiling_controls(config)
+    if 'edge_smoke' in config:
+        from experiments.edge_smoke import controls as edge_controls
+        edge_controls(config)
     for name,expected in config['asset_binding'].items():
         if name not in ('manifest.json','room.blend','room.glb','validation.json','points.json'):raise ValueError('Unexpected asset binding')
         if sha(points if name=='points.json' else asset/name)!=expected:raise ValueError('Frozen input differs')
@@ -194,6 +197,9 @@ def prepare(config_path,candidate_path,asset,points,output_root,reference=None,v
             if 'ceiling_coverage' in config:
                 from experiments.ceiling_coverage import arrival_map,report as coverage_report
                 stats[-1]['ceiling_coverage']=coverage_report(arrival_map(field,snapshot['polygon'],config),config,t)
+            if 'edge_smoke' in config:
+                from experiments.edge_smoke import build_map,summary as edge_summary
+                stats[-1]['edge_smoke']=edge_summary(build_map(field,snapshot['polygon'],config),config,t)
             if 'merged_smoke' in config:
                 from experiments.smoke_volume_field import density_grid,summary
                 stats[-1]['merged_smoke']=summary(density_grid(field,snapshot['polygon'],config,t))
