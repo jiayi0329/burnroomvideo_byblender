@@ -72,21 +72,42 @@ class ShortfilmTests(unittest.TestCase):
   self.assertTrue(any(e.get('trace_id')=='storyboard-offline' and e.get('stage')=='sustained_absolute_timeline' for e in events))
 
  def test_adapter_only_changes_cameras_and_resolution_retains_effect_clock(self):
-  scene=SimpleNamespace(render=SimpleNamespace(fps=12,resolution_x=960,resolution_y=540,resolution_percentage=100),frame_set=MagicMock(),camera=None)
+  scene=SimpleNamespace(render=SimpleNamespace(fps=12,resolution_x=960,resolution_y=540,resolution_percentage=100),frame_set=MagicMock(),camera=None,frame_current=1,frame_subframe=0.)
   cameras={'ignition':{'type':'PERSP','position':[0,-5,2],'target':[0,0,0],'ortho_scale':10,'lens':32,'sensor_width':36,'sensor_fit':'HORIZONTAL','clip_start':.03,'clip_end':1000},
    'overview':{'type':'ORTHO','position':[3,-7,4],'target':[0,0,0],'ortho_scale':13.75,'lens':18,'sensor_width':36,'sensor_fit':'AUTO','clip_start':.03,'clip_end':1000}}
   made={}
   def create(scene,name,*args):
    result=SimpleNamespace(name=name,data=SimpleNamespace(dof=SimpleNamespace(use_dof=True)));made[name]=result;return result
   effect=MagicMock()
+  def original_handler(current,*args):effect((current.frame_current-1)/12)
+  original_handler.__module__='experiments.blender_visual';original_handler.__name__='frame_change'
+  unrelated=MagicMock();handlers=[unrelated,original_handler]
   with patch.dict(sys.modules,{'render_engine.blender.F8_room_animation':SimpleNamespace(independent_camera=create)}):
-   apply,frame=attach(scene,effect,self.plan,cameras)
+   apply,frame=attach(scene,effect,self.plan,cameras,frame_handlers=handlers)
   frame(96);scene.frame_set.assert_called_with(48,subframe=.5)
   self.assertIs(scene.camera,made['Story_ignition'])
   frame(97);self.assertIs(scene.camera,made['Story_overview']);effect.assert_called_with(4)
   frame(217);scene.frame_set.assert_called_with(109,subframe=0.)
   self.assertEqual(scene.render.fps,12)
   self.assertEqual((scene.render.resolution_x,scene.render.resolution_y),(1280,720))
+  # Reproduce Blender's render-time frame re-evaluation, including subframes.
+  scene.frame_current=48;scene.frame_subframe=.5;scene.camera='old-camera'
+  handlers[1](scene)
+  self.assertIs(scene.camera,made['Story_ignition']);effect.assert_called_with(95/24)
+  scene.frame_current=73;scene.frame_subframe=0.;scene.camera='old-camera'
+  handlers[1](scene)
+  self.assertIs(scene.camera,made['Story_overview']);effect.assert_called_with(6.)
+  self.assertEqual(len(handlers),2);self.assertIs(handlers[0],unrelated)
+  self.assertIsNot(handlers[1],original_handler)
+
+ def test_missing_effect_callback_fails_closed(self):
+  scene=SimpleNamespace(render=SimpleNamespace(fps=12),camera=None)
+  data=SimpleNamespace(dof=SimpleNamespace(use_dof=False))
+  def create(*args):return SimpleNamespace(data=data)
+  specs={'ignition':{'type':'PERSP','position':[0,-5,2],'target':[0,0,0],'ortho_scale':10,'lens':32,'sensor_width':36,'sensor_fit':'HORIZONTAL','clip_start':.03,'clip_end':1000}}
+  with patch.dict(sys.modules,{'render_engine.blender.F8_room_animation':SimpleNamespace(independent_camera=create)}):
+   with self.assertRaisesRegex(ValueError,'Exactly one selected effect frame callback'):
+    attach(scene,MagicMock(),self.plan,specs,frame_handlers=[])
 
  def test_no_render_cli_exists(self):
   with self.assertRaises(SystemExit):main(['--render-full'])

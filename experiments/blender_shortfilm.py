@@ -5,7 +5,7 @@ from render_engine.jobs.operation_logging import traced
 
 
 @traced('room.shortfilm','attach_cameras')
-def attach(scene,apply_effect,story,cameras):
+def attach(scene,apply_effect,story,cameras,frame_handlers=None):
     # Lazy import, only usable inside an already guarded Blender process.
     from render_engine.blender.F8_room_animation import independent_camera
     objects={}
@@ -20,6 +20,27 @@ def attach(scene,apply_effect,story,cameras):
     def apply(seconds):
         apply_effect(seconds)
         scene.camera=objects[camera_at(story,seconds)]
+    # Rendering can re-evaluate the frame after the explicit apply() call.
+    # Replace only construct()'s callback for THIS effect closure, at its original
+    # position; leave all unrelated handlers intact. The replacement applies the
+    # same fire/smoke state first, then selects the storyboard camera every time.
+    if frame_handlers is None:
+        import bpy
+        frame_handlers=bpy.app.handlers.frame_change_pre
+    def owns_effect(handler):
+        if getattr(handler,'__module__',None)!='experiments.blender_visual' or getattr(handler,'__name__',None)!='frame_change':return False
+        for cell in getattr(handler,'__closure__',None) or ():
+            try:
+                if cell.cell_contents is apply_effect:return True
+            except ValueError:pass
+        return False
+    matches=[i for i,handler in enumerate(frame_handlers) if owns_effect(handler)]
+    if len(matches)!=1:raise ValueError('Exactly one selected effect frame callback required')
+    def story_frame_change(current,*args):
+        if current!=scene:return
+        seconds=(current.frame_current-1+current.frame_subframe)/effect_fps
+        apply(seconds)
+    frame_handlers[matches[0]]=story_frame_change
     def frame(index):
         request=frame_request(story,index,effect_fps)
         scene.frame_set(request['effect_frame'],subframe=request['effect_subframe'])
