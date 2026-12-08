@@ -6,7 +6,7 @@
 
 ## 先看这里
 
-2026-12-02当前方向：按用户选择回到Room8 V07程序化火烟＋EEVEE。参考两图已SHA确认分别为V07 C9烟与B9火；用户认可火焰，要求黑烟更浓。V08仅新增黑烟候选配置，V07火焰/传播/几何/机位/照明不改，尚未渲染验收或获批短片。Mantaflow实验及证据保留，暂停追加测试。B2须导师认可A且用户明确授权后启动；B1仓库外独立并行。既有网页/R3/V1及安全机制保留，不提前集成。
+2026-12-04当前方向：冻结用户已选择的V09侧缘版程序化火焰与黑烟＋EEVEE。经用户确认构图及授权，独立12秒/24fps/1280×720短片已真实生成，288帧、完整解码及130份附件SHA核验通过，用户/导师视觉审核待定，证据见PROJECT_STATUS及RELEASES。主配置保持默认关闭，批准范围绑定私有执行包，不修改旧R3启动器或指纹。Mantaflow证据保留、不追加烘焙；B2须导师认可A且用户明确授权后启动，B1仓库外独立并行。既有网页/API/数据库/MinIO及历史资产不变。
 
 | 想了解什么 | 文档 |
 | --- | --- |
@@ -129,10 +129,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **285** 个文件。
+清单共 **289** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（31份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（34份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -167,6 +167,9 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/blender_edge_smoke.py](experiments/blender_edge_smoke.py) | 保留V09烟团与顶部层，新增相连的侧缘烟体；原光学系数不变 | 非平面幕布，真实GPU/视觉待验收 |
 | [experiments/shortfilm_plan.py](experiments/shortfilm_plan.py) | 冻结已选视觉、12秒分镜/时钟、持续燃烧检查及CPU线框布局 | 纯CPU，无渲染入口 |
 | [experiments/blender_shortfilm.py](experiments/blender_shortfilm.py) | 独立镜头/输出适配、保留材质12fps时钟、实际扫描遮挡门禁 | 仅供受控Blender进程调用，非GPU启动器 |
+| [experiments/shortfilm_contract.py](experiments/shortfilm_contract.py) | 固定12秒授权/资源契约、实际机位、288帧及MP4核验 | 不导入Blender、不调用API |
+| [experiments/run_shortfilm.py](experiments/run_shortfilm.py) | 独立短片GPU锁/冲突检查、资源监测、编码及完整解码 | 仅已批准且隔离的执行包，默认不运行 |
+| [experiments/blender_shortfilm_worker.py](experiments/blender_shortfilm_worker.py) | 继承锁，逐帧绝对时间求值/渲染、NVIDIA和机位校验 | 不调整冻结火烟材质，不重烘焙 |
 
 </details>
 
@@ -373,7 +376,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（63份）</summary>
+<summary>tests：测试（64份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -390,6 +393,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_ceiling_coverage.py](tests/engine/test_ceiling_coverage.py) | 全顶部采样/几何覆盖/时序/不可达拒绝/节点参数和关联日志 | 不等于真实画面处处可见 |
 | [tests/engine/test_edge_smoke.py](tests/engine/test_edge_smoke.py) | 前沿/两端选择、内部留空、上下衔接、时间/边界/节点及日志 | CPU及节点替身，不代替真实图像 |
 | [tests/engine/test_shortfilm_plan.py](tests/engine/test_shortfilm_plan.py) | 分镜冻结/24fps唯一采样/半帧时钟/持续燃烧/镜头适配及日志 | 未生成正式视频 |
+| [tests/engine/test_shortfilm_execution.py](tests/engine/test_shortfilm_execution.py) | 完整短片范围/资源停止、帧完整性、机位漂移、编码契约与日志 | 离线替身，不代替真实短片验收 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tests/backend/__init__.py](tests/backend/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |

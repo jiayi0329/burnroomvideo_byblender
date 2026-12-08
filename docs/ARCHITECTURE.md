@@ -1,5 +1,7 @@
 # 系统架构：当前实现与目标边界
 
+2026-12-04补充：用户确认layout-05实际3秒/6秒机位并批准完整12秒短片。新增独立shortfilm_contract、run_shortfilm和blender_shortfilm_worker，不调用旧/api/render、不修改R3正式任务保护。私有movie-control绑定已确认源代码/相机/资产/时间线SHA及固定288帧规格；本地/远端均有一次执行标记，沿用GPU内核锁、冲突与NVIDIA验证。采样资源限额为4线程、进程组RSS 8GiB、GPU已用显存4096MiB、输出5GiB、3小时上限（监测存在采样延迟，非OS硬配额）。每帧保留绝对时刻、整数/半帧、渲染后机位及PNG SHA；序列完整且后期不冻结后才编码，ffprobe及完整解码通过后写视频回执。现为代码/离线验证阶段，真实整片结果另验收；主公共预设授权保持关闭，私有批准包不进入生产部署。
+
 当前短片架构：冻结用户选择的V09 edge-d9-01视觉源/资产/参数，新增shortfilm_plan纯CPU分镜与持续燃烧检查、blender_shortfilm相机/输出适配。当前效果为程序化绝对时间，不依赖Mantaflow缓存；主R3保护清单与启动器不变。正式输出24fps的288个唯一时刻，底层R3材质12fps FCurve时钟按整数/半帧采样并显式求值，避免直接改fps引起速度变化。4秒切镜不重置火烟；9秒保持已确认总览。CPU布局不是渲染图，实际镜头预览与全片分别控制授权；全片runner/编码须关键帧确认后进入独立受控入口，不复用旧正式R3任务改签。原数据库、MinIO和API不变，B2不启动。
 
 2026-11-28主实验切换：Mantaflow简化室内原型→动态发射缓存验证→Room8。V07填充包络退出主线，历史不改。mantaflow_plan提供CPU契约、到达场到薄发射面的适配及缓存绑定；blender_mantaflow在Blender进程建立域/局部源/顶板/字段材质；run_mantaflow默认只计划，分开CPU构建、受控烘焙和重载渲染；mantaflow_worker继承原GPU锁。源码/配置SHA、原冲突检查、预算监测及公共日志复用，不进入旧R3保护清单或生产API。当前执行契约只允许simple_room；动态源仅有候选回调，未验证缓存影响；Room8不执行。配置、命令及缓存模式见根README的Mantaflow简化原型段落。本轮未运行Blender，不把离线测试等同视觉通过。
