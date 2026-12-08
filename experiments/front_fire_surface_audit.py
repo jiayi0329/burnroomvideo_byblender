@@ -21,9 +21,10 @@ def root_clearance(candidate,xy,root_z,ceiling):
 
 
 @traced('room.fire_revision','audit_scan_root_surfaces')
-def audit(candidate,config,recipe):
+def audit(candidate,config,recipe,placements=None):
     field=field_from_config(config,candidate['polygon_raw_xy'],config['seed']['raw_camera_xyz_m'][:2])
-    patches=layout(field,config,candidate['polygon_raw_xy']);frames=[]
+    patches=layout(field,config,candidate['polygon_raw_xy']) if placements is None else placements
+    frames=[]
     for seconds in (3,6):
         state=evaluate(field,candidate['polygon_raw_xy'],config,recipe,seconds,patches)
         groups=[]
@@ -49,6 +50,7 @@ def main(argv=None):
     parser.add_argument('--candidate',type=Path,required=True)
     parser.add_argument('--recipe',type=Path,required=True)
     parser.add_argument('--output-root',type=Path,required=True)
+    parser.add_argument('--placements',type=Path)
     args=parser.parse_args(argv)
     recipe,config=load_recipe(args.recipe)
     before=hashlib.sha256(args.candidate.read_bytes()).hexdigest()
@@ -58,7 +60,12 @@ def main(argv=None):
         raise ValueError('Audit output must be separate from source assets')
     run=output/('audit-'+uuid.uuid4().hex);run.mkdir(parents=True,exist_ok=False)
     with bind_context(trace_id=run.name,sink=JsonlSink(run/'operations')),stage('room.fire_revision','readonly_surface_check'):
-        report=audit(json.loads(args.candidate.read_text(encoding='utf-8')),config,recipe)
+        placements=None
+        if args.placements:
+            from experiments.front_fire_placement import load
+            placements=load(args.placements,before,args.recipe)
+        report=audit(json.loads(args.candidate.read_text(encoding='utf-8')),config,recipe,placements)
+        if args.placements:report['placements_sha256']=hashlib.sha256(args.placements.read_bytes()).hexdigest()
         after=hashlib.sha256(args.candidate.read_bytes()).hexdigest()
         if before!=after:raise ValueError('Candidate changed during read-only audit')
         report.update(candidate_sha256=before,recipe_sha256=hashlib.sha256(args.recipe.read_bytes()).hexdigest(),inputs_unchanged=True)

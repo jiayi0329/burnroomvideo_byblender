@@ -14,7 +14,7 @@ from render_engine.jobs.operation_logging import traced
 
 
 @traced('room.fire_revision','construct_candidate')
-def construct(snapshot,recipe_path):
+def construct(snapshot,recipe_path,placement_path=None):
     from experiments.r3_front_fire import load_recipe
     from experiments.blender_visual import construct as construct_frozen
     recipe,base=load_recipe(Path(recipe_path))
@@ -25,16 +25,24 @@ def construct(snapshot,recipe_path):
     if mode not in ('none','flame','smoke','combined'):raise ValueError('Invalid comparison mode')
     actual['visual']['mode']=expected['visual']['mode']
     if actual!=expected:raise ValueError('Frozen smoke/scene parameters changed')
+    if placement_path is None:raise ValueError('Verified scan-supported placement plan required')
+    from experiments.front_fire_placement import load
+    patches=load(placement_path,base['candidate_sha256'],recipe_path)
+    import hashlib
+    bound=snapshot['guards'].get(str(Path(placement_path).resolve()))
+    if bound!=hashlib.sha256(Path(placement_path).read_bytes()).hexdigest():
+        raise ValueError('Placement plan must be guarded by the experiment snapshot')
     scene,apply_effect=construct_frozen(snapshot)
-    return scene,attach(scene,apply_effect,snapshot,recipe)
+    return scene,attach(scene,apply_effect,snapshot,recipe,patches)
 
 
 @traced('room.fire_revision','attach_r3_fire')
-def attach(scene,apply_effect,snapshot,recipe):
+def attach(scene,apply_effect,snapshot,recipe,patches=None):
     import bpy
     from render_engine.blender.F8_room_fire_style import volume_material
     config=snapshot['config'];ring=snapshot['polygon'];p=controls(recipe)
-    field=field_from_config(config,ring,snapshot['seed_xy']);patches=layout(field,config,ring)
+    if patches is None:raise ValueError('Audited fire roots required')
+    field=field_from_config(config,ring,snapshot['seed_xy'])
     collection=bpy.data.collections.new('A2_V11_R3FrontFire');scene.collection.children.link(collection)
     style=adaptation_style(config);flame=style['art']['flame'];objects={}
     for patch in patches:

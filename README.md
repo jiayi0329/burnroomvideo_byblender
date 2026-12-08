@@ -131,10 +131,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **295** 个文件。
+清单共 **297** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（37份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（38份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -171,6 +171,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/blender_shortfilm.py](experiments/blender_shortfilm.py) | 独立镜头/输出适配、保留材质12fps时钟、实际扫描遮挡门禁 | 仅供受控Blender进程调用，非GPU启动器 |
 | [experiments/r3_front_fire.py](experiments/r3_front_fire.py) | 原R3火舌/低位连接层、活动根部与边界检查 | CPU候选，不代表视觉通过 |
 | [experiments/front_fire_surface_audit.py](experiments/front_fire_surface_audit.py) | 冻结真实扫描根部投影/悬浮/穿插的只读检查与报告 | 采样非完整碰撞，不启动GPU |
+| [experiments/front_fire_placement.py](experiments/front_fire_placement.py) | 扫描支持根部的固定XY/原R3分支计划与输入绑定 | 未解决组明确阻塞，不统一抬高 |
 | [experiments/blender_r3_front_fire.py](experiments/blender_r3_front_fire.py) | 委托冻结场景/烟，隔离替换可见火焰 | 构建适配，无GPU启动入口 |
 | [experiments/shortfilm_contract.py](experiments/shortfilm_contract.py) | 固定12秒授权/资源契约、实际机位、288帧及MP4核验 | 不导入Blender、不调用API |
 | [experiments/run_shortfilm.py](experiments/run_shortfilm.py) | 独立短片GPU锁/冲突检查、资源监测、编码及完整解码 | 仅已批准且隔离的执行包，默认不运行 |
@@ -382,7 +383,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（66份）</summary>
+<summary>tests：测试（67份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -401,6 +402,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_shortfilm_plan.py](tests/engine/test_shortfilm_plan.py) | 分镜冻结/24fps唯一采样/半帧时钟/持续燃烧/镜头适配及日志 | 未生成正式视频 |
 | [tests/engine/test_r3_front_fire.py](tests/engine/test_r3_front_fire.py) | V11根部/边界/高度/绝对时钟、烟保护与真实输入条件回归 | 非Blender/视觉验收 |
 | [tests/engine/test_front_fire_surface_audit.py](tests/engine/test_front_fire_surface_audit.py) | 无表面/穿插/悬浮拒绝与低位偏移检查 | 离线几何采样 |
+| [tests/engine/test_front_fire_placement.py](tests/engine/test_front_fire_placement.py) | 未完成清单/输入漂移/重复身份拒绝、XY上限与表面索引 | 不运行Blender |
 | [tests/engine/test_shortfilm_execution.py](tests/engine/test_shortfilm_execution.py) | 完整短片范围/资源停止、帧完整性、机位漂移、编码契约与日志 | 离线替身，不代替真实短片验收 |
 | [tests/README.md](tests/README.md) | 当前分组回归命令、测试约定、依赖和真实集成开关 | 文档/约束 |
 | [tests/__init__.py](tests/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |

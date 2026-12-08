@@ -69,12 +69,12 @@ def layout(field,config,ring=None):
     return [first]+[p for p in result if math.dist(p['xy'],seed)>.45]
 
 
-def fit_lobes(vertices,faces,xy,base,scale_z,field,ring,seconds,delay,minimum):
+def fit_lobes(vertices,faces,xy,base,scale_z,field,ring,seconds,delay,minimum,maximum=1):
     # Fuel roots must be on active connected support. Upper tongues may lean over
     # adjacent unburnt ground, but every vertex/edge stays inside Room8 boundary.
     roots=[i for i,v in enumerate(vertices) if abs(v[2])<1e-9]
     for scale in (1,.8,.6,.45,minimum):
-        if scale<minimum:continue
+        if scale<minimum or scale>maximum:continue
         world=[(xy[0]+v[0]*scale,xy[1]+v[1]*scale,base+v[2]*scale_z) for v in vertices]
         if not all(inside(v[:2],ring) for v in world):continue
         if not all(segment_inside(world[f[i]][:2],world[f[(i+1)%len(f)]][:2],ring) for f in faces for i in range(len(f))):continue
@@ -104,6 +104,9 @@ def evaluate(field,ring,config,recipe,seconds,patches=None):
         age=t-patch['fire_after_s']
         if age<=0:continue
         seed=patch['id'];specs=tongue_specs(style,22 if seed==10000 else 22000+seed,True)
+        if 'active_lobe_indices' in patch:
+            specs=[specs[i] for i in patch['active_lobe_indices']]
+            if not specs:raise ValueError('Placement contains no supported R3 lobes')
         for spec in specs:
             spec['lean']=[v+.055*math.sin(t*2.7+spec['phase']+k) for k,v in enumerate(spec['lean'])]
         vertices,faces=flame_mesh(specs,style['quality']['tongue_rings'],style['quality']['tongue_sides'])
@@ -115,7 +118,7 @@ def evaluate(field,ring,config,recipe,seconds,patches=None):
         height=(p['early_height_m']+(p['late_height_m']-p['early_height_m'])*growth)*smooth(age/p['local_rise_s'])*variation
         height=min(height,roof-base-.15)
         mesh=fit_lobes(vertices,faces,patch['xy'],base+.015,height/max(v[2] for v in vertices),
-                       field,ring,t,lead,p['minimum_xy_scale'])
+                       field,ring,t,lead,p['minimum_xy_scale'],patch.get('max_xy_scale',1))
         if mesh:groups.append({'id':seed,'mesh':mesh,'age_s':age,'intensity':smooth(age/p['local_rise_s'])})
     return {'seconds':t,'connector':connector,'tongues':groups,
             'visual_approved':False,'smoke_modified':False}

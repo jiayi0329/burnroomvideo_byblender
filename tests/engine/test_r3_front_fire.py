@@ -79,9 +79,11 @@ class FrontFireTests(unittest.TestCase):
 
     def test_adapter_delegates_frozen_scene_then_attaches_fire_only(self):
         from experiments.blender_r3_front_fire import construct
-        snapshot={'config':self.c};scene=object();apply=object();replacement=object()
-        with patch('experiments.blender_visual.construct',return_value=(scene,apply)) as build,patch('experiments.blender_r3_front_fire.attach',return_value=replacement) as attach:
-            self.assertEqual(construct(snapshot,ROOT/'configs/experiments/room8_r3_front_fire_v11.json'),(scene,replacement))
+        placement=Path(self.temp.name)/'placements.json';placement.write_text('{}',encoding='utf-8')
+        snapshot={'config':self.c,'guards':{str(placement.resolve()):hashlib.sha256(placement.read_bytes()).hexdigest()}}
+        scene=object();apply=object();replacement=object()
+        with patch('experiments.blender_visual.construct',return_value=(scene,apply)) as build,patch('experiments.blender_r3_front_fire.attach',return_value=replacement) as attach,patch('experiments.front_fire_placement.load',return_value=[]):
+            self.assertEqual(construct(snapshot,ROOT/'configs/experiments/room8_r3_front_fire_v11.json',placement),(scene,replacement))
             build.assert_called_once_with(snapshot);self.assertIs(attach.call_args.args[1],apply)
 
     def test_real_room8_early_flame_regression_if_private_evidence_present(self):
