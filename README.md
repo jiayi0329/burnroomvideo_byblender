@@ -6,6 +6,8 @@
 
 ## 先看这里
 
+2026-12-08后续：用户已确认V11单火舌，独立V12开始开发贴面燃烧层与连续火带，保留原火舌/黑烟/机位。39项离线测试通过，无新GPU图；真实支撑候选约19.96㎡，高差边缘仍使低位载体分成多个部分，不能宣称已实现全Room8连片大火。当前证据和下一轮6/9秒视觉核验范围见PROJECT_STATUS。
+
 2026-12-08：用户否决12秒短片早期锥形火体，当前转为独立V11火焰形态修正；保留V09黑烟与机位，原R3火舌作为可见主体，旧高包络降为低位连接层。仅代码及离线验证，候选落点偏移的表面高度、Blender适配与视觉仍待核验；下述成片技术通过记录不代表效果验收通过。见PROJECT_STATUS。
 
 2026-12-04当前方向：冻结用户已选择的V09侧缘版程序化火焰与黑烟＋EEVEE。经用户确认构图及授权，独立12秒/24fps/1280×720短片已真实生成，288帧、完整解码及130份附件SHA核验通过，用户/导师视觉审核待定，证据见PROJECT_STATUS及RELEASES。主配置保持默认关闭，批准范围绑定私有执行包，不修改旧R3启动器或指纹。Mantaflow证据保留、不追加烘焙；B2须导师认可A且用户明确授权后启动，B1仓库外独立并行。既有网页/API/数据库/MinIO及历史资产不变。
@@ -131,10 +133,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **297** 个文件。
+清单共 **301** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（38份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（40份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -173,6 +175,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/front_fire_surface_audit.py](experiments/front_fire_surface_audit.py) | 冻结真实扫描根部投影/悬浮/穿插的只读检查与报告 | 采样非完整碰撞，不启动GPU |
 | [experiments/front_fire_placement.py](experiments/front_fire_placement.py) | 扫描支持根部的固定XY/原R3分支计划与输入绑定 | 未解决组明确阻塞，不统一抬高 |
 | [experiments/blender_r3_front_fire.py](experiments/blender_r3_front_fire.py) | 委托冻结场景/烟，隔离替换可见火焰 | 构建适配，无GPU启动入口 |
+| [experiments/ground_fire.py](experiments/ground_fire.py) | 扫描支撑高度、贴面燃烧及到达时间等值火带 | 不将支撑面当真实燃料，CPU候选 |
+| [experiments/blender_ground_fire.py](experiments/blender_ground_fire.py) | 保留V11火舌/黑烟，加入无正密度底值的世界噪声火带 | 受快照保护的Blender构建适配，无渲染CLI |
 | [experiments/shortfilm_contract.py](experiments/shortfilm_contract.py) | 固定12秒授权/资源契约、实际机位、288帧及MP4核验 | 不导入Blender、不调用API |
 | [experiments/run_shortfilm.py](experiments/run_shortfilm.py) | 独立短片GPU锁/冲突检查、资源监测、编码及完整解码 | 仅已批准且隔离的执行包，默认不运行 |
 | [experiments/blender_shortfilm_worker.py](experiments/blender_shortfilm_worker.py) | 继承锁，逐帧绝对时间求值/渲染、NVIDIA和机位校验 | 不调整冻结火烟材质，不重烘焙 |
@@ -334,7 +338,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（19份）</summary>
+<summary>configs：公共预设与实验配置（21份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -354,6 +358,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_continuous_a_v09_edge_smoke.json](configs/experiments/room8_continuous_a_v09_edge_smoke.json) | 前侧/两端下沿连接及轮廓、固定机位参考、渐进展开 | 独立候选，默认GPU关闭 |
 | [configs/experiments/room8_shortfilm_v01.json](configs/experiments/room8_shortfilm_v01.json) | 选中视觉SHA、三阶段两机位、24fps/288帧/720p及独立校验契约 | GPU预览与完整视频主开关均关闭 |
 | [configs/experiments/room8_r3_front_fire_v11.json](configs/experiments/room8_r3_front_fire_v11.json) | 冻结V09绑定及V11火舌/低位连接候选 | GPU授权关闭，不改变历史预设 |
+| [configs/experiments/room8_ground_fire_v12.json](configs/experiments/room8_ground_fire_v12.json) | 支撑面工程范围、燃烧层/火带/共享噪声参数 | GPU授权关闭，视觉待真实验证 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -383,7 +388,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（67份）</summary>
+<summary>tests：测试（68份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -401,6 +406,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_edge_smoke.py](tests/engine/test_edge_smoke.py) | 前沿/两端选择、内部留空、上下衔接、时间/边界/节点及日志 | CPU及节点替身，不代替真实图像 |
 | [tests/engine/test_shortfilm_plan.py](tests/engine/test_shortfilm_plan.py) | 分镜冻结/24fps唯一采样/半帧时钟/持续燃烧/镜头适配及日志 | 未生成正式视频 |
 | [tests/engine/test_r3_front_fire.py](tests/engine/test_r3_front_fire.py) | V11根部/边界/高度/绝对时钟、烟保护与真实输入条件回归 | 非Blender/视觉验收 |
+| [tests/engine/test_ground_fire.py](tests/engine/test_ground_fire.py) | V12支撑、遮挡拒绝、边界/时钟/节点连接和真实输入条件回归 | 离线，不代替视觉验收 |
 | [tests/engine/test_front_fire_surface_audit.py](tests/engine/test_front_fire_surface_audit.py) | 无表面/穿插/悬浮拒绝与低位偏移检查 | 离线几何采样 |
 | [tests/engine/test_front_fire_placement.py](tests/engine/test_front_fire_placement.py) | 未完成清单/输入漂移/重复身份拒绝、XY上限与表面索引 | 不运行Blender |
 | [tests/engine/test_shortfilm_execution.py](tests/engine/test_shortfilm_execution.py) | 完整短片范围/资源停止、帧完整性、机位漂移、编码契约与日志 | 离线替身，不代替真实短片验收 |
