@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "base_config": "configs/experiments/room8_continuous_a_v09_edge_smoke.json",
+  "base_sha256": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+  "render_authorized": false,
+  "scope": "independent_fire_shape_candidate_not_visual_acceptance",
+  "fire": {
+    "early_height_m": 0.95,
+    "late_height_m": 2.75,
+    "height_growth_s": 4.0,
+    "growth_start_s": 3.0,
+    "local_rise_s": 0.45,
+    "minimum_xy_scale": 0.35,
+    "connector_height_m": 0.07,
+    "connector_density": 0.18,
+    "connector_emission": 0.8
+  }
+}
