@@ -107,12 +107,12 @@ if len(ids)!=1:raise RuntimeError('Unique existing app-server required')
 detail=json.loads(query(['docker','inspect',ids[0]]))[0]
 if detail['Image']!='sha256:c009543fba4c67b0cd8e8d8594056fcbf24733c765197bb9c490c244254ed5ae':raise RuntimeError('Reviewed image changed; stop')
 mounts=[m for m in detail['Mounts'] if m['Destination']=='/app/data']
-if len(mounts)!=1 or mounts[0]['Type']!='bind' or mounts[0]['Source']!='/data/zhaojy/burnroom-data' or not mounts[0]['RW']:raise RuntimeError('Persistent mount not verified; stop')
+if len(mounts)!=1 or mounts[0]['Type']!='bind' or mounts[0]['Source']!='/data/zhaojy/burnroom-data/app-data' or not mounts[0]['RW']:raise RuntimeError('Persistent mount not verified; stop')
 script=cfg.pop('container_script')
 reply=subprocess.run(['docker','exec','-i',ids[0],'/usr/bin/python3','-B','-c',script],input=json.dumps(cfg),text=True,capture_output=True,timeout=1800)
 if reply.stderr:sys.stderr.write(reply.stderr);sys.stderr.flush()
 if reply.returncode:raise RuntimeError('Archive failed; inspect errors, no automatic retry')
-report=json.loads(reply.stdout);report['host_archive_directory']=report['archive_directory'].replace('/app/data/','/data/zhaojy/burnroom-data/',1)
+report=json.loads(reply.stdout);report['host_archive_directory']=report['archive_directory'].replace('/app/data/','/data/zhaojy/burnroom-data/app-data/',1)
 print(json.dumps(report),flush=True)
 '''
 

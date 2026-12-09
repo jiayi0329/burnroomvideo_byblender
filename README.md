@@ -137,10 +137,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **315** 个文件。
+清单共 **324** 个文件。
 
 <details>
-<summary>experiments：独立视觉实验（47份，不在生产R3保护清单/部署包）</summary>
+<summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -188,6 +188,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [experiments/story18_clock.py](experiments/story18_clock.py) | V15传播进度/动态双时钟与烟源启动重排 | 烟团保留实际年龄，原源码不改 |
 | [experiments/blender_story18.py](experiments/blender_story18.py) | 独立18秒Blender场景时钟适配 | 保留火烟材质，非渲染入口 |
 | [experiments/story18_contract.py](experiments/story18_contract.py) | 432帧、18秒/24fps/720p独立执行契约 | 原12秒与4秒契约不放宽 |
+| [experiments/blender_story18_worker.py](experiments/blender_story18_worker.py) | 成功运行worker原字节版本化，生命周期/逐帧校验 | Blender专用，必须继承GPU锁 |
+| [experiments/story18_runner.py](experiments/story18_runner.py) | 18秒独立任务启动、资源限制、编码/完整解码 | 需显式授权，非生产API |
+| [experiments/story18_prepare.py](experiments/story18_prepare.py) | 签名前保留原staged六份输入保护 | 复用通用planner，不改R3 |
+| [experiments/story18_package.py](experiments/story18_package.py) | 冻结源/私有输入验证与关闭授权的CPU打包 | 无SSH/渲染，不依赖out脚本 |
 | [experiments/shortfilm_contract.py](experiments/shortfilm_contract.py) | 固定12秒授权/资源契约、实际机位、288帧及MP4核验 | 不导入Blender、不调用API |
 | [experiments/run_shortfilm.py](experiments/run_shortfilm.py) | 独立短片GPU锁/冲突检查、资源监测、编码及完整解码 | 仅已批准且隔离的执行包，默认不运行 |
 | [experiments/blender_shortfilm_worker.py](experiments/blender_shortfilm_worker.py) | 继承锁，逐帧绝对时间求值/渲染、NVIDIA和机位校验 | 不调整冻结火烟材质，不重烘焙 |
@@ -349,7 +353,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>configs：公共预设与实验配置（24份）</summary>
+<summary>configs：公共预设与实验配置（25份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -373,6 +377,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [configs/experiments/room8_reference_fire_v13.json](configs/experiments/room8_reference_fire_v13.json) | 用户参考图/火源代码SHA与当前烟雾绑定、4—7秒过渡 | 关闭GPU，后期沿用原大火参数 |
 | [configs/experiments/room8_guided_timeline_v14.json](configs/experiments/room8_guided_timeline_v14.json) | 位置引导、1.5秒起火/8秒完成与旁支参数 | 关闭GPU，人为视觉节奏 |
 | [configs/experiments/room8_story18_v15.json](configs/experiments/room8_story18_v15.json) | 18秒分镜、5秒切镜与传播时间映射 | 源配置关闭渲染授权 |
+| [configs/experiments/room8_v15_baseline.json](configs/experiments/room8_v15_baseline.json) | 用户确认、75份源码与8份私有输入指纹 | 不含私有内容，无导师验收记录 |
 | [configs/render/README.md](configs/render/README.md) | 三份公共预设的用途、当前默认与批准指纹约束 | 文档/约束 |
 | [configs/render/room_fire_round1.json](configs/render/room_fire_round1.json) | 第一轮风格配置，历史对比/回归，非默认 | 配置/规则 |
 | [configs/render/room_fire_round2.json](configs/render/room_fire_round2.json) | 第二轮尺寸/厚度/烟柱配置，历史回归，非默认 | 配置/规则 |
@@ -381,7 +386,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（13份）</summary>
+<summary>tools：诊断与手工集成（15份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -398,11 +403,13 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/diagnostics/room_section_plots.py](tools/diagnostics/room_section_plots.py) | 可选Matplotlib断面/采样平面图与HTML索引 | 普通Python |
 | [tools/integration/__init__.py](tools/integration/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tools/integration/probe_scene_api.py](tools/integration/probe_scene_api.py) | 手工场景API连接检查，--allow-network才请求；只输出脱敏状态/数量 | 普通Python |
+| [tools/integration/room8_v15.py](tools/integration/room8_v15.py) | V15验证/CPU打包/归档/只读挂载核验CLI | 显式操作日志，无渲染/部署命令 |
+| [tools/integration/room8_v15_archive.py](tools/integration/room8_v15_archive.py) | 私有证据副本、全432帧持久归档与回读SHA | 固定镜像/挂载校验，不删原文件 |
 
 </details>
 
 <details>
-<summary>tests：测试（72份）</summary>
+<summary>tests：测试（73份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -425,6 +432,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/engine/test_guided_fire_timeline.py](tests/engine/test_guided_fire_timeline.py) | V14父链/时间表/原烟场/绑定恢复与日志 | 无真实Blender或GPU |
 | [tests/engine/test_preview_contract.py](tests/engine/test_preview_contract.py) | 48帧全局时钟、视频格式、帧指纹与重复帧拒绝 | 离线文件夹具，无编码或GPU |
 | [tests/engine/test_story18.py](tests/engine/test_story18.py) | 双时钟、烟团实际年龄、曲线保护与18秒契约 | 离线替身，非视觉验收 |
+| [tests/engine/test_story18_baseline.py](tests/engine/test_story18_baseline.py) | 冻结源/换行/私有输入/签名/归档日志与挂载保护 | 不连SSH、不运行Blender |
 | [tests/engine/test_front_fire_surface_audit.py](tests/engine/test_front_fire_surface_audit.py) | 无表面/穿插/悬浮拒绝与低位偏移检查 | 离线几何采样 |
 | [tests/engine/test_front_fire_placement.py](tests/engine/test_front_fire_placement.py) | 未完成清单/输入漂移/重复身份拒绝、XY上限与表面索引 | 不运行Blender |
 | [tests/engine/test_shortfilm_execution.py](tests/engine/test_shortfilm_execution.py) | 完整短片范围/资源停止、帧完整性、机位漂移、编码契约与日志 | 离线替身，不代替真实短片验收 |
@@ -497,7 +505,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（16份）</summary>
+<summary>docs：当前规范与指南（17份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -510,6 +518,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) | 已完成/部分完成/待实施、限制及后续门禁，不追加每轮代码流水账 | 文档/约束 |
 | [docs/README.md](docs/README.md) | 当前需求、架构、状态、指南与归档的阅读索引 | 文档/约束 |
 | [docs/RELEASES.md](docs/RELEASES.md) | Room8 V1固定资产/任务/配置/视频/性能/缺失项；原运行路径保持历史含义 | 文档/约束 |
+| [docs/ROOM8_V15_BASELINE.md](docs/ROOM8_V15_BASELINE.md) | V15用户确认、私有归档、分支提交与可复现入口 | 区分原执行成功、迁移验证及待办 |
 | [docs/rendering/continuous_visual_review.md](docs/rendering/continuous_visual_review.md) | A2三帧根因、V04/V05参数、允许视觉域、对照及四帧审核边界 | 视觉未验收，不授权GPU |
 | [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06分项实图结论、V07局部修正与后续验收边界 | combined暂停，不授权追加GPU |
 | [docs/database.md](docs/database.md) | PostgreSQL当前路径、真实导入前备份/预览/人工关系/幂等与恢复计划 | 文档/约束 |

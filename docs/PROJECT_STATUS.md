@@ -1,5 +1,9 @@
 # 项目状态与下一步
 
+2026-12-09 用户确认V15当前视觉版本并批准只做第1—3项。第1项：新增公开指纹清单configs/experiments/room8_v15_baseline.json（75份源码/预设、8份私有输入），单独记录用户确认，不改原visual_approved=false回执，不宣称导师认可。162份本地证据副本保存在data/archives/room8-v15-18s/v15-f7816a9b38c94031bcf53693b61213b8。远端583份原文件及全部432帧已持久归档到/app/data/archives/room8-v15-18s/archive-cc9a67e8ceda462c89f410c918ff264d，原输入未变，视频与原回执SHA及trace复核一致，本地另存remote-archive-receipt.json。实际挂载由只读inspect核验，首次期望少app-data层导致安全停止；修正限定值后完成复制，不改挂载/原文件/数据库/服务。
+
+第2项：已创建并切换baseline/room8-v15-18s，分支起点95cbcb7；工作期间外部提交1eedff0已保存大部分源码，Codex未执行commit/push/tag。最终挂载修正、指纹、测试与文档共9份变更尚待用户补充提交；之后再从实际冻结提交创建feature/room8-v15-web-flow，避免遗漏未提交V15。第3项：成功运行worker原字节提取到experiments/blender_story18_worker.py，runner提取到experiments/story18_runner.py且仅替换prepare导入，新包装器在签名前保持原staged六份保护；通用planner和R3常量未改。新增CPU打包/归档CLI不依赖out脚本，私有输入显式路径+SHA提供，重Clone不包含模型或视频。新包approved=false，不能启动渲染；隔离目录冷启动验证75份源、原引擎保护路径、432帧契约与授权拒绝。68项相关离线测试通过（新增10项），迁移入口尚未再次GPU验收。本轮无新增渲染、部署、DB/MinIO/API操作，不进入第4—8项或B2。基线说明及提交范围见docs/ROOM8_V15_BASELINE.md。
+
 2026-12-09 V15 movie-03真实18秒短片执行成功，exit_code=0、inputs_unchanged=true、full_decode_passed=true。取回目录release/out/room8-story18/movie-03/download，161份附件SHA核验一致；432帧全局时刻/进度与动态双时钟/实际机位记录一致，120帧4.958333秒仍局部、121帧5秒切总览；末帧17.958333秒，12—18秒144帧PNG指纹互异。9个CPU场景生命周期时刻通过，解码日志为空；MP4为1280×720/H264/yuv420p/24fps/432帧/18秒，2276276字节，SHA 1f4fd165f52323c0a28c0c261c95fc25ddc94225b564cf889e413fa83ab3bfd2。主执行4696.622秒（约78分17秒）；4395次采样中RSS峰值753197056字节、GPU总占用峰值1902MiB，均非瞬时峰值或进程专属GPU用量。
 
 已查看3秒、5秒、12秒与末帧实际PNG：初期存在可辨火舌与烟羽，5秒总览仍为局部燃烧，12秒与末帧为连片大火及顶部黑烟；后期未见整体熄灭。尚未依据完整播放确认过渡自然性及节奏，visual_approved=false，待用户观看成片。文件movie-output/a2-16b7d958118e4aa48acd95c51807aa30/room8_story18.mp4；未追加GPU、修改火烟参数、部署或提交Git。

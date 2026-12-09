@@ -106,3 +106,21 @@ class BaselineTests(unittest.TestCase):
             reply=type('Reply',(),{'stdout':json.dumps(report)})()
             with patch('subprocess.run',return_value=reply):observed=archive.inspect_runtime(Path(tmp)/'requests')
             self.assertEqual(read(observed['inspection'])['trace_id'],'v15-inspection-test')
+
+    def test_only_observed_app_data_mount_can_start_archive(self):
+        for source,allowed in [('/data/zhaojy/burnroom-data',False),('/data/zhaojy/burnroom-data/app-data',True)]:
+            calls=[]
+            def fake(command,**kwargs):
+                calls.append(command)
+                if command[1]=='ps':value='abc'
+                elif command[1]=='inspect':value=json.dumps([{'Image':'sha256:c009543fba4c67b0cd8e8d8594056fcbf24733c765197bb9c490c244254ed5ae',
+                    'Mounts':[{'Type':'bind','Source':source,'Destination':'/app/data','RW':True}]}])
+                else:value=json.dumps({'archive_directory':'/app/data/archives/room8-v15-18s/offline-fixture'})
+                return type('Reply',(),{'stdout':value,'stderr':'','returncode':0})()
+            result=io.StringIO()
+            with patch('sys.stdin',io.StringIO(json.dumps({'container_script':'# offline fixture'}))),patch('subprocess.run',side_effect=fake),redirect_stdout(result):
+                if allowed:exec(compile(archive.REMOTE_HOST,'host','exec'),{})
+                else:
+                    with self.assertRaisesRegex(RuntimeError,'Persistent mount'):exec(compile(archive.REMOTE_HOST,'host','exec'),{})
+            self.assertEqual(any(c[1]=='exec' for c in calls),allowed)
+            if allowed:self.assertTrue(json.loads(result.getvalue())['host_archive_directory'].startswith(source+'/archives/'))

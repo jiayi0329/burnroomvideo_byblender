@@ -312,7 +312,7 @@
       "checkout_eol": "lf"
     },
     "tools/integration/room8_v15_archive.py": {
-      "sha256": "5e1c6c38f4fada9ad919217c4eae6e29b17b874a6752758e3702d982e3cdf1ee",
+      "sha256": "bb50934e1498d12391ff69c333c4af0db1beba6e167f0f3d564922d91c60e47c",
       "checkout_eol": "lf"
     },
     "tools/__init__.py": {
