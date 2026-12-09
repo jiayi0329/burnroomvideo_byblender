@@ -670,6 +670,19 @@ select:disabled {
   color: #a3afbd;
   text-align: right;
 }
+.job-report .data-list dt {
+  flex: 0 0 34%;
+}
+.job-report .data-list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.job-report details p,
+.job-report details li {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.7;
+}
 .panel-note {
   padding: 12px 18px 18px;
   font-size: 10px;

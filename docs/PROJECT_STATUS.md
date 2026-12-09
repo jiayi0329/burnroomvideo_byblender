@@ -1,5 +1,7 @@
 # 项目状态与下一步
 
+2026-12-09第6项完成本地网页适配：V15固定18秒/24fps/1280×720/432帧、5秒切镜，来源取实际sources，独立开关、配置确认、原键恢复与重复点击保护；保留R3测试档。任务页接入第5项报告，显示配置SHA、实际阶段、技术分项、独立人工记录、资源/错误与有限事件，区分原提交和报告请求ID；报告失败或视频invalid即撤回播放下载，不使用旧列表URL补位。类型检查、Lint、43项单元、4项隔离浏览器与生产构建通过；三维分包约1MiB提示仍在。测试夹具不代表真实API/GPU或媒体验收。未部署、改实际env/数据库/MinIO、执行GPU或提交Git，75份冻结源保护仍保留。下一步为第7项发布与联调审核；详细操作及当前边界见[ROOM8_V15_WEB](ROOM8_V15_WEB.md)。以下第4/5项记录保留为历史阶段。
+
 2026-12-09 第5项任务详情/报告完成本地实现。新增GET /api/room-jobs/{job_id}/report（scene_code命名空间、Room8），兼容历史R3与后续V15 API任务；只读配置、进度、技术证据、独立人工记录、视频校验、有限资源/错误/操作事件，不查DB、不重渲染、不改任务或历史回执。保留旧查询/视频默认校验，报告读取对损坏视频给出invalid且不发布URL，原播放接口仍拒绝。真实POST request_id及选中layout_version_id只在新记录中保存，报告将submission与本次report_request区分；旧字段缺失不推造。V15协调器增实际phase、有限失败码、任务范围公共日志及绑定签名的validation_report，复用原状态机与引擎，不改冻结视觉源。人工记录默认not_recorded；只读识别绑定本job/配置/视频的visual_review.json，姓名/notes不公开、identity_authenticated=false，不提供写入接口、不授予GPU或B2权限；旧R3审批不自动移用。
 
 第5项新增20项报告专项，连同第4项V15/R3及相关引擎回归共150项通过；75份冻结源核验通过。全后端报告data/test-reports/job-report-backend-final.json：204项，197通过、3失败、3错误、1真实DB opt-in跳过；仍为既有SQL/R1 checkout换行字节及PowerShell策略阻碍，未改受保护文件、常量或Git/系统设置。另在一次性临时夹具中使用Git已批准SQL/R1字节、仅子进程执行策略，实际构建/解包后导入并核验report路由及缺任务404，通过；报告data/test-reports/job-report-isolated-canonical-package.json。不代表工作区全回归或真实服务/GPU验收通过。新服务已登记后端/build清单，新增报告契约见docs/ROOM_JOB_REPORT.md。

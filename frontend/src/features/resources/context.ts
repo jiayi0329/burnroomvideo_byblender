@@ -9,6 +9,7 @@ export interface Resources {
   submitEnabled: boolean
   spatialEnabled: boolean
   renderEnabled: boolean
+  v15Enabled?: boolean
   allowedCameras: ('overview' | 'closeup')[]
   sources: Source[]
   source?: Source

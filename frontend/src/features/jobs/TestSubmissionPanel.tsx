@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useResources } from '@/features/resources/context'
 import {
   testPayload,
+  v15Payload,
   restoreSubmission,
   submitTest,
   SubmissionError,
@@ -13,13 +14,24 @@ export function TestSubmissionPanel() {
   const r = useResources(),
     navigate = useNavigate()
   const [camera, setCamera] = useState('overview'),
-    [confirmed, setConfirmed] = useState(false),
+    [profile, setProfile] = useState<'r3' | 'v15'>('v15'),
+    [confirmation, setConfirmation] = useState<string>(),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<PendingSubmission | undefined>(restoreSubmission),
     [error, setError] = useState<SubmissionError>()
   const lock = useRef(false)
   const uncertain = pending && !pending.job_id ? pending : undefined
   const effectiveCamera = uncertain?.payload.camera_mode ?? camera
+  const effectiveProfile = uncertain?.payload.style_preset ?? profile
+  const confirmationKey = JSON.stringify([
+    r.source?.scene_code,
+    r.source?.room_id,
+    r.source?.asset_version,
+    r.source?.layout_version_id,
+    effectiveProfile,
+    effectiveProfile === 'v15' ? 'storyboard' : effectiveCamera,
+  ])
+  const confirmed = confirmation === confirmationKey
   const sameSource =
     !uncertain ||
     (uncertain.payload.scene_code === r.source?.scene_code &&
@@ -27,11 +39,13 @@ export function TestSubmissionPanel() {
       uncertain.payload.layout_version_id === r.source?.layout_version_id)
   const allowed =
     sameSource &&
-    r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup') &&
     r.status === 'connected' &&
     !r.stale &&
-    r.submitEnabled &&
-    r.renderEnabled &&
+    (effectiveProfile === 'v15'
+      ? r.v15Enabled === true
+      : r.submitEnabled &&
+        r.renderEnabled &&
+        r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup')) &&
     r.source?.room_id === 'Room8'
   async function submit() {
     if (lock.current || !allowed || !confirmed || !r.source) return
@@ -42,7 +56,11 @@ export function TestSubmissionPanel() {
       const request =
         pending && !pending.job_id
           ? pending
-          : { key: crypto.randomUUID(), payload: testPayload(r.source, camera) }
+          : {
+              key: crypto.randomUUID(),
+              payload:
+                effectiveProfile === 'v15' ? v15Payload(r.source) : testPayload(r.source, camera),
+            }
       setPending(request)
       const result = await submitTest(request)
       setPending(result)
@@ -63,31 +81,64 @@ export function TestSubmissionPanel() {
   return (
     <section className="panel test-submission">
       <div className="panel-heading">
-        <h2>受控GPU测试短片</h2>
-        <span className="badge">仅 test / R3</span>
+        <h2>受控渲染配置</h2>
+        <span className="badge">固定预设 · 不覆盖历史成果</span>
       </div>
       <div className="parameter-body">
-        <p className="tiny muted">
-          4秒 · 960×540 · 12帧/秒 · 48帧。起火点沿用冻结配置，不使用0–100演示滑块。
-        </p>
         <label className="field">
-          测试机位
+          渲染方案
           <select
-            aria-label="测试机位"
-            value={effectiveCamera}
-            disabled={busy || Boolean(pending && !pending.job_id)}
+            aria-label="渲染方案"
+            value={effectiveProfile}
+            disabled={busy || Boolean(uncertain)}
             onChange={(e) => {
-              setCamera(e.target.value)
-              setConfirmed(false)
+              setProfile(e.target.value as 'r3' | 'v15')
+              setConfirmation(undefined)
             }}
           >
-            {(r.allowedCameras ?? ['overview']).map((c) => (
-              <option key={c} value={c}>
-                {c === 'overview' ? '总览' : '近景'}（{c}）
-              </option>
-            ))}
+            <option value="r3">R3 · 4秒测试档</option>
+            <option value="v15">V15 · 已确认18秒分镜</option>
           </select>
         </label>
+        <p className="tiny muted">
+          {effectiveProfile === 'v15'
+            ? '18秒 · 1280×720 · 24帧/秒 · 432帧。固定分镜：5秒切换至总览；不接受自由参数。'
+            : '4秒 · 960×540 · 12帧/秒 · 48帧。起火点沿用冻结配置，不使用0–100演示滑块。'}
+        </p>
+        {effectiveProfile === 'v15' && (
+          <>
+            <p className="tiny muted">
+              0–2秒初期烟雾 → 2–5秒局部火焰 → 5–12秒连续蔓延 → 12–18秒持续大火。
+            </p>
+            <p className="tiny muted">
+              基线
+              room8-v15-18s-movie03；用户已确认历史效果，导师审核未记录。新任务需独立审核。屋顶Z=1.85米为工程假设。
+            </p>
+            <p className="tiny muted">
+              本任务将占用GPU；历史同规格耗时约78分钟，仅作预算参考。演示滑块不参与提交。
+            </p>
+          </>
+        )}
+        {effectiveProfile === 'r3' && (
+          <label className="field">
+            测试机位
+            <select
+              aria-label="测试机位"
+              value={effectiveCamera}
+              disabled={busy || Boolean(pending && !pending.job_id)}
+              onChange={(e) => {
+                setCamera(e.target.value)
+                setConfirmation(undefined)
+              }}
+            >
+              {(r.allowedCameras ?? ['overview']).map((c) => (
+                <option key={c} value={c}>
+                  {c === 'overview' ? '总览' : '近景'}（{c}）
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <dl className="data-list">
           <div>
             <dt>场景/房间</dt>
@@ -117,16 +168,19 @@ export function TestSubmissionPanel() {
             type="checkbox"
             checked={confirmed}
             disabled={!allowed || busy}
-            onChange={(e) => setConfirmed(e.target.checked)}
+            onChange={(e) => setConfirmation(e.target.checked ? confirmationKey : undefined)}
           />
-          我已核对以上配置，确认提交一个独立测试任务（原V1不覆盖）。
+          我已核对以上配置，确认提交一个独立
+          {effectiveProfile === 'v15' ? 'V15（18秒、432帧）' : '测试'}任务（原V1不覆盖）。
         </label>
         <Button disabled={!allowed || !confirmed || busy} onClick={() => void submit()}>
           {busy
             ? '正在等待任务受理…'
             : pending && !pending.job_id
               ? '确认复用原键核对提交'
-              : '确认并提交测试渲染'}
+              : effectiveProfile === 'v15'
+                ? '确认并提交V15渲染'
+                : '确认并提交测试渲染'}
         </Button>
         {error && (
           <div role="alert">

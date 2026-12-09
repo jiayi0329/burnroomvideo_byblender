@@ -1,4 +1,5 @@
 import type { Source } from '@/features/resources/contracts'
+import { baselineId } from './v15'
 export interface TestPayload {
   scene_code: string
   room_id: 'Room8'
@@ -11,14 +12,39 @@ export interface TestPayload {
 }
 export interface PendingSubmission {
   key: string
-  payload: TestPayload
+  payload: TestPayload | V15Payload
   job_id?: string
   trace_id?: string
   request_id?: string
   submission_trace_id?: string
 }
+export type V15Payload = Omit<TestPayload, 'style_preset' | 'preset' | 'camera_mode'> & {
+  style_preset: 'v15'
+  preset: 'story18'
+  camera_mode: 'storyboard'
+  baseline_id: typeof baselineId
+}
+export function v15Payload(
+  source: Pick<Source, 'scene_code' | 'room_id' | 'asset_version' | 'layout_version_id'>,
+): V15Payload {
+  return {
+    ...testPayload(source, 'overview'),
+    style_preset: 'v15',
+    preset: 'story18',
+    camera_mode: 'storyboard',
+    baseline_id: baselineId,
+  }
+}
+function canonicalPayload(payload: PendingSubmission['payload']) {
+  return payload.style_preset === 'v15'
+    ? v15Payload(payload)
+    : testPayload(payload, payload.camera_mode)
+}
 export const submissionSlot = 'burnscape.test-submission.v1'
-export function testPayload(source: Source, camera: string): TestPayload {
+export function testPayload(
+  source: Pick<Source, 'scene_code' | 'room_id' | 'asset_version' | 'layout_version_id'>,
+  camera: string,
+): TestPayload {
   if (
     !/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(source.scene_code) ||
     !/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(source.asset_version) ||
@@ -46,7 +72,9 @@ export function restoreSubmission(): PendingSubmission | undefined {
       !p ||
       !/^[-a-zA-Z0-9_]{8,96}$/.test(p.key) ||
       !p.payload ||
-      JSON.stringify(testPayload(p.payload, p.payload.camera_mode)) !== JSON.stringify(p.payload)
+      (p.job_id !== undefined &&
+        (typeof p.job_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(p.job_id))) ||
+      JSON.stringify(canonicalPayload(p.payload)) !== JSON.stringify(p.payload)
     )
       return
     return p
@@ -71,6 +99,11 @@ export async function submitTest(
   pending: PendingSubmission,
   fetcher: typeof fetch = fetch,
 ): Promise<PendingSubmission> {
+  if (
+    !/^[-a-zA-Z0-9_]{8,96}$/.test(pending.key) ||
+    JSON.stringify(canonicalPayload(pending.payload)) !== JSON.stringify(pending.payload)
+  )
+    throw new SubmissionError('提交配置不属于固定白名单，未发送请求。', false)
   // Persist BEFORE the request. A failed storage write must not launch a job.
   window.localStorage.setItem(submissionSlot, JSON.stringify(pending))
   const trace = crypto.randomUUID()
@@ -101,6 +134,12 @@ export async function submitTest(
       .then((v) => v.detail?.code ?? v.code)
       .catch(() => undefined)
     const messages: Record<string, string> = {
+      v15_submission_disabled: '服务器尚未开放V15提交，请等待批准窗口。',
+      v15_private_inputs_not_configured: 'V15私有输入尚未配置，提交被阻止。',
+      v15_private_inputs_changed: 'V15输入指纹已变化，必须重新核验。',
+      v15_private_input_path_invalid: 'V15输入位置未通过安全校验。',
+      v15_source_does_not_match_baseline: '所选资产与V15确认基线不一致。',
+      v15_room_boundary_changed: '房间边界与V15基线不一致。',
       render_conflict_or_launcher_error: 'GPU忙碌或存在冲突任务，请查看任务中心。',
       render_conflict: 'GPU忙碌或存在冲突任务。',
       room_render_active: '已有房间渲染任务占用GPU，请到任务中心查看，禁止重复启动。',

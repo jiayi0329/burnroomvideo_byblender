@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useJob } from '@/features/jobs/useJob'
+import { useReport } from '@/features/jobs/useReport'
+import { JobReportPanel } from '@/features/jobs/JobReportPanel'
+import { reviewLabels } from '@/features/jobs/report'
 import { restoreSubmission } from '@/features/jobs/submission'
 import { Activity, Download, Fingerprint } from 'lucide-react'
 import { PageHeading } from '@/components/PageHeading'
@@ -29,6 +32,12 @@ export function ResultsPage() {
   const job = jobId
     ? (tracker.job ?? r.jobs.find((j) => j.job_id === jobId && j.scene_code === scene))
     : (v1 ?? r.jobs[0])
+  const report = useReport(job?.scene_code ?? scene, job?.job_id)
+  const videoUrl = report.report?.video.status === 'verified' ? report.report.video.url : null
+  const completedFrames = report.report?.runtime.completed_frames ?? job?.completed_frames
+  const totalFrames = report.report?.runtime.total_frames ?? job?.total_frames
+  const elapsed = report.report?.runtime.elapsed_seconds ?? job?.total_seconds
+  const runtimeState = report.report?.runtime.state ?? job?.runtime_state
   const history =
     tracker.job && !r.jobs.some((j) => j.job_id === tracker.job?.job_id)
       ? [tracker.job, ...r.jobs]
@@ -80,7 +89,10 @@ export function ResultsPage() {
                 className="history-button"
                 aria-pressed={job?.job_id === j.job_id}
                 onClick={() => {
-                  setQuery({ scene: r.source?.scene_code ?? scene ?? '', job: j.job_id })
+                  setQuery({
+                    scene: j.scene_code ?? r.source?.scene_code ?? scene ?? '',
+                    job: j.job_id,
+                  })
                   setFailedMediaJob(undefined)
                 }}
               >
@@ -101,14 +113,20 @@ export function ResultsPage() {
           <section className="panel">
             <div className="panel-heading">
               <h2>已有视频成果</h2>
-              <span className="badge">{job?.preset === 'final' ? '正式档归档' : '历史任务'}</span>
+              <span className="badge">
+                {job?.style_preset === 'v15'
+                  ? 'V15 · 18秒分镜'
+                  : job?.preset === 'final'
+                    ? '正式档归档'
+                    : '历史任务'}
+              </span>
             </div>
-            {job?.video_url && !mediaError ? (
+            {job && videoUrl && !mediaError ? (
               <video
                 className="results-video"
                 key={job.job_id}
                 aria-label="归档任务视频"
-                src={job.video_url}
+                src={videoUrl}
                 controls
                 preload="metadata"
                 onError={() => setFailedMediaJob(job.job_id)}
@@ -117,14 +135,18 @@ export function ResultsPage() {
               <StatusPanel
                 state={mediaError ? 'error' : 'empty'}
                 title={mediaError ? '视频读取失败' : '当前任务无可用视频'}
-                description="仅播放通过技术验证的实际文件。"
+                description={
+                  report.loading
+                    ? '正在核验视频报告…'
+                    : '仅播放报告中当前字节核验通过的实际文件；报告不可用时禁止播放及下载。'
+                }
               />
             )}
             <div className="result-actions">
-              {job?.video_url ? (
+              {job && videoUrl ? (
                 <a
                   className="ui-button button-outline"
-                  href={job.video_url}
+                  href={videoUrl}
                   download={job.job_id + '.mp4'}
                 >
                   <Download size={14} />
@@ -156,40 +178,38 @@ export function ResultsPage() {
                   </div>
                   <div>
                     <dt>实际状态</dt>
-                    <dd>{states[job.runtime_state] ?? job.runtime_state}</dd>
+                    <dd>{runtimeState ? (states[runtimeState] ?? runtimeState) : '未提供'}</dd>
                   </div>
                   <div>
                     <dt>帧数</dt>
                     <dd>
-                      {job.completed_frames ?? '—'} / {job.total_frames ?? '—'}
+                      {completedFrames ?? '—'} / {totalFrames ?? '—'}
                     </dd>
                   </div>
                   <div>
                     <dt>本次尝试耗时</dt>
-                    <dd>
-                      {job.total_seconds == null ? '未提供' : job.total_seconds.toFixed(3) + ' 秒'}
-                    </dd>
+                    <dd>{elapsed == null ? '未提供' : elapsed.toFixed(3) + ' 秒'}</dd>
                   </div>
                   <div>
                     <dt>人工审核</dt>
                     <dd>
-                      {job.human_acceptance === 'not_recorded'
-                        ? '未记录'
-                        : (job.human_acceptance ?? '未提供')}
+                      {report.report
+                        ? reviewLabels[report.report.human_review.status]
+                        : '等待报告核验'}
                     </dd>
                   </div>
                   <div>
                     <dt>错误摘要</dt>
-                    <dd>{job.error_code ?? '无错误码'}</dd>
+                    <dd>{report.report?.failure?.code ?? job.error_code ?? '无错误码'}</dd>
                   </div>
                   <div>
                     <dt>技术校验</dt>
                     <dd>
-                      {job.technical_complete === true
-                        ? '已通过'
-                        : job.technical_complete === false
-                          ? '未完成或未通过'
-                          : '未提供'}
+                      {report.report
+                        ? report.report.technical.status === 'passed'
+                          ? '已通过'
+                          : '未完成或未通过'
+                        : '等待报告核验'}
                     </dd>
                   </div>
                   <div>
@@ -206,18 +226,12 @@ export function ResultsPage() {
                       {job.fps ?? '—'}帧每秒 / {job.resolution?.join('×') ?? '—'}
                     </dd>
                   </div>
-                  <div>
-                    <dt>GPU / 完整运行报告</dt>
-                    <dd>现有只读接口未提供</dd>
-                  </div>
                 </dl>
-                {job.completed_frames != null &&
-                job.total_frames != null &&
-                job.total_frames > 0 ? (
+                {completedFrames != null && totalFrames != null && totalFrames > 0 ? (
                   <div className="runtime-progress">
                     <label>
                       服务器记录的完成帧数
-                      <progress value={job.completed_frames} max={job.total_frames} />
+                      <progress value={completedFrames} max={totalFrames} />
                     </label>
                   </div>
                 ) : null}
@@ -226,6 +240,7 @@ export function ResultsPage() {
               <p className="panel-note">尚未选择任务。</p>
             )}
           </section>
+          {job && <JobReportPanel {...report} />}
           <details className="panel diagnostics">
             <summary className="panel-heading">
               <h2>

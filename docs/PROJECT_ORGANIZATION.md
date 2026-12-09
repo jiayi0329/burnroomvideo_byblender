@@ -1,5 +1,7 @@
 # 当前目录分类与依赖规则
 
+2026-12-09第6项：frontend/features/jobs集中管理R3/V15固定提交、报告契约和请求隔离，local代理维持同源及独立开关；测试夹具仅位于测试文件。操作清单见[ROOM8_V15_WEB](ROOM8_V15_WEB.md)。不将私有V15归档或实验输出打入前端dist。
+
 2026-12-09补充：已确认的Room8 V15视觉基线与版本化执行入口见[ROOM8_V15_BASELINE](ROOM8_V15_BASELINE.md)。仍是独立实验包，不自动加入生产白名单；tools/integration负责CPU打包与私有归档，不作为Engine依赖。新增入口不读取release/out脚本；真实输入通过显式路径和SHA提供，Git基线提交及远端持久归档状态单独记录。
 
 更新：2026-11-11。只保留新路径，没有app、release源码或test旧包。逐文件用途以[根README](../README.md)为准；七批兼容与去重过程在[历史记录](archive/20261111_process/engineering_history.md)，不再要求保留副本。

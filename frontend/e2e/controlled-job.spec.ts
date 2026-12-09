@@ -77,6 +77,8 @@ test('离线契约：确认提交、异步任务、轮询、刷新恢复及断�
     if (url.pathname.endsWith('/assets')) return route.fulfill({ json: { assets: [] } })
     if (url.pathname.endsWith('/points')) return route.fulfill({ json: { points: [] } })
     if (url.pathname === '/api/room-jobs') return route.fulfill({ json: { jobs: [] } })
+    if (url.pathname.endsWith('/report'))
+      return route.fulfill({ status: 404, json: { detail: 'not deployed in fixture' } })
     expect(url.pathname).toBe('/api/room-jobs/fixture-test-job')
     reads++
     if (offline)
@@ -84,6 +86,8 @@ test('离线契约：确认提交、异步任务、轮询、刷新恢复及断�
     return route.fulfill({ json: { ...job, completed_frames: reads > 1 ? 12 : 3 } })
   })
   await page.goto('/simulation')
+  await expect(page.getByText('真实服务已连接 · 受控test入口已开启')).toBeVisible()
+  await page.getByRole('combobox', { name: '渲染方案' }).selectOption('r3')
   const submit = page.getByRole('button', { name: '确认并提交测试渲染' })
   await expect(submit).toBeDisabled()
   await page.getByRole('checkbox').check()
@@ -98,7 +102,7 @@ test('离线契约：确认提交、异步任务、轮询、刷新恢复及断�
   expect(posts).toBe(1)
   offline = true
   await page.getByRole('button', { name: '重新读取任务' }).click()
-  await expect(page.getByRole('alert')).toContainText('进度已停止刷新')
+  await expect(page.getByRole('alert').filter({ hasText: '进度已停止刷新' })).toBeVisible()
   const stoppedAt = reads
   await page.waitForTimeout(3300)
   expect(reads).toBe(stoppedAt)

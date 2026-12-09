@@ -3,8 +3,15 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { Context, empty } from '@/features/resources/context'
 import { TestSubmissionPanel } from './TestSubmissionPanel'
-import { testPayload, submitTest, restoreSubmission, submissionSlot } from './submission'
-import { validateTestBody, requestLog } from '../../../local/readonly-proxy'
+import {
+  testPayload,
+  v15Payload,
+  submitTest,
+  restoreSubmission,
+  submissionSlot,
+} from './submission'
+import { validV15Profile, baselineId } from './v15'
+import { validateTestBody, submissionAllowed, requestLog } from '../../../local/readonly-proxy'
 beforeEach(() => {
   const values = new Map<string, string>()
   Object.defineProperty(window, 'localStorage', {
@@ -15,6 +22,126 @@ beforeEach(() => {
       clear: () => values.clear(),
     },
   })
+})
+it('V15只接受完整固定契约，不可混用R3机位/审批、自由参数或不同基线', () => {
+  const payload = v15Payload(source)
+  expect(validateTestBody(payload)).toEqual(payload)
+  for (const change of [
+    { preset: 'test' },
+    { camera_mode: 'overview' },
+    { baseline_id: 'other' },
+    { approval_job_id: 'old-r3-job' },
+    { fps: 12 },
+    { confirm_render: false },
+  ])
+    expect(() => validateTestBody({ ...payload, ...change })).toThrow()
+})
+it('本机代理按方案分别放行，R3开关不能放行V15，V15开关不能放行R3', () => {
+  const v15 = v15Payload(source),
+    r3 = testPayload(source, 'overview')
+  expect(submissionAllowed(v15, {})).toBe(false)
+  expect(submissionAllowed(v15, { ROOM_TEST_SUBMIT_ENABLED: '1' })).toBe(false)
+  expect(submissionAllowed(r3, { ROOM_V15_SUBMIT_ENABLED: '1' })).toBe(false)
+  expect(submissionAllowed(v15, { ROOM_V15_SUBMIT_ENABLED: '1' })).toBe(true)
+  expect(submissionAllowed(r3, { ROOM_TEST_SUBMIT_ENABLED: '1' })).toBe(true)
+})
+it('V15能力缺字段、被关闭或规格改变时保持禁用', () => {
+  const profile = {
+    enabled: true,
+    baseline_id: baselineId,
+    preset: 'story18',
+    camera_mode: 'storyboard',
+    duration_seconds: 18,
+    fps: 24,
+    frame_count: 432,
+    cut_seconds: 5,
+    resolution: [1280, 720],
+    private_inputs_configured: true,
+    code_available: true,
+    custom_parameters_enabled: false,
+    requires_confirmation: true,
+    requires_idempotency_key: true,
+  }
+  expect(validV15Profile(profile)).toBe(true)
+  for (const key of Object.keys(profile)) {
+    const changed = { ...profile } as Record<string, unknown>
+    delete changed[key]
+    expect(validV15Profile(changed)).toBe(false)
+  }
+  expect(validV15Profile({ ...profile, enabled: false })).toBe(false)
+  expect(validV15Profile({ ...profile, frame_count: 288 })).toBe(false)
+})
+it('确认绑定当前来源版本和方案，切换资产必须重新确认', () => {
+  const props = { ...empty, status: 'connected' as const, source, v15Enabled: true }
+  const wrapper = (asset: string) => (
+    <MemoryRouter>
+      <Context.Provider value={{ ...props, source: { ...source, asset_version: asset } }}>
+        <TestSubmissionPanel />
+      </Context.Provider>
+    </MemoryRouter>
+  )
+  const view = render(wrapper(source.asset_version))
+  fireEvent.click(screen.getByRole('checkbox'))
+  expect(
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
+  ).toBe(false)
+  view.rerender(wrapper('other-version'))
+  expect(
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+})
+it('V15超时后原配置/原键恢复，禁止额外字段进入网络请求', async () => {
+  const pending = { key: 'v15-fixture-key', payload: v15Payload(source) }
+  const fetcher = vi.fn().mockRejectedValue(Error('offline'))
+  await expect(submitTest(pending, fetcher)).rejects.toMatchObject({ ambiguous: true })
+  expect(restoreSubmission()).toEqual(pending)
+  expect(fetcher).toHaveBeenCalledOnce()
+  const forged = { ...pending, payload: { ...pending.payload, fps: 12 } }
+  await expect(submitTest(forged, fetcher)).rejects.toMatchObject({ ambiguous: false })
+  expect(fetcher).toHaveBeenCalledOnce()
+})
+it('R3已开启不能授权V15；V15明确确认后提交固定分镜一次', async () => {
+  const fetcher = vi.fn().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        job_id: 'v15-fixture-job',
+        scene_code: source.scene_code,
+        room_id: 'Room8',
+      }),
+      { status: 202 },
+    ),
+  )
+  vi.stubGlobal('fetch', fetcher)
+  const props = {
+    ...empty,
+    status: 'connected' as const,
+    source,
+    submitEnabled: true,
+    renderEnabled: true,
+    allowedCameras: ['overview' as const],
+    v15Enabled: false,
+  }
+  const wrapper = (enabled: boolean) => (
+    <MemoryRouter>
+      <Context.Provider value={{ ...props, v15Enabled: enabled }}>
+        <TestSubmissionPanel />
+      </Context.Provider>
+    </MemoryRouter>
+  )
+  const view = render(wrapper(false))
+  expect(
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+  view.rerender(wrapper(true))
+  expect(
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: '确认并提交V15渲染' }))
+  await waitFor(() => expect(restoreSubmission()?.job_id).toBe('v15-fixture-job'))
+  expect(fetcher).toHaveBeenCalledOnce()
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual(v15Payload(source))
 })
 afterEach(() => {
   cleanup()
@@ -97,7 +224,7 @@ it('未批准时按钮禁用；明确确认后快速重复点击仅产生一次P
     </MemoryRouter>,
   )
   expect(
-    (screen.getByRole('button', { name: '确认并提交测试渲染' }) as HTMLButtonElement).disabled,
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
   ).toBe(true)
   rerender(
     <MemoryRouter>
@@ -106,6 +233,7 @@ it('未批准时按钮禁用；明确确认后快速重复点击仅产生一次P
       </Context.Provider>
     </MemoryRouter>,
   )
+  fireEvent.change(screen.getByRole('combobox', { name: '渲染方案' }), { target: { value: 'r3' } })
   fireEvent.click(screen.getByRole('checkbox'))
   const button = screen.getByRole('button', { name: '确认并提交测试渲染' })
   fireEvent.click(button)

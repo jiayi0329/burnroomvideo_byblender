@@ -3,6 +3,7 @@ import { Context, empty } from './context'
 import { ApiError, createApiClient } from '@/lib/api/client'
 import { assets, jobs, points, sources, type Source } from './contracts'
 import { recorder } from '@/lib/telemetry/operations'
+import { validV15Profile } from '@/features/jobs/v15'
 const read = createApiClient({ enabled: true })
 const identity = (s: Source) =>
   [s.scene_code, s.room_id, s.layout_version_id, s.asset_version].join('/')
@@ -31,6 +32,7 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
       const config = (await response.json()) as {
         configured?: boolean
         test_submit_enabled?: boolean
+        v15_submit_enabled?: boolean
         spatial_context_enabled?: boolean
       }
       if (typeof config.configured !== 'boolean') throw Error('config')
@@ -40,6 +42,7 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
       }
       const options = await read.read<{
         render_enabled?: boolean
+        profiles?: { v15?: unknown }
         camera_modes?: string[]
         room_ids?: string[]
         style_presets?: string[]
@@ -77,6 +80,12 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
           points: points(p),
           jobs: jobs(j),
           submitEnabled: config.test_submit_enabled === true,
+          v15Enabled:
+            config.v15_submit_enabled === true &&
+            options.render_enabled === true &&
+            options.room_ids?.includes('Room8') === true &&
+            options.style_presets?.includes('v15') === true &&
+            validV15Profile(options.profiles?.v15),
           spatialEnabled: config.spatial_context_enabled === true,
           renderEnabled:
             options.render_enabled === true &&

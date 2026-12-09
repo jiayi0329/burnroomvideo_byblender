@@ -7,7 +7,7 @@ import http from 'node:http'
 
 export function allowedApiPath(path: string) {
   return (
-    /^\/api\/room-jobs(?:\/(?:options|sources|[A-Za-z0-9_-]+(?:\/(?:video|spatial-context))?))?$/.test(
+    /^\/api\/room-jobs(?:\/(?:options|sources|[A-Za-z0-9_-]+(?:\/(?:video|spatial-context|report))?))?$/.test(
       path,
     ) ||
     /^\/api\/catalog\/(?:scenes\/[A-Za-z0-9_-]+\/rooms|rooms\/\d+\/(?:points|assets))$/.test(path)
@@ -48,14 +48,21 @@ export function validateTestBody(value: unknown) {
       'preset',
       'camera_mode',
       'confirm_render',
+      ...(body.style_preset === 'v15' ? ['baseline_id'] : []),
     ]
   if (
     Object.keys(body).sort().join(',') !== keys.sort().join(',') ||
     body.room_id !== 'Room8' ||
-    body.style_preset !== 'r3' ||
-    body.preset !== 'test' ||
+    !(
+      (body.style_preset === 'r3' &&
+        body.preset === 'test' &&
+        ['overview', 'closeup'].includes(String(body.camera_mode))) ||
+      (body.style_preset === 'v15' &&
+        body.preset === 'story18' &&
+        body.camera_mode === 'storyboard' &&
+        body.baseline_id === 'room8-v15-18s-movie03')
+    ) ||
     body.confirm_render !== true ||
-    !['overview', 'closeup'].includes(String(body.camera_mode)) ||
     !Number.isInteger(body.layout_version_id) ||
     Number(body.layout_version_id) < 1 ||
     ![body.scene_code, body.asset_version].every(
@@ -64,6 +71,13 @@ export function validateTestBody(value: unknown) {
   )
     throw Error('invalid')
   return body
+}
+export function submissionAllowed(value: unknown, env: Record<string, string>) {
+  const body = validateTestBody(value)
+  return (
+    env[body.style_preset === 'v15' ? 'ROOM_V15_SUBMIT_ENABLED' : 'ROOM_TEST_SUBMIT_ENABLED'] ===
+    '1'
+  )
 }
 function tunnelRead(signed: URL, tunnel: string): Promise<Buffer> {
   const connection = new URL(tunnel)
@@ -164,8 +178,11 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
       res.end(
         JSON.stringify({
           configured: Boolean(target) && !disabled,
-          read_only: env.ROOM_TEST_SUBMIT_ENABLED !== '1',
+          read_only:
+            disabled ||
+            (env.ROOM_TEST_SUBMIT_ENABLED !== '1' && env.ROOM_V15_SUBMIT_ENABLED !== '1'),
           test_submit_enabled: env.ROOM_TEST_SUBMIT_ENABLED === '1' && !disabled,
+          v15_submit_enabled: env.ROOM_V15_SUBMIT_ENABLED === '1' && !disabled,
           spatial_context_enabled: env.ROOM_SPATIAL_CONTEXT_ENABLED === '1' && !disabled,
         }),
       )
@@ -173,7 +190,8 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
     }
     if (!target || disabled) return fail(503, 'service_not_configured')
     if (submission) {
-      if (env.ROOM_TEST_SUBMIT_ENABLED !== '1') return fail(403, 'submission_not_approved')
+      if (env.ROOM_TEST_SUBMIT_ENABLED !== '1' && env.ROOM_V15_SUBMIT_ENABLED !== '1')
+        return fail(403, 'submission_not_approved')
       if (req.headers.origin !== `http://${req.headers.host}`) return fail(403, 'origin_rejected')
       const key = req.headers['idempotency-key']
       if (typeof key !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{7,95}$/.test(key))
@@ -192,6 +210,7 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
         } catch {
           return fail(422, 'invalid_test_configuration')
         }
+        if (!submissionAllowed(body, env)) return fail(403, 'submission_not_approved')
         const upstream = await fetch(new URL('/api/room-jobs', target), {
           method: 'POST',
           headers: {

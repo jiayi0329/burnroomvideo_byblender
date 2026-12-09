@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **331** 个文件。
+清单共 **338** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -199,7 +199,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>frontend：本地中文前端（56份，不含本机env、私有截图及日志）</summary>
+<summary>frontend：本地中文前端（62份，不含本机env、私有截图及日志）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -215,6 +215,12 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [frontend/src/features/jobs/submission.test.tsx](frontend/src/features/jobs/submission.test.tsx) | 提交白名单/日志/未知响应原键复用与重复点击回归 | 离线测试 |
 | [frontend/src/features/jobs/TestSubmissionPanel.tsx](frontend/src/features/jobs/TestSubmissionPanel.tsx) | 真实受控配置摘要、明确确认、机位及单次请求锁 | 本地前端 |
 | [frontend/src/features/jobs/useJob.ts](frontend/src/features/jobs/useJob.ts) | 指定任务GET轮询、错误停止、手动重取及切换隔离 | 本地前端 |
+| [frontend/src/features/jobs/v15.ts](frontend/src/features/jobs/v15.ts) | V15固定能力契约与默认关闭校验 | 本地前端 |
+| [frontend/src/features/jobs/report.ts](frontend/src/features/jobs/report.ts) | 报告归属、状态、数值及同任务视频地址校验 | 本地前端 |
+| [frontend/src/features/jobs/useReport.ts](frontend/src/features/jobs/useReport.ts) | 报告轮询、取消、手动重取及旧响应隔离 | 本地前端 |
+| [frontend/src/features/jobs/JobReportPanel.tsx](frontend/src/features/jobs/JobReportPanel.tsx) | 技术/人工记录、采样资源、错误与有限事件展示 | 本地前端 |
+| [frontend/src/features/jobs/report.test.tsx](frontend/src/features/jobs/report.test.tsx) | 报告归属、失效媒体保护及请求隔离回归 | 离线测试 |
+| [frontend/e2e/v15-flow.spec.ts](frontend/e2e/v15-flow.spec.ts) | V15确认、独立开关、任务恢复、报告及窄屏流程 | 离线浏览器夹具，非真实GPU证据 |
 | [frontend/src/features/resources/SpatialPanel.tsx](frontend/src/features/resources/SpatialPanel.tsx) | 核对版本/GLB/点位后显示归档边界、真实成员及历史起火点 | 本地只读前端，真实接口已验收 |
 | [frontend/src/features/resources/SpatialPanel.test.tsx](frontend/src/features/resources/SpatialPanel.test.tsx) | 摘要门禁、GLB不匹配拒绝及换版本清图回归 | 离线测试 |
 | [frontend/playwright.live.config.ts](frontend/playwright.live.config.ts) | 显式真实资源浏览器验收配置 | 本机Edge/已连接隧道 |
@@ -510,7 +516,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（19份）</summary>
+<summary>docs：当前规范与指南（20份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -526,6 +532,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_BASELINE.md](docs/ROOM8_V15_BASELINE.md) | V15用户确认、私有归档、分支提交与可复现入口 | 区分原执行成功、迁移验证及待办 |
 | [docs/ROOM8_V15_API.md](docs/ROOM8_V15_API.md) | 第4项固定任务契约、开关、异步交接与验收边界 | 本地实现，非部署/真实GPU验收 |
 | [docs/ROOM_JOB_REPORT.md](docs/ROOM_JOB_REPORT.md) | 第5项报告、技术/人工审核边界及有限操作事件协议 | 只读、本地实现 |
+| [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | 第6项V15网页操作、提交保护与报告媒体验收边界 | 本地实现，未部署/真实GPU联调 |
 | [docs/rendering/continuous_visual_review.md](docs/rendering/continuous_visual_review.md) | A2三帧根因、V04/V05参数、允许视觉域、对照及四帧审核边界 | 视觉未验收，不授权GPU |
 | [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06分项实图结论、V07局部修正与后续验收边界 | combined暂停，不授权追加GPU |
 | [docs/database.md](docs/database.md) | PostgreSQL当前路径、真实导入前备份/预览/人工关系/幂等与恢复计划 | 文档/约束 |
