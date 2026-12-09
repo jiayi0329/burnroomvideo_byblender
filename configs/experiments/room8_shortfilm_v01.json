@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "effect_config": "configs/experiments/room8_continuous_a_v09_edge_smoke.json",
+  "effect_config_sha256": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+  "selected_checkpoint": {
+    "package": "release/out/v09-combined-review/edge-d9-01/payload.json",
+    "runtime_config_sha256": "18473342883309693f6ea737f9974f5bf45717a63f8455156cf089e45633a8a7",
+    "image_sha256": "3f8a79ab18f12c8749ea9f7465769620c0cc1a65149de4d3176a77dffdad15ec",
+    "selection_scope": "User selected current fire/smoke for storyboard; not full-video or mentor acceptance",
+    "package_sha256": "a8ed2b14d38b1555f24f0365fb07bd681755435ec923efca23df67b2af44e02f"
+  },
+  "output": {
+    "duration_s": 12,
+    "fps": 24,
+    "resolution": [
+      1280,
+      720
+    ],
+    "samples": 64,
+    "format": "MP4/H264/yuv420p"
+  },
+  "preview": {
+    "resolution": [
+      960,
+      540
+    ],
+    "key_times_s": [
+      0,
+      1,
+      3,
+      3.9166666666666665,
+      3.9583333333333335,
+      4,
+      6,
+      9,
+      12
+    ],
+    "gpu_batches_s": [
+      [
+        0,
+        1,
+        3,
+        3.9166666666666665,
+        3.9583333333333335,
+        4
+      ],
+      [
+        6,
+        9,
+        12
+      ]
+    ],
+    "actual_render_authorized": false
+  },
+  "authorization": {
+    "gpu_preview": false,
+    "full_video": false
+  },
+  "timeline": {
+    "smoke_start_s": 0.5,
+    "fire_start_s": 1.5,
+    "spread_complete_by_s": 9,
+    "fire_hold_until_s": 12,
+    "cut_s": 4,
+    "clip_end_s": 12,
+    "no_extinguish_at_end": true,
+    "third_phase_camera": "hold_overview"
+  },
+  "camera1": {
+    "target_height_m": 0.65,
+    "lens_mm": 32,
+    "motion": "fixed"
+  },
+  "shots": [
+    {
+      "start_s": 0,
+      "end_s": 4,
+      "camera": "ignition",
+      "purpose": "22号低位起火与早期烟火"
+    },
+    {
+      "start_s": 4,
+      "end_s": 9,
+      "camera": "overview",
+      "purpose": "连续蔓延与大火形成"
+    },
+    {
+      "start_s": 9,
+      "end_s": 12,
+      "camera": "overview",
+      "purpose": "保持总览观察持续大火与屋顶积烟"
+    }
+  ]
+}

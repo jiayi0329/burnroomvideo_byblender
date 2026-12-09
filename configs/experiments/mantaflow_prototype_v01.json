@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "experiment_id": "mantaflow-simple-room-v01",
+  "stage": "simple_room",
+  "simulation_authorized": false,
+  "render_authorized": false,
+  "domain": {
+    "size_m": [3.0, 3.0, 2.7],
+    "resolution": 64,
+    "roof_z_m": 2.2,
+    "roof_thickness_m": 0.14,
+    "open_sides": ["front"],
+    "vorticity": 0.6,
+    "burning_rate": 0.5,
+    "flame_smoke": 0.8,
+    "buoyancy_density": -0.1,
+    "buoyancy_heat": 1.0,
+    "timesteps_min": 1,
+    "timesteps_max": 4
+  },
+  "source": {
+    "center_xy_m": [0.0, 0.0],
+    "size_xy_m": [0.5, 0.5],
+    "bottom_z_m": 0.1,
+    "thickness_m": 0.18,
+    "smoke_start_s": 0.25,
+    "fire_start_s": 0.75,
+    "smoke_density": 0.25,
+    "fuel_amount": 1.2,
+    "temperature_difference": 1.5,
+    "upward_velocity_m_s": 0.8,
+    "surface_distance_voxels": 1.5
+  },
+  "simulation": {
+    "duration_s": 6,
+    "fps": 12,
+    "cache_type": "MODULAR",
+    "cache_format": "OPENVDB",
+    "noise_enabled": false,
+    "threads": 4
+  },
+  "material": {
+    "smoke_color": [0.12, 0.12, 0.12, 1.0],
+    "density_multiplier": 1.5,
+    "fire_emission": 8.0,
+    "temperature_min_k": 1000,
+    "temperature_max_k": 2400
+  },
+  "camera": {
+    "position": [5.0, -7.0, 3.4],
+    "target": [0.0, 0.0, 1.2],
+    "lens_mm": 45,
+    "exposure": -0.35
+  },
+  "lighting": {
+    "world_strength": 0.35,
+    "key_energy": 350,
+    "rim_energy": 250
+  },
+  "render": {
+    "engine": "BLENDER_EEVEE_NEXT",
+    "resolution": [640, 360],
+    "samples": 64,
+    "key_times_s": [1, 3, 6]
+  },
+  "budget": {
+    "build_timeout_s": 90,
+    "bake_timeout_s": 900,
+    "render_timeout_s": 300,
+    "process_rss_limit_mb": 8192,
+    "cache_limit_mb": 4096,
+    "minimum_free_disk_mb": 6144
+  }
+}

@@ -1,5 +1,7 @@
 # 当前目录分类与依赖规则
 
+2026-12-09补充：已确认的Room8 V15视觉基线与版本化执行入口见[ROOM8_V15_BASELINE](ROOM8_V15_BASELINE.md)。仍是独立实验包，不自动加入生产白名单；tools/integration负责CPU打包与私有归档，不作为Engine依赖。新增入口不读取release/out脚本；真实输入通过显式路径和SHA提供，Git基线提交及远端持久归档状态单独记录。
+
 更新：2026-11-11。只保留新路径，没有app、release源码或test旧包。逐文件用途以[根README](../README.md)为准；七批兼容与去重过程在[历史记录](archive/20261111_process/engineering_history.md)，不再要求保留副本。
 
 ## 分类标准
@@ -21,7 +23,7 @@
 | configs/render | R1/R2/R3各一份 | R3默认，R1/R2回归，内容不同 |
 | docs | 当前规范/指南与archive | 历史命令不作当前指令 |
 
-frontend尚未建立；未来经API访问Backend，不直接连库或取得MinIO管理凭证，不为目录齐全创建空前端。
+frontend已建立四页中文界面并只读接入Room8真实GLB、扫描点位、检查图、V1视频及历史。features/resources校验身份与数据，room-preview负责R3F/Drei，local/readonly-proxy只在本机Vite代理读取并校验资产SHA；不直接连库、不取得MinIO管理凭证、不改生产服务。可信按钮日志接收及任务提交待接入。运行和验收见frontend/README.md。
 
 ## 依赖与版本
 

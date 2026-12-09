@@ -1,5 +1,7 @@
 # 诊断与手工集成
 
+`python -B -m tools.integration.room8_v15 --help`提供V15已确认基线的源码验证、关闭授权的CPU打包、证据归档及只读挂载核验；没有渲染/部署/API提交子命令。私有输入和成果不进Git。操作、边界与提交顺序见[Room8 V15基线](../docs/ROOM8_V15_BASELINE.md)。
+
 逐文件用途见[根清单](../README.md#完整文件清单)，现行资产流程见[房间指南](../docs/rendering/room_assets.md)。app兼容入口和根test_4dkankan已移除，只使用tools正式路径。
 
 diagnostics用于上游户型探测/脱敏、对齐报告、材质/UV/高度、断面/墙面及可选绘图；Blender子目录F8-A只做原模型导入检查，不裁切/渲染。共用分析函数在render_engine/geometry/floorplan_alignment，报告外壳留在tools。Z轴/高度和487点依据继续保留，不重新设为Room8物理确认前置。

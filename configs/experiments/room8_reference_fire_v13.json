@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "render_authorized": false,
+  "reference_image_sha256": "0654d5a483626fb4aaf1572d5fa068d27a08165c733c44cd7d9594f9510a7691",
+  "reference_fire_config": "configs/experiments/room8_continuous_a_v08_black_smoke.json",
+  "reference_fire_sha256": "e25fcb86f4c30c576af45c494357a7742df4463f1a37e8574bf5ef66397a78f9",
+  "current_smoke_config": "configs/experiments/room8_continuous_a_v09_edge_smoke.json",
+  "current_smoke_sha256": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+  "transition_start_s": 4,
+  "transition_end_s": 7,
+  "early_policy": "accepted_v11_tongues",
+  "late_policy": "original_reference_fire_with_current_v09_smoke",
+  "v12_bands_enabled": false,
+  "fire_source_sha256": {
+    "experiments/conflagration.py": "98958b9e811cca53ffe38f837c6b00ac8670fdf8dd036d6e5d8bc01acbb2de46",
+    "experiments/conflagration_material.py": "a5745bb46db340abe5416c905727702faec38a00681f118f4ba77d76c51a9874",
+    "experiments/visual_composition.py": "cba12148cc214caeb8a232e3e25f3dacb84d3e1491efc04167af5de3554513ad"
+  }
+}
