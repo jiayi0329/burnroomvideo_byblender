@@ -1,0 +1,471 @@
+{
+  "schema_version": 1,
+  "baseline_id": "room8-v15-18s-movie03",
+  "confirmed_on": "2026-12-09",
+  "user_visual_confirmation": true,
+  "mentor_visual_approval": false,
+  "git_freeze_commit": null,
+  "video": {
+    "sha256": "1f4fd165f52323c0a28c0c261c95fc25ddc94225b564cf889e413fa83ab3bfd2",
+    "bytes": 2276276,
+    "frames": 432,
+    "fps": 24,
+    "duration_s": 18,
+    "resolution": [
+      1280,
+      720
+    ]
+  },
+  "original_execution_receipt_sha256": "1cbea481498f5026a626e3243ba5d29870e7afd8d65b060165f09858a2ccca51",
+  "original_control_sha256": "4c2821ef65f9c3bfe334d12684d88f148ff402b978e1f265cfdbb934bcfd48bf",
+  "original_snapshot_sha256": "eb7eebe6b8b988695448aa6a62d87fcf89ba74a9e95a912a913b90d86b7172f5",
+  "method": "procedural_absolute_time_eevee_no_mantaflow_cache",
+  "roof_z_m": 1.85,
+  "roof_height_is_measured": false,
+  "source_files": {
+    "render_engine/__init__.py": {
+      "sha256": "01a411429a147c419250606edbbeee813361a55e2c4ff74545b35cb507b038ec",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/paths.py": {
+      "sha256": "c582bceeaeed84598e7e3f72bfac3063eec12d51a7c0b66225eaf1a1635efedd",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/floorplan_alignment.py": {
+      "sha256": "bccc30564f60b674c0c5ce16fef7a58ad8788f18892f30c54dd89fcfddd4ba30",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/__init__.py": {
+      "sha256": "80e7fcbfa620283f2fe3e9cd1086f5e03a4b59bd4fdc62ab36bdc92b0efe2fa6",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/jobs/__init__.py": {
+      "sha256": "5917f1bd0d73d95f643ec5637fb3c4e074dec9cfe207072ccd3a758af7715915",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/effects/__init__.py": {
+      "sha256": "82c8a1bedbb4b70f69f0c0155d61d03b1ed8be1354e41538774f659e01883e17",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/propagation/__init__.py": {
+      "sha256": "24fd5e9e508c825bd5f06b0e1632b69a650b41e11cf3d04d7f8153a7a9f6bdd7",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/__init__.py": {
+      "sha256": "f1a9bce1b07479b0ce865eaf54d26d6abae69c52e31192c69c7fd912e961bb8b",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/legacy/__init__.py": {
+      "sha256": "f517bc163ca30f841d9b23af2d303634bddee556def282ea7657142875295096",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/F8_prepare_room_asset.py": {
+      "sha256": "9a6c28ca9da14ae4a993c70194a775401bb6aa9b56f6720feb4206bb3bea0651",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/F8_room_demo.py": {
+      "sha256": "4c68d844dfd1307c9844df0d2daa49aba8280480255ffce2098c41bb7176fefa",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/F8_room_animation.py": {
+      "sha256": "6657c0b7bb01246741075f0b63d08bc94678c31961267b250adaa9962e163b75",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/F8_room_fire_style.py": {
+      "sha256": "864feef8289e87ea813c87bd9a010590d41460b433cfb1bed86c924798cc4dbc",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/blender/F8_room_helpers.py": {
+      "sha256": "4def5ea4d4a75c1cf16e5326bf32fb2bd263f08d039605a131bfe86ff709eb19",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/jobs/run_room_animation.py": {
+      "sha256": "53dd83972b4276eeae780f77cf89bb721294788f31858043b01e542d6825ddb6",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/jobs/room_animation_job.py": {
+      "sha256": "fb44d4e686fe4597af740c59921fe799669ec337ae02f1f6e7c4fc615b34a899",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/jobs/operation_logging.py": {
+      "sha256": "212cf07c9f7d88ca59e5b7948e677a0ce33dc8b6f26d04edf313ea56d26814e1",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/effects/room_fire_config.py": {
+      "sha256": "7aee4176b76de34ff9dd66a7fb670d567448ec7a9057158c66e6fb9c98e9ab0f",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/propagation/room_demo_plan.py": {
+      "sha256": "e215c49e12ef164f8c218b6e6f0a2b795970e7a2b3f6d406232d07903c8c7748",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/room_source_io.py": {
+      "sha256": "fdff4eeacb520ebf0b9d4e48460cc5268d821cd293f3ad587b3ac0fe585aeb15",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/room_source_inputs.py": {
+      "sha256": "e1108d6997a4852d9be2ba5701ddc9236a2ffe8aab23c95dedcab83032d77b0f",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/room_clip_geometry.py": {
+      "sha256": "5dd6391f65c7941ba97a90929bb5c2b2219f3bc27c82713d76a85b68f18a31f4",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/geometry/prepare_room_candidate.py": {
+      "sha256": "2567f8e6f0f73c41681a442570faf51d0db38953b3e22621931524f1bdc81fc6",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/legacy/F6_detect.py": {
+      "sha256": "2091a9a2f7ddff1f86341a1b9a918e182bafe38d48af22b0c86affe67b2f69c3",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/legacy/F7_spread.py": {
+      "sha256": "d5856e6060fff0adf675608bbd669c8bca73564fb692c6fc3f91d1a912541fe8",
+      "checkout_eol": "crlf"
+    },
+    "render_engine/legacy/F8_blender_render.py": {
+      "sha256": "b358a55f22dd32129c3ef5d11a1226d7432be0e28fb52c8f4c6b25770a84fae9",
+      "checkout_eol": "crlf"
+    },
+    "configs/render/room_fire_round1.json": {
+      "sha256": "c981f079383a4720696ddad1c68e0151b11a948e35c984b422a617d77479a1b3",
+      "checkout_eol": null
+    },
+    "configs/render/room_fire_round2.json": {
+      "sha256": "6e99a2327305a668458bea516d9de87285164ec4c7ba67b0c21f41d5b59ce375",
+      "checkout_eol": null
+    },
+    "configs/render/room_fire_round3.json": {
+      "sha256": "af9854a21f47e840c837b9299584d4d7d9fd74dfa4fac19251e91873369d4202",
+      "checkout_eol": null
+    },
+    "experiments/blender_visual.py": {
+      "sha256": "d4389d402ac43ea42595522f57b5a536d3a676b0490774a185ff160ffacd7ac0",
+      "checkout_eol": "lf"
+    },
+    "experiments/conflagration.py": {
+      "sha256": "98958b9e811cca53ffe38f837c6b00ac8670fdf8dd036d6e5d8bc01acbb2de46",
+      "checkout_eol": "lf"
+    },
+    "experiments/conflagration_material.py": {
+      "sha256": "a5745bb46db340abe5416c905727702faec38a00681f118f4ba77d76c51a9874",
+      "checkout_eol": "lf"
+    },
+    "experiments/continuous_field.py": {
+      "sha256": "efca1af2f186b1d5871005b6559659716d75b1715a7e3b5c4fa18be5547cf6b1",
+      "checkout_eol": "lf"
+    },
+    "experiments/run_visual.py": {
+      "sha256": "658a0e8a1cdc28f5797f97e36f6a012fb5328313848c3998489ce41a6b8b42a8",
+      "checkout_eol": "lf"
+    },
+    "experiments/scenario_timeline.py": {
+      "sha256": "0880dbb601d0bae5637823ec135afecdd0631d8bd44e864f16a22cf3860536e9",
+      "checkout_eol": "lf"
+    },
+    "experiments/visual_composition.py": {
+      "sha256": "cba12148cc214caeb8a232e3e25f3dacb84d3e1491efc04167af5de3554513ad",
+      "checkout_eol": "lf"
+    },
+    "experiments/visual_review.py": {
+      "sha256": "7db638d0bdf2345702b3f0b03942be5fb25a2485d2ea8e3f2128630726d5f3f7",
+      "checkout_eol": "lf"
+    },
+    "experiments/visual_state.py": {
+      "sha256": "3820157c7f836bf2bc313b0ec39cafbcd61a9bdf7aefb7ce00d416e6d9603543",
+      "checkout_eol": "lf"
+    },
+    "experiments/__init__.py": {
+      "sha256": "9db2025fb025c1fa13d27b2916fe04b5a3cc911b69634aa03bc629e066a602f8",
+      "checkout_eol": "lf"
+    },
+    "experiments/smoke_billows.py": {
+      "sha256": "073cfa62d61cb490783afdf6c8c93f002c20fce30fd0ff25e2e8e639f7bc0ae5",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_smoke_billows.py": {
+      "sha256": "ed6805f8eb0940fc4b5e56fdf007eab2438da3bf35931dd26b7e35c78e97f4d7",
+      "checkout_eol": "lf"
+    },
+    "experiments/upper_smoke.py": {
+      "sha256": "2ef90e5599ff19d5fd1e95a6a650781bb1651511de8c2c82cfaa5171b92638e5",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_upper_smoke.py": {
+      "sha256": "c2938bd00f2c1aaf48e84be7bad0ba9518a2fef6af28385b779018bdf89708e2",
+      "checkout_eol": "lf"
+    },
+    "experiments/ceiling_coverage.py": {
+      "sha256": "daa191427218ae46b6d4aae016baaf9322dc8feed16a3db3d745111c1348669d",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_covered_smoke.py": {
+      "sha256": "ad81711919b664dbb9ec667607340f2ac14a773987a764743cca42bcf4b26e64",
+      "checkout_eol": "lf"
+    },
+    "experiments/smoke_volume_field.py": {
+      "sha256": "b22afeee3e7dc5e323d6823704e995c1c3bbe53945257eb3fa4225343fa2a24d",
+      "checkout_eol": "lf"
+    },
+    "experiments/edge_smoke.py": {
+      "sha256": "c31c474a91f704a97b8f36729575460ad5581a0d5828df4b2f9effa8ceb794ab",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_edge_smoke.py": {
+      "sha256": "adb7d0956c6c825fc24ec3320004d5e298b57e266b3e492e50c5701a073af465",
+      "checkout_eol": "lf"
+    },
+    "experiments/shortfilm_plan.py": {
+      "sha256": "95e8fb982b2fc355f62cff85c8fe1001a7d70d94839cc97959928acbacf185f2",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_shortfilm.py": {
+      "sha256": "033dc7b2bfef92b8d135a3759bbf138a07a992590e6a3088d260c92a38cf6bc5",
+      "checkout_eol": "lf"
+    },
+    "experiments/r3_front_fire.py": {
+      "sha256": "b974ac1deb9eeb313a938ec86bdcda6ad897bfe4b1797641ae5a737e836c40a8",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_r3_front_fire.py": {
+      "sha256": "2e726894a27c5af9be9c8a889b6615fc9ac1c0c6d0ef274fa44891e84af6ee71",
+      "checkout_eol": "lf"
+    },
+    "experiments/front_fire_placement.py": {
+      "sha256": "8a095c0b30ff4fbe4a587102bcceed0c6817afe56fce33c37e9b4935b8f6502d",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_r3_front_fire_v11.json": {
+      "sha256": "adebfb8620562bb1b0ec26854eb46b52cf2e897b8cac3768e06ccfeca8c4e7de",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_continuous_a_v09_edge_smoke.json": {
+      "sha256": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+      "checkout_eol": "crlf"
+    },
+    "experiments/blender_reference_fire.py": {
+      "sha256": "f14109fb81ac91f957404abe83377eba09c29a8151c1fe451407d6ef0ebe5468",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_reference_fire_v13.json": {
+      "sha256": "7a5abaadf11fd13738b56ae036dcc1331d0b4dc55df5d016a53d2390fa982178",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_continuous_a_v08_black_smoke.json": {
+      "sha256": "e25fcb86f4c30c576af45c494357a7742df4463f1a37e8574bf5ef66397a78f9",
+      "checkout_eol": "lf"
+    },
+    "experiments/guided_fire_timeline.py": {
+      "sha256": "9d2fe90fbf4b6c91116bc51139aace3688709a647fcc1dec3d03c1b888eacb0c",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_guided_timeline.py": {
+      "sha256": "e9d494ea01ef668fa6d1250e6510b86fb5859cd82717fd7417456fb9be2fb0eb",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_guided_timeline_v14.json": {
+      "sha256": "682f4630c38a669402963fa6d77764ba51f6151765c4b1cca62565a21548cc9a",
+      "checkout_eol": "lf"
+    },
+    "experiments/preview_contract.py": {
+      "sha256": "5637ee77dd1ac9cea01b9065645b59e156b983fab99703829da884d3115fe7a5",
+      "checkout_eol": "lf"
+    },
+    "experiments/shortfilm_contract.py": {
+      "sha256": "50393afd4a295fee4a3c6b3782a074bf851220b03a3e7c587a58f4b387ca0b16",
+      "checkout_eol": "lf"
+    },
+    "experiments/story18_clock.py": {
+      "sha256": "c3d8ae41e230bab8d0358c92011d11d21048cf6286ee3a6cdc7c696ab256b7e2",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_story18.py": {
+      "sha256": "0c949058ef175478faf38f812a85b8e75e52207c2b6986291ad39291ad334805",
+      "checkout_eol": "lf"
+    },
+    "experiments/story18_contract.py": {
+      "sha256": "0fca1d111fd15f7378c5756627a6cd447ccb073a356083aada08216ad0327484",
+      "checkout_eol": "lf"
+    },
+    "configs/experiments/room8_story18_v15.json": {
+      "sha256": "42205009acb424073f125456c8182023f47f965c10fb7a0cebd089392ad8c0cc",
+      "checkout_eol": "lf"
+    },
+    "experiments/blender_story18_worker.py": {
+      "sha256": "d8db93d827138bae2b5fea95cb13d3213ddd9b13c9a7acc9f293ae3749e849b0",
+      "checkout_eol": "lf"
+    },
+    "experiments/story18_runner.py": {
+      "sha256": "c15de73f7e6642cd82ad8fbbb0b8130e40d58b41736cd8d481e3940653bb9748",
+      "checkout_eol": "lf"
+    },
+    "experiments/story18_prepare.py": {
+      "sha256": "1bab181e1d6084f629c87918cc7f641a016934faece005a33af524001aaf70a3",
+      "checkout_eol": "lf"
+    },
+    "experiments/story18_package.py": {
+      "sha256": "453494c031ac487cd128dd2ef9daabc8b900bfc430d90b03ecced6270d96b03b",
+      "checkout_eol": "lf"
+    },
+    "tools/integration/room8_v15.py": {
+      "sha256": "68e6daa9a27db5dc2710cae1f1fb0ef4c65daa80d3d80f09e7b4a764bc1155f0",
+      "checkout_eol": "lf"
+    },
+    "tools/integration/room8_v15_archive.py": {
+      "sha256": "5e1c6c38f4fada9ad919217c4eae6e29b17b874a6752758e3702d982e3cdf1ee",
+      "checkout_eol": "lf"
+    },
+    "tools/__init__.py": {
+      "sha256": "05d03d8bb4d3afa25a615d08bfab1592cd6139cadd07f38c02d848fcae407b80",
+      "checkout_eol": "crlf"
+    },
+    "tools/integration/__init__.py": {
+      "sha256": "7644a7971e252017778ee9a6776e5888120f4598eb5ae7005f3eaac2622e4d3f",
+      "checkout_eol": "crlf"
+    }
+  },
+  "private_inputs": {
+    "approved-first3.json": "39435f3ae3d7050886c45f4d335d06efb76b1fd749709716422ab2957b8605fd",
+    "v1-evidence/config_snapshot.json": "81b1b3498d9a0b02cda35ff0ac0b0149ad128a1d07c45188157505112c93a404",
+    "v1-evidence/render_manifest.json": "672b84cf0bf3c8481c1bf8cf041c806f04a890fd0b9e3d11cf94a8f9bdbcc07b",
+    "v1-evidence/effective_settings.json": "0d66b7af36747c569fb76caac5af6fa64c0df411affff503203ad4a2f1a94ce4",
+    "v1-evidence/video_receipt.json": "82e51d7dad192602c54bea4205db5c6e910751ff28c1a2406947322f6d21e50e",
+    "story-spec.json": "e7536214d0e72fad8da1bce6717e94ca62a20bd6fcd027499b8c4274df9081cf",
+    "story-cameras.json": "92b8d299646e63986e99d11e9516269ff4cc5ccbcfa78678bae9bfcb035826f2",
+    "fire-placements.json": "627ad0c220c192e93b2165be77841e0c6b035727a83dad5d1ce7e01dd3fa03d5"
+  },
+  "prepare_guards": {
+    "fire-placements.json": "627ad0c220c192e93b2165be77841e0c6b035727a83dad5d1ce7e01dd3fa03d5",
+    "configs/experiments/room8_r3_front_fire_v11.json": "adebfb8620562bb1b0ec26854eb46b52cf2e897b8cac3768e06ccfeca8c4e7de",
+    "configs/experiments/room8_continuous_a_v09_edge_smoke.json": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+    "configs/experiments/room8_reference_fire_v13.json": "7a5abaadf11fd13738b56ae036dcc1331d0b4dc55df5d016a53d2390fa982178",
+    "configs/experiments/room8_continuous_a_v08_black_smoke.json": "e25fcb86f4c30c576af45c494357a7742df4463f1a37e8574bf5ef66397a78f9",
+    "configs/experiments/room8_guided_timeline_v14.json": "682f4630c38a669402963fa6d77764ba51f6151765c4b1cca62565a21548cc9a"
+  },
+  "asset_binding": {
+    "manifest.json": "7027ba8e527d93e62ba9570434dfe27d13681c937aaa56b2e9b05881f4adf110",
+    "room.blend": "3123e1373296c866602f683a22c80d80d4ac1507cf4a86243ee44a4852f3bce1",
+    "room.glb": "519c4ee5a12e5e1177c0e9babcbe3c1444b8d95909bf3c9aaaef0e72ff740fd1",
+    "validation.json": "689aa506ceae13e1a26462c21416e4be6b42a9eaca2aeb2e46141aa9e228cd50",
+    "points.json": "32e8702cf959ce07caf29e0c45eb07d731766999020c77e7cb0078197188dbfe"
+  },
+  "candidate_sha256": "5093a409ef38a278b70b1f342c5dc0da5876a3a039a5e761cc766a4821bfc2d0",
+  "parent_story": {
+    "schema_version": 1,
+    "effect_config": "configs/experiments/room8_continuous_a_v09_edge_smoke.json",
+    "effect_config_sha256": "dbfc0ec92fb71e0dcce17fdbf83d4eb21ca293e89479742896c3c5c0dc210e82",
+    "selected_checkpoint": {
+      "package": "release/out/v09-combined-review/edge-d9-01/payload.json",
+      "runtime_config_sha256": "18473342883309693f6ea737f9974f5bf45717a63f8455156cf089e45633a8a7",
+      "image_sha256": "3f8a79ab18f12c8749ea9f7465769620c0cc1a65149de4d3176a77dffdad15ec",
+      "selection_scope": "User selected current fire/smoke for storyboard; not full-video or mentor acceptance",
+      "package_sha256": "a8ed2b14d38b1555f24f0365fb07bd681755435ec923efca23df67b2af44e02f"
+    },
+    "output": {
+      "duration_s": 12,
+      "fps": 24,
+      "resolution": [
+        1280,
+        720
+      ],
+      "samples": 64,
+      "format": "MP4/H264/yuv420p"
+    },
+    "preview": {
+      "resolution": [
+        960,
+        540
+      ],
+      "key_times_s": [
+        0,
+        1,
+        3,
+        3.9166666666666665,
+        3.9583333333333335,
+        4,
+        6,
+        9,
+        12
+      ],
+      "gpu_batches_s": [
+        [
+          0,
+          1,
+          3,
+          3.9166666666666665,
+          3.9583333333333335,
+          4
+        ],
+        [
+          6,
+          9,
+          12
+        ]
+      ],
+      "actual_render_authorized": false
+    },
+    "authorization": {
+      "gpu_preview": true,
+      "full_video": false
+    },
+    "timeline": {
+      "smoke_start_s": 0.5,
+      "fire_start_s": 1.5,
+      "spread_complete_by_s": 9,
+      "fire_hold_until_s": 12,
+      "cut_s": 4,
+      "clip_end_s": 12,
+      "no_extinguish_at_end": true,
+      "third_phase_camera": "hold_overview"
+    },
+    "camera1": {
+      "target_height_m": 0.65,
+      "lens_mm": 32,
+      "motion": "fixed"
+    },
+    "shots": [
+      {
+        "start_s": 0,
+        "end_s": 4,
+        "camera": "ignition",
+        "purpose": "22号低位起火与早期烟火"
+      },
+      {
+        "start_s": 4,
+        "end_s": 9,
+        "camera": "overview",
+        "purpose": "连续蔓延与大火形成"
+      },
+      {
+        "start_s": 9,
+        "end_s": 12,
+        "camera": "overview",
+        "purpose": "保持总览观察持续大火与屋顶积烟"
+      }
+    ]
+  },
+  "limits": {
+    "threads": 4,
+    "timeout_s": 10800,
+    "rss_bytes": 8589934592,
+    "gpu_used_mb": 4096,
+    "output_bytes": 5368709120,
+    "min_free_bytes": 536870912
+  },
+  "executed_entry_sources": {
+    "experiments/story18_runner.py": "7f983f975e9a26caad895e564bdfa6ce8f27e0d565fd49fd017b05a111f8f41a",
+    "experiments/blender_story18_worker.py": "d8db93d827138bae2b5fea95cb13d3213ddd9b13c9a7acc9f293ae3749e849b0",
+    "experiments/run_visual.py": "e3d182ffc5e1eb7b46b8ba733d5cd22d6685e7c98bb88ed540ce13d7f1625de1"
+  },
+  "promotion_notes": {
+    "worker": "exact bytes from successful execution",
+    "runner": "only prepare import changed to versioned guard wrapper",
+    "prepare": "generic planner unchanged; wrapper preserves all six staged guard additions before signing",
+    "excluded_dormant_workers": [
+      "experiments/blender_preview_worker.py",
+      "experiments/blender_worker.py",
+      "experiments/preview_runner.py"
+    ]
+  },
+  "private_asset_policy": "No raw scan, camera records, placement contents, video or logs in Git; provide the eight SHA-bound private sidecars explicitly."
+}

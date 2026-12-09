@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "duration_s": 18,
+  "fps": 24,
+  "resolution": [1280, 720],
+  "samples": 64,
+  "cut_s": 5,
+  "progress_knots": [[0, 0], [2, 1.5], [5, 4], [12, 8], [18, 12]],
+  "motion_clock": "video_seconds",
+  "smoke_transport": "real_age_after_retimed_source_start",
+  "roof_height_is_engineering_assumption": true,
+  "render_authorized": false
+}

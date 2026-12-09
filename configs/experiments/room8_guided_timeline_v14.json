@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "render_authorized": false,
+  "seed_fire_s": 1.5,
+  "complete_fire_s": 8.0,
+  "branch_delay_gain": 1.5,
+  "guide_policy": "existing_early_and_reference_tongue_order",
+  "smoke_policy": "preserve_original_field",
+  "units": "accelerated_visual_scenario_not_physical_spread"
+}
