@@ -128,7 +128,7 @@ def _run_reserved(job,scene_code,record,spec):
         contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})
         service.validate_spec(spec)
         if record.get('baseline_id')!=service.BASELINE:raise ValueError('V15 reservation baseline differs')
-        if spec['v15']['manifest_sha256']!=contract.digest(project_root()/service.MANIFEST):raise ValueError('V15 baseline code changed')
+        if spec['v15']['manifest_sha256']!=contract.digest(service.runtime_source_root()/service.MANIFEST):raise ValueError('V15 baseline code changed')
         contract.check_guards(spec['inputs'])
         code=package_code(job,spec)
         env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(code);env['PYTHONDONTWRITEBYTECODE']='1'

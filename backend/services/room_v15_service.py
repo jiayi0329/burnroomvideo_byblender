@@ -18,9 +18,19 @@ ANIMATION={'stage':'story18','preset':'story18','style_preset':'v15','camera_mod
            'fps':24,'resolution':[1280,720],'duration_seconds':18,'frame_count':432}
 
 
+def runtime_source_root():
+    """Keep frozen V15 bytes separate from canonical R3/SQL installation bytes."""
+    root=project_root().resolve();candidate=root/'v15-runtime'
+    if candidate.exists() or candidate.is_symlink():
+        if candidate.resolve()!=candidate or not candidate.is_dir():raise ValueError('Unsafe V15 runtime root')
+        return candidate
+    return root  # Existing source-checkout development layout.
+
+
 def capability():
     configured=bool(os.getenv('ROOM_JOB_V15_INPUT_ROOT'))
-    code_available=(project_root()/MANIFEST).is_file()
+    try:code_available=(runtime_source_root()/MANIFEST).is_file()
+    except (ValueError,OSError):code_available=False
     enabled=(os.getenv('ROOM_JOB_RENDER_ENABLED')=='1' and os.getenv('ROOM_JOB_V15_ENABLED')=='1'
              and configured and code_available)
     return {'enabled':enabled,'baseline_id':BASELINE,'preset':'story18','camera_mode':'storyboard',
@@ -65,7 +75,7 @@ def private_root():
 def verify_inputs(source):
     from experiments.story18_package import verify_sources,confined
     from backend.services import room_job_service as jobs
-    root=private_root();manifest=verify_sources(project_root())
+    root=private_root();manifest=verify_sources(runtime_source_root())
     for name,h in manifest['private_inputs'].items():
         if contract.digest(confined(root,name))!=h:raise jobs.JobError(409,'v15_private_inputs_changed')
     for name,h in manifest['asset_binding'].items():
@@ -80,7 +90,7 @@ def verify_inputs(source):
 def assemble(source,job,inputs_root):
     from experiments.story18_package import prepare
     from backend.services import room_job_service as jobs
-    result=prepare(project_root(),inputs_root,job/'packages',str(source.asset),str(source.scene/'points.json'))
+    result=prepare(runtime_source_root(),inputs_root,job/'packages',str(source.asset),str(source.scene/'points.json'))
     code=directory(job,Path(result['code_root']));control_path=inside(job,code/'movie-control.json')
     control=contract.read_json(control_path)
     if control.get('approved') is not False or not capability()['enabled']:raise jobs.JobError(503,'v15_submission_disabled')
@@ -117,7 +127,7 @@ def submit(payload,key):
             inputs=contract.preflight(source.asset,source.scene/'points.json',project_root()/'configs/render/room_fire_round3.json',
                 project_root(),reference_manifest=source.reference,require_reference=True)
             spec={'schema_version':1,'engine':'room8_v15','inputs':inputs,'animation':dict(ANIMATION),
-                  'v15':{'baseline_id':BASELINE,'manifest_sha256':contract.digest(project_root()/MANIFEST)}}
+                  'v15':{'baseline_id':BASELINE,'manifest_sha256':contract.digest(runtime_source_root()/MANIFEST)}}
             spec['signature']=contract.fingerprint(spec)
             with bind_context(scene_code=source.scene.name,room_id='Room8',asset_version=source.asset_version),stage('room.api.v15','reserve_and_assemble'):
                 root=source.asset.parent.parent/'render_jobs'
