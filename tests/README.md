@@ -1,5 +1,7 @@
 # 测试入口与验收口径
 
+2026-12-09第7.1A：新增test_v15_release，验证严格原字节、R3/V15目录隔离、文件归档安全、关闭提交的候选/回滚覆盖、只读SSH边界及关联日志；专项134项通过，扩大后端/部署233项仍有11失败/4错误/1跳过，不能写为全绿。Windows TEMP夹具仅规范化路径，生产保护未改。详见[发布审核单](../docs/ROOM8_V15_RELEASE_REVIEW.md)。
+
 测试实体只有tests一份，分backend/engine/tools/deploy；legacy包含原F6/F7的合成与私有场景回归，integration的真实timeline测试会写文件，须显式开关。公共源码定位和工具白名单在tests根。逐文件用途见[根清单](../README.md#完整文件清单)。
 
 本地PowerShell、完整项目和已有依赖的Python：

@@ -16,6 +16,22 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ReleaseReview(unittest.TestCase):
+    def test_readonly_preflight_adds_compose_hashes_and_dump_version_not_database_dump(self):
+        self.assertIn("result['compose_sha256']", release.REMOTE_HOST)
+        self.assertIn("'pg_dump','--version'", release.REMOTE_HOST)
+        self.assertNotIn('.Config.Env', release.REMOTE_HOST)
+        self.assertNotIn('pg_restore', release.REMOTE_HOST)
+        self.assertNotIn('pg_dump -', release.REMOTE_HOST)
+
+    def test_private_root_matches_persistent_archive_evidence_layout(self):
+        from pathlib import PurePosixPath
+        from tools.integration import room8_v15_archive as archive
+        import inspect
+        root = PurePosixPath(release.PRIVATE_ROOT)
+        self.assertEqual(root.parts[-2:], ('evidence', 'code'))
+        self.assertEqual(root.parent.parent.name, 'archive-cc9a67e8ceda462c89f410c918ff264d')
+        self.assertIn("dst=target/'evidence'/name", inspect.getsource(archive.remote_archive))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -46,17 +62,29 @@ class ReleaseReview(unittest.TestCase):
             release.unpack(self.tar('keep'), target)
         self.assertEqual((target / 'keep').read_bytes(), b'keep')
 
-    def test_frozen_r1_recovers_exact_approved_bytes_only_in_copy(self):
+    def test_frozen_bytes_never_convert_newlines_or_accept_drift(self):
         source = self.root / 'r1.json';source.write_bytes(b'{"test":1}\n')
         expected = b'{"test":1}\r\n'
         entry = {'sha256': hashlib.sha256(expected).hexdigest(), 'checkout_eol': None}
-        self.assertEqual(release.frozen_bytes(source, 'configs/render/room_fire_round1.json', entry), expected)
+        with self.assertRaises(ValueError):
+            release.frozen_bytes(source, 'configs/render/room_fire_round1.json', entry)
         self.assertEqual(source.read_bytes(), b'{"test":1}\n')
         with self.assertRaises(ValueError):
             release.frozen_bytes(source, 'backend/database/migrations/001_rooms.sql', entry)
         source.write_bytes(b'{"test":2}\n')
         with self.assertRaises(ValueError):
             release.frozen_bytes(source, 'configs/render/room_fire_round1.json', entry)
+        source.write_bytes(expected)
+        self.assertEqual(release.frozen_bytes(source, 'configs/render/room_fire_round1.json', entry), expected)
+
+    def test_collect_frozen_uses_exact_git_or_existing_bytes_only(self):
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        blobs, origins = release.collect_frozen(ROOT, commit)
+        manifest = json.loads((ROOT / release.MANIFEST).read_text(encoding='utf-8'))
+        self.assertEqual(len(blobs), 75)
+        self.assertEqual(origins['configs/render/room_fire_round1.json'], 'working_tree_exact_sha')
+        for name, raw in blobs.items():
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), manifest['source_files'][name]['sha256'])
 
     def test_real_assembly_keeps_legacy_r1_and_frozen_v15_separate_and_logs(self):
         canonical = self.root / 'canonical';canonical.mkdir()
@@ -86,6 +114,16 @@ class ReleaseReview(unittest.TestCase):
         with patch.object(release.subprocess, 'check_output') as process, self.assertRaises(ValueError):
             release.prepare(ROOT, self.root / 'outside')
         process.assert_not_called()
+
+    def test_candidate_and_rollback_overrides_keep_both_submission_gates_closed(self):
+        for image in (release.BASE_IMAGE, 'burnroom-app:v15-web-test'):
+            text = release.closed_override(image)
+            self.assertIn('    image: ' + image, text)
+            self.assertIn('ROOM_JOB_RENDER_ENABLED: "0"', text)
+            self.assertIn('ROOM_JOB_V15_ENABLED: "0"', text)
+            self.assertNotIn('volumes:', text)
+            self.assertNotIn('postgres', text)
+            self.assertNotIn('minio', text)
 
     def test_remote_inspection_invalid_output_never_opens_ssh(self):
         with patch.object(release.subprocess, 'run') as process, self.assertRaises(ValueError):
@@ -122,6 +160,18 @@ class ReleaseReview(unittest.TestCase):
             release.inspect_remote(ROOT / 'release/out/v15-release-review')
         self.assertEqual(remote.call_count, 1)
         self.assertTrue(any(e.get('event') == 'failure' for e in events))
+
+    def test_container_failure_reports_stage_without_private_stderr(self):
+        import sys
+        script = "def container_probe(cfg):\n cfg['_probe_stage']='blender_version'\n raise FileNotFoundError(2,'private diagnostic text')\n" + release.PROBE_ENTRY
+        reply = subprocess.run([sys.executable, '-B', '-c', script], input='{}',
+            text=True, capture_output=True, check=False)
+        self.assertEqual(reply.returncode, 2)
+        result = json.loads(reply.stdout)
+        self.assertEqual(result['failed_stage'], 'blender_version')
+        self.assertEqual(result['exception_type'], 'FileNotFoundError')
+        self.assertEqual(result['errno'], 2)
+        self.assertNotIn('private diagnostic text', reply.stdout + reply.stderr)
 
     def test_runtime_directory_selected_and_broken_copy_never_falls_back(self):
         from backend.services import room_v15_service as service

@@ -1,5 +1,7 @@
 # 诊断与手工集成
 
+第7.1入口：`python -B -m tools.integration.room8_v15_release`做本地隔离组包及CPU检查，只复制匹配SHA的原字节，不转换换行；`--inspect-runtime`为显式SSH只读探测，需用户终端认证。无部署/GPU执行命令。见[中文审核单](../docs/ROOM8_V15_RELEASE_REVIEW.md)。
+
 `python -B -m tools.integration.room8_v15 --help`提供V15已确认基线的源码验证、关闭授权的CPU打包、证据归档及只读挂载核验；没有渲染/部署/API提交子命令。私有输入和成果不进Git。操作、边界与提交顺序见[Room8 V15基线](../docs/ROOM8_V15_BASELINE.md)。
 
 逐文件用途见[根清单](../README.md#完整文件清单)，现行资产流程见[房间指南](../docs/rendering/room_assets.md)。app兼容入口和根test_4dkankan已移除，只使用tools正式路径。

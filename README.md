@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **338** 个文件。
+清单共 **345** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -395,7 +395,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（15份）</summary>
+<summary>tools：诊断与手工集成（18份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -413,12 +413,15 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/__init__.py](tools/integration/__init__.py) | Python包初始化/职责边界；不自动启动服务、连库或渲染 | 包/测试组登记 |
 | [tools/integration/probe_scene_api.py](tools/integration/probe_scene_api.py) | 手工场景API连接检查，--allow-network才请求；只输出脱敏状态/数量 | 普通Python |
 | [tools/integration/room8_v15.py](tools/integration/room8_v15.py) | V15验证/CPU打包/归档/只读挂载核验CLI | 显式操作日志，无渲染/部署命令 |
+| [tools/integration/room8_v15_release.py](tools/integration/room8_v15_release.py) | V15隔离审核包、原字节校验、显式远端只读探测 | 不部署、不渲染 |
+| [tools/integration/room8_v15_backup.py](tools/integration/room8_v15_backup.py) | 本次回执绑定、默认计划、单独批准的备份入口 | 不部署、不渲染 |
+| [tools/integration/v15_backup_payload.py](tools/integration/v15_backup_payload.py) | 备份/活动检查静态payload，导入不执行 | 无服务切换或数据库恢复 |
 | [tools/integration/room8_v15_archive.py](tools/integration/room8_v15_archive.py) | 私有证据副本、全432帧持久归档与回读SHA | 固定镜像/挂载校验，不删原文件 |
 
 </details>
 
 <details>
-<summary>tests：测试（75份）</summary>
+<summary>tests：测试（77份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -497,6 +500,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_probe_floorplan.py](tests/tools/test_probe_floorplan.py) | 假API/脱敏/下载地址和大小限制/压缩包与错误分类 | 离线测试/替身 |
 | [tests/tools/test_room_sections.py](tests/tools/test_room_sections.py) | 断面/连续性/墙面证据，含可选Matplotlib端到端绘图 | 离线测试/替身 |
 | [tests/tools/test_tools_migration.py](tests/tools/test_tools_migration.py) | 共享核心、正式工具导入、手工API允许开关/脱敏和完整包 | 离线测试/替身 |
+| [tests/tools/test_v15_release.py](tests/tools/test_v15_release.py) | V15原字节、隔离组包、审核覆盖和只读探测/日志保护 | 离线测试/替身 |
+| [tests/tools/test_v15_backup.py](tests/tools/test_v15_backup.py) | 备份默认关闭、绑定、失败保留及日志 | 离线替身，无真实备份 |
 
 </details>
 
@@ -516,7 +521,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（20份）</summary>
+<summary>docs：当前规范与指南（22份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -533,6 +538,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_API.md](docs/ROOM8_V15_API.md) | 第4项固定任务契约、开关、异步交接与验收边界 | 本地实现，非部署/真实GPU验收 |
 | [docs/ROOM_JOB_REPORT.md](docs/ROOM_JOB_REPORT.md) | 第5项报告、技术/人工审核边界及有限操作事件协议 | 只读、本地实现 |
 | [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | 第6项V15网页操作、提交保护与报告媒体验收边界 | 本地实现，未部署/真实GPU联调 |
+| [docs/ROOM8_V15_RELEASE_REVIEW.md](docs/ROOM8_V15_RELEASE_REVIEW.md) | 第7.1包、测试、部署前条件和回滚审核 | 中文，未批准部署 |
+| [docs/ROOM8_V15_BACKUP_REVIEW.md](docs/ROOM8_V15_BACKUP_REVIEW.md) | 本次仅备份批准范围、绑定和执行命令 | 未执行备份，不含部署 |
 | [docs/rendering/continuous_visual_review.md](docs/rendering/continuous_visual_review.md) | A2三帧根因、V04/V05参数、允许视觉域、对照及四帧审核边界 | 视觉未验收，不授权GPU |
 | [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06分项实图结论、V07局部修正与后续验收边界 | combined暂停，不授权追加GPU |
 | [docs/database.md](docs/database.md) | PostgreSQL当前路径、真实导入前备份/预览/人工关系/幂等与恢复计划 | 文档/约束 |

@@ -39,7 +39,8 @@ def png(width: int, height: int) -> bytes:
 class AnimationJobs(unittest.TestCase):
     def setUp(self) -> None:
         self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
-        self.root=Path(self.temp.name); self.scene=self.root/'scene'; self.scene.mkdir()
+        # Match production's canonical paths when Windows TEMP uses an 8.3 alias.
+        self.root=Path(self.temp.name).resolve(); self.scene=self.root/'scene'; self.scene.mkdir()
         self.asset=self.scene/'rooms/Room8/version/asset'; self.asset.mkdir(parents=True)
         self.codes=self.root/'code'; self.codes.mkdir()
         for name in jobs.CODE_FILES:

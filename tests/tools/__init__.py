@@ -4,4 +4,5 @@ MODULES = (
     'tests.tools.test_inspect_room_asset', 'tests.tools.test_room_sections',
     'tests.tools.test_diagnostics_migration', 'tests.tools.test_tools_migration',
     'tests.tools.test_v15_release',
+    'tests.tools.test_v15_backup',
 )

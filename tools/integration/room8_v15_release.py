@@ -20,7 +20,7 @@ import uuid
 
 from backend.paths import PACKAGE_FILES, BASELINE_MIGRATION_SHA256
 from render_engine.paths import CODE_FILES
-from experiments.story18_package import MANIFEST, confined, source_bytes, verify_sources
+from experiments.story18_package import MANIFEST, confined, verify_sources
 from render_engine.jobs.operation_logging import bind_context, JsonlSink, stage, traced
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,25 +28,39 @@ ROOT = Path(__file__).resolve().parents[2]
 BASE_IMAGE = 'burnroom-app:spatial-readonly-aded5eb08095'
 BASE_IMAGE_ID = 'sha256:c009543fba4c67b0cd8e8d8594056fcbf24733c765197bb9c490c244254ed5ae'
 REVIEWED_OVERLAY = ('backend/services/room_v15_service.py', 'backend/services/room_v15_runtime.py')
-PRIVATE_ROOT = '/app/data/archives/room8-v15-18s/archive-cc9a67e8ceda462c89f410c918ff264d/code'
+PRIVATE_ROOT = '/app/data/archives/room8-v15-18s/archive-cc9a67e8ceda462c89f410c918ff264d/evidence/code'
 
 
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def closed_override(image):
+    return ('services:\n  app-server:\n    image: ' + image + '\n    environment:\n'
+        '      ROOM_JOB_RENDER_ENABLED: "0"\n      ROOM_JOB_V15_ENABLED: "0"\n')
+
+
 def frozen_bytes(path, name, entry):
-    try:
-        return source_bytes(path, entry)
-    except ValueError:
-        # Only the isolated V15 copy: recover the exact frozen R1 bytes from
-        # Git LF text. Canonical /app/configs R1 and workspace stay untouched.
-        if name != 'configs/render/room_fire_round1.json':
-            raise
-        raw = Path(path).read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
-        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
-            raise ValueError('Frozen R1 content differs beyond recoverable EOL') from None
-        return raw
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+        raise ValueError('Exact frozen bytes unavailable: ' + name)
+    return raw
+
+
+def collect_frozen(root, commit):
+    """Select existing exact bytes; never normalize LF/CRLF or edit guards."""
+    root = Path(root).resolve()
+    manifest = json.loads((root / MANIFEST).read_text(encoding='utf-8'))
+    blobs, origins = {}, {}
+    for name, entry in manifest['source_files'].items():
+        confined(root, name)  # Validate before passing a repository path to Git.
+        raw = subprocess.check_output(['git', 'show', commit + ':' + name], cwd=root)
+        if hashlib.sha256(raw).hexdigest() == entry['sha256']:
+            blobs[name], origins[name] = raw, 'git_blob_exact'
+        else:
+            blobs[name] = frozen_bytes(root / name, name, entry)
+            origins[name] = 'working_tree_exact_sha'
+    return blobs, origins
 
 
 def unpack(archive, destination):
@@ -73,13 +87,16 @@ def unpack(archive, destination):
 
 
 @traced('room.v15.release', 'assemble_closed_installation')
-def assemble(snapshot, canonical, install):
+def assemble(snapshot, canonical, install, frozen_blobs=None):
     snapshot, canonical, install = map(lambda p: Path(p).resolve(), (snapshot, canonical, install))
     if any(install.is_relative_to(p) or p.is_relative_to(install) for p in (snapshot, canonical)):
         raise ValueError('Independent installation directory required')
     manifest = json.loads((snapshot / MANIFEST).read_text(encoding='utf-8'))
     if len(manifest['source_files']) != 75 or len(manifest['private_inputs']) != 8:
         raise ValueError('Frozen release scope changed')
+    if frozen_blobs is None:
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=snapshot, text=True).strip()
+        frozen_blobs, _ = collect_frozen(snapshot, commit)
     install.mkdir(parents=True, exist_ok=False)
     for name in dict.fromkeys((*PACKAGE_FILES, *CODE_FILES)):
         target = confined(install, name)
@@ -89,7 +106,10 @@ def assemble(snapshot, canonical, install):
     for name, entry in manifest['source_files'].items():
         target = confined(frozen, name)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(frozen_bytes(confined(snapshot, name), name, entry))
+        raw = frozen_blobs[name]
+        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+            raise ValueError('Selected frozen bytes changed')
+        target.write_bytes(raw)
         if name.startswith('experiments/'):
             public = confined(install, name)
             public.parent.mkdir(parents=True, exist_ok=True)
@@ -136,12 +156,13 @@ def prepare(root, output_root):
     root, output_root = Path(root).resolve(), Path(output_root).resolve()
     if not output_root.is_relative_to(root / 'release/out'):
         raise ValueError('Release output must stay inside release/out')
-    verify_sources(root)
+    manifest = json.loads((root / MANIFEST).read_text(encoding='utf-8'))
     guard_names = ('backend/database/migrations/001_rooms.sql', MANIFEST,
         *(f'configs/render/room_fire_round{i}.json' for i in (1, 2, 3)))
-    workspace_guards = {name: digest(root / name) for name in guard_names}
+    workspace_guards = {name: digest(root / name) for name in dict.fromkeys((*guard_names, *manifest['source_files']))}
     paths = ['backend', 'render_engine', 'experiments', 'configs', 'deploy', 'Dockerfile', 'requirements.txt']
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+    frozen_blobs, frozen_origins = collect_frozen(root, commit)
     dirty = subprocess.check_output(['git', 'status', '--porcelain', '--', *paths], cwd=root)
     # Permit only the two explicit compatibility fixes in this review, with
     # their individual hashes recorded. Never silently package other edits.
@@ -171,7 +192,7 @@ def prepare(root, output_root):
         if len(packages) != 1:
             raise ValueError('Unique canonical package required')
         unpack(packages[0], run / 'canonical')
-    files = assemble(snapshot, run / 'canonical/burnroom-deploy-package', run / 'install')
+    files = assemble(snapshot, run / 'canonical/burnroom-deploy-package', run / 'install', frozen_blobs)
     with stage('room.v15.release', 'installed_cpu_smoke'):
         env = {k: v for k, v in os.environ.items() if not k.startswith('ROOM_') and k != 'PYTHONPATH'}
         env.update(PYTHONDONTWRITEBYTECODE='1', OPERATION_LOG_ROOT=str(run / 'smoke-logs'))
@@ -187,21 +208,40 @@ def prepare(root, output_root):
         f'COPY install/{name}/ /app/{name}/\n' for name in ('backend', 'render_engine', 'configs', 'experiments', 'v15-runtime')),
         encoding='utf-8', newline='\n')
     (run / 'app-image.override.review.yml').write_text(
-        'services:\n  app-server:\n    image: ' + image + '\n    environment:\n'
-        '      ROOM_JOB_RENDER_ENABLED: "0"\n      ROOM_JOB_V15_ENABLED: "0"\n', encoding='utf-8', newline='\n')
+        closed_override(image), encoding='utf-8', newline='\n')
+    (run / 'rollback-image.override.review.yml').write_text(
+        closed_override(BASE_IMAGE), encoding='utf-8', newline='\n')
+    provenance = {'git_commit': commit, 'runtime_overlay_sha256': overlay,
+        'packaging_tool_sha256': digest(Path(__file__)), 'frozen_byte_origins': frozen_origins,
+        'newline_conversion_performed': False, 'deployment_approved': False, 'gpu_authorized': False}
+    (run / 'build-provenance.json').write_text(json.dumps(provenance, indent=2), encoding='utf-8')
     (run / 'files.sha256.json').write_text(json.dumps(files, indent=2), encoding='utf-8')
     with tarfile.open(run / 'candidate.tar.gz', 'w:gz') as stream:
         for p in sorted((run / 'install').rglob('*')):
             if p.is_file():
                 stream.add(p, arcname=p.relative_to(run).as_posix(), recursive=False)
-        for name in ('Dockerfile.review', 'app-image.override.review.yml', 'files.sha256.json'):
+        for name in ('Dockerfile.review', 'app-image.override.review.yml', 'rollback-image.override.review.yml',
+                     'files.sha256.json', 'build-provenance.json'):
             stream.add(run / name, arcname=name, recursive=False)
+    with stage('room.v15.release', 'sealed_archive_recheck'):
+        unpack(run / 'candidate.tar.gz', run / 'sealed-check')
+        sealed = run / 'sealed-check/install'
+        actual_names = {p.relative_to(sealed).as_posix() for p in sealed.rglob('*') if p.is_file()}
+        if actual_names != set(files) or any(digest(sealed / name) != h for name, h in files.items()):
+            raise ValueError('Sealed installation differs from reviewed file list')
+        verify_sources(sealed / 'v15-runtime')
+        if digest(sealed / 'backend/database/migrations/001_rooms.sql') != BASELINE_MIGRATION_SHA256:
+            raise ValueError('Sealed canonical SQL differs')
+        for p in sealed.rglob('*.py'):
+            compile(p.read_bytes(), p.name, 'exec')
     if any(digest(root / name) != expected for name, expected in workspace_guards.items()):
         raise ValueError('Protected working-tree input changed during local build')
-    verify_sources(root)
     report = {'git_commit': commit, 'reviewed_uncommitted_overlay': overlay, 'candidate_id': identity, 'image': image,
         'base_image_from_historical_receipt': BASE_IMAGE, 'expected_base_image_id': BASE_IMAGE_ID,
         'files': len(files), 'source_files_verified': 75, 'private_inputs_included': False,
+        'packaging_tool_sha256': provenance['packaging_tool_sha256'],
+        'sealed_archive_files_verified': len(files), 'python_sources_compiled': True,
+        'frozen_byte_origins': frozen_origins, 'newline_conversion_performed': False,
         'candidate_sha256': digest(run / 'candidate.tar.gz'), 'candidate_bytes': (run / 'candidate.tar.gz').stat().st_size,
         'installed_cpu_smoke': smoke, 'directory': str(run), 'remote_runtime_rechecked': False,
         'fresh_backup_complete': False, 'deployment_approved': False, 'gpu_authorized': False,
@@ -226,12 +266,18 @@ def container_probe(cfg):
         with path.open('rb') as stream:
             for chunk in iter(lambda: stream.read(1024 * 1024), b''): h.update(chunk)
         return h.hexdigest()
-    private_ok = all(checked(private / name) == h for name, h in cfg['private_inputs'].items())
+    def matches(path, expected, phase, name):
+        cfg['_probe_stage'] = phase
+        cfg['_probe_input'] = name
+        return checked(path) == expected
+    private_ok = all(matches(private / name, h, 'private_inputs', name) for name, h in cfg['private_inputs'].items())
     scene = data / 'KK-EEz16cmU14'
     room = scene / 'rooms/Room8/20261102T025550Z-7f677509'
-    asset_ok = all(checked(scene / name if name == 'points.json' else room / 'asset' / name) == h
+    asset_ok = all(matches(scene / name if name == 'points.json' else room / 'asset' / name, h, 'room_assets', name)
         for name, h in cfg['asset_binding'].items())
-    candidate_ok = checked(room / 'candidate.json') == cfg['candidate_sha256']
+    candidate_ok = matches(room / 'candidate.json', cfg['candidate_sha256'], 'room_boundary', 'candidate.json')
+    cfg['_probe_stage'] = 'task_status'
+    cfg.pop('_probe_input', None)
     active = invalid = 0
     statuses = list(data.glob('*/rooms/*/render_jobs/*/status.json'))
     if len(statuses) > 10000: raise ValueError('Status probe bound exceeded')
@@ -243,7 +289,9 @@ def container_probe(cfg):
                 invalid += 1
             if state in ('created', 'preparing', 'rendering', 'encoding'): active += 1
         except (ValueError, OSError): invalid += 1
+    cfg['_probe_stage'] = 'blender_version'
     blender = subprocess.run(['blender', '--version'], capture_output=True, text=True, check=True, timeout=20).stdout.splitlines()[0]
+    cfg['_probe_stage'] = 'disk_space'
     return {'python': sys.version.split()[0], 'blender': blender,
         'private_inputs_verified': private_ok, 'private_files': len(cfg['private_inputs']),
         'asset_inputs_verified': asset_ok, 'candidate_verified': candidate_ok,
@@ -252,7 +300,8 @@ def container_probe(cfg):
 
 
 REMOTE_HOST = r'''
-import json,subprocess,sys
+import hashlib,json,subprocess,sys
+from pathlib import Path
 cfg=json.load(sys.stdin)
 def query(args):return subprocess.run(args,capture_output=True,text=True,check=True,timeout=30).stdout.strip()
 ids=query(['docker','ps','--filter','label=com.docker.compose.service=app-server','--filter','label=com.docker.compose.project=burnroom-deploy-package','--format','{{.ID}}']).splitlines()
@@ -263,12 +312,34 @@ if image_id!=cfg['expected_image_id']:raise RuntimeError('Running image differs;
 if not any(m.get('Type')=='bind' and m.get('Source')=='/data/zhaojy/burnroom-data/app-data' and m.get('Destination')=='/app/data' and m.get('RW') is True for m in mounts):raise RuntimeError('Persistent mount differs')
 script=cfg.pop('container_script')
 reply=subprocess.run(['docker','exec','-i',ids[0],'/usr/bin/python3','-B','-c',script],input=json.dumps(cfg),text=True,capture_output=True,timeout=120)
-if reply.returncode:raise RuntimeError('Container read-only probe failed; no retry')
+if reply.returncode:
+    try:detail=json.loads(reply.stdout)
+    except ValueError:detail={'error_code':'container_process_failed','failed_stage':'container_start_or_python','command_exit_code':reply.returncode}
+    print(json.dumps(detail),flush=True);sys.exit(2)
 result=json.loads(reply.stdout)
+compose_paths=labels.get('com.docker.compose.project.config_files','').split(',')
+if not compose_paths or any(not p.startswith('/home/zhaojy/burnroom-prod/') or Path(p).resolve()!=Path(p) or not Path(p).is_file() for p in compose_paths):raise RuntimeError('Compose paths missing or redirecting')
+result['compose_sha256']={p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in compose_paths}
+pgids=query(['docker','ps','--filter','label=com.docker.compose.service=postgres','--filter','label=com.docker.compose.project=burnroom-deploy-package','--format','{{.ID}}']).splitlines()
+result['postgres_service_count']=len(pgids)
+if len(pgids)==1:result['pg_dump_version']=query(['docker','exec',pgids[0],'pg_dump','--version'])
 gpu=query(['nvidia-smi','--query-gpu=index,memory.total,memory.free,utilization.gpu','--format=csv,noheader,nounits'])
 pids=query(['nvidia-smi','--query-compute-apps=pid','--format=csv,noheader,nounits'])
 result.update(image=image,image_id=image_id,compose_files=labels.get('com.docker.compose.project.config_files'),working_dir=labels.get('com.docker.compose.project.working_dir'),project=labels.get('com.docker.compose.project'),gpu_rows=gpu.splitlines(),gpu_pids=[int(v) for v in pids.splitlines() if v.isdigit()],readonly=True,deployed=False,render_started=False)
 print(json.dumps(result),flush=True)
+'''
+
+PROBE_ENTRY = r'''
+import json,sys
+cfg=json.load(sys.stdin)
+try:
+    print(json.dumps(container_probe(cfg)),flush=True)
+except Exception as exc:
+    print(json.dumps({'error_code':'container_readonly_probe_failed',
+        'failed_stage':cfg.get('_probe_stage','initialization'),
+        'input_name':cfg.get('_probe_input'), 'exception_type':type(exc).__name__,
+        'errno':getattr(exc,'errno',None),'command_exit_code':getattr(exc,'returncode',None)}),flush=True)
+    sys.exit(2)
 '''
 
 
@@ -280,11 +351,16 @@ def inspect_remote(output_root):
     manifest = verify_sources(ROOT)
     cfg = {'expected_image_id': BASE_IMAGE_ID, 'private_root': PRIVATE_ROOT,
         **{k: manifest[k] for k in ('private_inputs', 'asset_binding', 'candidate_sha256')}}
-    cfg['container_script'] = inspect.getsource(container_probe) + '\nimport json,sys\nprint(json.dumps(container_probe(json.load(sys.stdin))),flush=True)\n'
+    cfg['container_script'] = inspect.getsource(container_probe) + PROBE_ENTRY
     reply = subprocess.run(['ssh', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',
         '-p', '7777', 'zhaojy@172.25.76.201', 'python3 -B -c ' + shlex.quote(REMOTE_HOST)],
         input=json.dumps(cfg), text=True, stdout=subprocess.PIPE, timeout=180)
-    if reply.returncode: raise RuntimeError('Read-only SSH probe failed; no automatic retry')
+    if reply.returncode:
+        try:
+            failure=json.loads(reply.stdout)
+            safe={k:failure[k] for k in ('error_code','failed_stage','input_name','exception_type','errno','command_exit_code') if k in failure}
+        except (ValueError,TypeError):safe={'error_code':'ssh_probe_failed','command_exit_code':reply.returncode}
+        raise RuntimeError('Read-only probe stopped: '+json.dumps(safe)+'; no automatic retry')
     report = json.loads(reply.stdout)
     run = output_root / ('remote-inspect-' + uuid.uuid4().hex)
     run.mkdir(parents=True, exist_ok=False)
