@@ -111,7 +111,9 @@ def create_summary(source: RoomSource, job: Path, spec: dict) -> int:
     metadata = {'file_job_id': job.name, 'asset_version': source.asset_version,
                 'snapshot_signature': spec['signature'], 'runtime_state': 'created',
                 'human_acceptance': 'not_recorded', 'preset': spec['animation']['preset'],
-                'camera_mode': spec['animation']['camera_mode'], 'style_preset': 'r3'}
+                'camera_mode': spec['animation']['camera_mode'], 'style_preset': spec['animation'].get('style_preset', 'r3')}
+    if spec.get('engine') == 'room8_v15':
+        metadata['baseline_id'] = spec['v15']['baseline_id']
     with catalog_connection() as conn:
         conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (source.scene.name,))
         identity = binding(conn, source)

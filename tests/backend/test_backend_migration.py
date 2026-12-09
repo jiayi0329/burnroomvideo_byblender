@@ -119,7 +119,9 @@ class DatabasePaths(unittest.TestCase):
         self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(),paths.BASELINE_MIGRATION_SHA256)
         self.assertEqual(paths.migration_files(),(file,))
         self.assertNotIn('app/db/001_rooms.sql',paths.PACKAGE_FILES)
-        self.assertEqual(len(paths.PACKAGE_FILES),28)
+        self.assertEqual(len(paths.PACKAGE_FILES),30)
+        self.assertIn('backend/services/room_v15_service.py',paths.PACKAGE_FILES)
+        self.assertIn('backend/services/room_v15_runtime.py',paths.PACKAGE_FILES)
 
     def test_missing_or_drifted_sql_fails_before_database_connection(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -249,6 +251,8 @@ for name,group in {paths.MODULE_LOCATIONS!r}.items():
     assert Path(importlib.import_module('backend.'+group.replace('/','.')+'.'+name).__file__).resolve().is_relative_to(root)
 from backend.api.main import app
 assert TestClient(app).get('/').status_code==200
+v15=TestClient(app).get('/api/room-jobs/options').json()['profiles']['v15']
+assert v15['enabled'] is False and v15['code_available'] is False
 print('packaged backend verified',flush=True)
 '''
         self.assertIn('packaged backend verified',python(code,outside,installed).stdout)

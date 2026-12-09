@@ -32,11 +32,14 @@ class JobError(Exception):
 
 
 def options() -> dict:
+    from backend.services.room_v15_service import capability
+    v15 = capability()
     return {'render_enabled': os.getenv('ROOM_JOB_RENDER_ENABLED') == '1',
             'direct_final_enabled': os.getenv('ROOM_JOB_DIRECT_FINAL_ENABLED') == '1',
-            'room_ids': ['Room8'], 'style_presets': ['r3'], 'camera_modes': ['overview', 'closeup'],
+            'room_ids': ['Room8'], 'style_presets': ['r3', 'v15'], 'camera_modes': ['overview', 'closeup'],
             'presets': {'test': {'stage': 'short', 'duration_seconds': 4, 'fps': 12, 'resolution': [960, 540]},
                         'final': {'stage': 'final', 'duration_seconds': 24, 'fps': 24, 'resolution': [1280, 720]}},
+            'profiles': {'v15': v15},
             'requires_confirmation': True, 'requires_idempotency_key': True}
 
 
@@ -77,7 +80,10 @@ def snapshot(job: Path, scene_code: str) -> dict:
     expected = f'/{scene_code}/rooms/Room8/{version}/asset'
     if not spec['inputs']['asset'].replace('\\', '/').endswith(expected):
         raise ValueError('Snapshot belongs to another room')
-    if spec['animation']['camera_mode'] not in ('overview', 'closeup'):
+    if spec.get('engine') == 'room8_v15':
+        from backend.services.room_v15_service import validate_spec
+        validate_spec(spec)
+    elif spec['animation']['camera_mode'] not in ('overview', 'closeup'):
         raise ValueError('Unknown camera mode')
     return spec
 
@@ -87,6 +93,9 @@ def get_job(scene_code: str, job_id: str) -> dict:
     job = job_directory(scene_code, job_id)
     try:
         spec = snapshot(job, scene_code)
+        if spec.get('engine') == 'room8_v15':
+            from backend.services.room_v15_service import get_job as get_v15
+            return get_v15(job, spec, scene_code)
         state = read_document(job, 'status.json')['state']
         if state not in ACTIVE | TERMINAL:
             raise ValueError('Unknown runtime state')
@@ -130,6 +139,9 @@ def get_job(scene_code: str, job_id: str) -> dict:
 
 def verified_video(job: Path, spec: dict) -> Path:
     """Validate historical receipt, then verify bytes without rerunning FFmpeg."""
+    if spec.get('engine') == 'room8_v15':
+        from backend.services.room_v15_service import verified_video as verify_v15
+        return verify_v15(job, spec)
     receipt = read_document(job, 'video_receipt.json')
     manifest = read_document(job, 'render_manifest.json')
     animation = spec['animation']
@@ -233,6 +245,9 @@ def start_reaper(process) -> None:
 
 @traced('room.api', 'submit')
 def submit(payload: dict, key: str) -> dict:
+    if payload.get('style_preset') == 'v15':
+        from backend.services.room_v15_service import submit as submit_v15
+        return submit_v15(payload, key)
     request_hash = contract.fingerprint(payload)
     index = index_path(key)
     old = existing_submission(index, payload, request_hash)
@@ -332,6 +347,9 @@ def run_reserved(job: Path) -> None:
     spec = snapshot(job, scene_code)
     if record['snapshot_signature'] != spec['signature']:
         raise ValueError('Reservation signature differs')
+    if spec.get('engine') == 'room8_v15':
+        from backend.services.room_v15_runtime import run_reserved as run_v15
+        return run_v15(job, scene_code, record, spec)
     animation, inputs = spec['animation'], spec['inputs']
     direct = animation.get('authorization', {}).get('mode') == 'explicit_direct_final'
     try:

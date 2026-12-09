@@ -17,6 +17,15 @@ class ReferenceFireTests(unittest.TestCase):
         self.p=json.loads((ROOT/'configs/experiments/room8_reference_fire_v13.json').read_text(encoding='utf-8'))
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
         ctx=bind_context(trace_id='reference-fire-offline',sink=JsonlSink(Path(self.tmp.name)));ctx.__enter__();self.addCleanup(ctx.__exit__,None,None,None)
+        # Validate the package's pinned byte stream, not checkout-dependent
+        # CRLFs. Production validation still hashes EXACT staged bytes.
+        from experiments.story18_package import source_bytes
+        m=json.loads((ROOT/'configs/experiments/room8_v15_baseline.json').read_text(encoding='utf-8'))
+        self.staged=Path(self.tmp.name)/'code'
+        for name in (self.p['reference_fire_config'],self.p['current_smoke_config'],*self.p['fire_source_sha256']):
+            p=self.staged/name;p.parent.mkdir(parents=True,exist_ok=True)
+            p.write_bytes(source_bytes(ROOT/name,m['source_files'][name]))
+        root_patch=patch('experiments.blender_reference_fire.ROOT',self.staged);root_patch.start();self.addCleanup(root_patch.stop)
 
     def test_verified_reference_and_current_smoke_share_fire_controls(self):
         validate(self.p)
@@ -35,6 +44,11 @@ class ReferenceFireTests(unittest.TestCase):
             with self.assertRaises(ValueError):validate(p)
         p=deepcopy(self.p);p['reference_fire_sha256']='0'*64
         with self.assertRaises(ValueError):validate(p)
+
+    def test_modified_staged_reference_bytes_are_still_rejected(self):
+        file=self.staged/self.p['reference_fire_config']
+        file.write_bytes(file.read_bytes()+b'\n')
+        with self.assertRaises(ValueError):validate(self.p)
 
     def test_original_values_not_multiplied_at_full_reference_weight(self):
         mat=N(node_tree=N(nodes={name:N(outputs=[N(default_value=value)]) for name,value in [('DensityEnvelope',1.1),('EmissionEnvelope',8)]}))

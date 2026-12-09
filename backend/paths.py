@@ -20,6 +20,8 @@ MODULE_LOCATIONS = {
     'register_room_assets': 'cli',
     'room_jobs': 'api',
     'room_job_service': 'services',
+    'room_v15_service': 'services',
+    'room_v15_runtime': 'services',
     'room_video': 'services',
     'room_spatial_context': 'services',
     'room_job_repository': 'adapters/postgres',

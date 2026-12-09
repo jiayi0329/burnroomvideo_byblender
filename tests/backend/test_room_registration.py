@@ -65,7 +65,9 @@ class Fixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        # Windows TEMP may use an 8.3 username alias. Fixtures must use the
+        # canonical path too; production symlink/path guards stay unchanged.
+        self.root = Path(self.temp.name).resolve()
         self.scene = self.root/'synthetic-scene'
         self.asset = self.scene/'rooms/Room8/version-1/asset'
         self.job = self.scene/'rooms/Room8/render_jobs/job-1'

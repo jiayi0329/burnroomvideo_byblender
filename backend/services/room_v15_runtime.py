@@ -1,0 +1,147 @@
+"""API-reserved V15 coordinator, reusing the frozen locked engine subprocess.
+
+Adapts actual engine records to the existing job state/manifest contract. No
+alternate GPU path, resume, database schema or synthetic progress is introduced.
+"""
+from __future__ import annotations
+import json,os,signal,subprocess,sys,time
+from pathlib import Path
+from backend.paths import project_root
+from backend.services.room_registration import inside
+from backend.services.room_v15_service import directory
+from render_engine.jobs import room_animation_job as contract
+from render_engine.jobs.operation_logging import child_environment,emit,stage,traced
+
+
+def package_code(job,spec):
+    code=directory(job,job/spec['v15']['package_code'])
+    if code.name!='code' or code.parent.parent!=job/'packages':raise ValueError('Unexpected isolated V15 package')
+    control=inside(job,code/'movie-control.json')
+    if contract.digest(control)!=spec['v15']['control_sha256']:raise ValueError('Package control changed')
+    value=contract.read_json(control)
+    from experiments.story18_contract import validate
+    validate(value,code)
+    if value['asset']!=spec['inputs']['asset'] or value['points']!=spec['inputs']['points']:raise ValueError('Package source binding differs')
+    return code
+
+
+def engine_output(job,code):
+    root=directory(job,code.parent/'movie-output',required=False)
+    if not root.exists():return None
+    children=list(root.iterdir())
+    if len(children)!=1 or not children[0].is_dir() or children[0].is_symlink():raise ValueError('Unexpected engine outputs')
+    return directory(job,children[0])
+
+
+@traced('room.api.v15','read_real_frame_progress')
+def progress(job,spec,out):
+    from experiments.story18_contract import requests
+    schedule=requests();records=[]
+    if out is None or not (out/'frames.jsonl').exists():return records
+    raw=inside(job,out/'frames.jsonl').read_text(encoding='utf-8')
+    for line in raw.splitlines(keepends=True):
+        if not line.endswith('\n'):break  # A writer may still be flushing its last line.
+        row=json.loads(line);i=len(records)
+        if i>=432 or row['request']!=schedule[i] or row['file']!=f'frames/frame_{i+1:06d}.png':raise ValueError('Engine progress clock/path differs')
+        contract.verify_nvidia_renderer(row['renderer'])
+        path=inside(job,out/row['file'])
+        records.append({'kind':'video','camera':'storyboard','frame':i+1,'path':path.relative_to(job).as_posix(),
+            'sha256':row['sha256'],'render_seconds':row['render_seconds']})
+    return records
+
+
+def publish_progress(job,spec,records,elapsed):
+    state='encoding' if len(records)==432 else 'rendering' if records else 'preparing'
+    contract.write_json(job/'render_manifest.json',{'signature':spec['signature'],'frames':records,
+        'technical_complete':False,'worker_complete':False,'guarded_files_unchanged':False})
+    contract.write_json(job/'status.json',{'state':state,'run_id':job.name})
+    contract.write_json(job/'timing_report.json',{'elapsed_seconds_this_attempt':elapsed})
+
+
+@traced('room.api.v15','verify_and_publish_result')
+def finish(job,spec,out,elapsed):
+    if out is None:raise ValueError('Engine output missing')
+    from experiments.story18_contract import requests,verify_frames,verify_video
+    m=contract.read_json(inside(job,out/'render-manifest.json'))
+    snapshot=contract.read_json(inside(job,out/'snapshot.json'))
+    c=contract.read_json(inside(job,job/spec['v15']['package_code']/'movie-control.json'))
+    if m.get('worker_complete') is not True or m.get('signature')!=snapshot.get('signature'):raise ValueError('Engine manifest incomplete')
+    if contract.fingerprint({k:v for k,v in snapshot.items() if k!='signature'})!=snapshot['signature']:raise ValueError('Engine snapshot changed')
+    if snapshot['config']!=contract.read_json(inside(job,job/spec['v15']['package_code']/'approved-first3.json')):raise ValueError('Engine config differs')
+    contract.check_guards(snapshot)
+    verify_frames(out,m['frames'],requests(),c['cameras'])
+    verify_video(contract.read_json(inside(job,out/'ffprobe.json')))
+    r=contract.read_json(inside(job,out/'video-receipt.json'))
+    if any(r.get(k)!=v for k,v in {'scope':'room8_v15_18s_432frames','rendered':True,'full_decode_passed':True,
+        'inputs_unchanged':True,'file':'room8_story18.mp4','frames':432,'fps':24,'duration_s':18,'resolution':[1280,720]}.items()):
+        raise ValueError('Engine video receipt incomplete')
+    if r.get('config_sha256')!=spec['v15']['control_sha256']:raise ValueError('Engine used another package control')
+    if inside(job,out/'decode.log').read_bytes()!=b'':raise ValueError('Decode errors present')
+    source=inside(job,out/'room8_story18.mp4')
+    from backend.services.room_video import verify_bytes
+    verify_bytes(source,r['sha256'],r['bytes'])
+    target=job/'room8_story18.mp4'
+    import shutil
+    with source.open('rb') as incoming,target.open('xb') as outgoing:shutil.copyfileobj(incoming,outgoing,1024*1024)
+    verify_bytes(target,r['sha256'],r['bytes'])
+    video={'file':target.name,'frames':432,'fps':24,'duration_seconds':18,'resolution':[1280,720],
+        'codec':'h264','pixel_format':'yuv420p','full_decode_passed':True,'sha256':r['sha256'],'bytes':r['bytes']}
+    records=progress(job,spec,out)
+    if len(records)!=432:raise ValueError('Complete frame progress missing')
+    contract.write_json(job/'video_receipt.json',video)
+    contract.write_json(job/'render_manifest.json',{'signature':spec['signature'],'engine_signature':snapshot['signature'],
+        'frames':records,'technical_complete':True,'worker_complete':True,'guarded_files_unchanged':True,'video':video})
+    contract.write_json(job/'timing_report.json',{'total_seconds_this_attempt':elapsed})
+    contract.write_json(job/'status.json',{'state':'awaiting_visual_review','run_id':job.name})
+
+
+@traced('room.api.v15','reserved_engine_execution')
+def run_reserved(job,scene_code,record,spec):
+    from backend.services import room_job_service as jobs,room_v15_service as service
+    # No implicit resume/relaunch of an active or terminal reservation. Keep
+    # its original status/video intact even if this internal CLI is repeated.
+    if jobs.read_document(job,'status.json')['state']!='created':raise ValueError('V15 reservation already consumed')
+    process=None;started=time.monotonic()
+    previous_signal=signal.getsignal(signal.SIGTERM)
+    def interrupted(signum,frame):raise SystemExit('V15 coordinator interrupted')
+    signal.signal(signal.SIGTERM,interrupted)
+    try:
+        if sys.stdin.readline()!='go\n':raise ValueError('Missing parent handoff')
+        if jobs.read_document(job,'api_launch.json')['pid']!=os.getpid():raise ValueError('Launcher PID differs')
+        if not service.capability()['enabled']:raise ValueError('V15 policy withdrawn')
+        service.validate_spec(spec)
+        if record.get('baseline_id')!=service.BASELINE:raise ValueError('V15 reservation baseline differs')
+        if spec['v15']['manifest_sha256']!=contract.digest(project_root()/service.MANIFEST):raise ValueError('V15 baseline code changed')
+        contract.check_guards(spec['inputs'])
+        code=package_code(job,spec)
+        env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(code);env['PYTHONDONTWRITEBYTECODE']='1'
+        command=[sys.executable,'-B','-m','experiments.story18_runner','--control',str(code/'movie-control.json'),
+            '--output-root',str(code.parent/'movie-output'),'--execute-approved-story18']
+        contract.write_json(job/'status.json',{'state':'preparing','run_id':job.name})
+        with stage('room.api.v15','guarded_engine_process'),(job/'v15_engine.log').open('xb') as log:
+            process=subprocess.Popen(command,cwd=code,env=env,stdin=subprocess.DEVNULL,stdout=log,
+                stderr=subprocess.STDOUT,start_new_session=True,close_fds=True)
+            previous=-1
+            while process.poll() is None:
+                if time.monotonic()-started>10920:raise RuntimeError('V15 coordinator timeout')
+                out=engine_output(job,code);rows=progress(job,spec,out)
+                publish_progress(job,spec,rows,time.monotonic()-started)
+                if len(rows)!=previous:
+                    emit('progress',operation='room.api.v15',stage='engine_frames',completed_outputs=len(rows));previous=len(rows)
+                time.sleep(1)
+            if process.returncode:raise RuntimeError('Guarded V15 engine failed')
+        contract.check_guards(spec['inputs']);package_code(job,spec)
+        finish(job,spec,engine_output(job,code),time.monotonic()-started)
+    except BaseException as exc:
+        if process is not None:
+            try:jobs.launcher.stop_child(process)
+            except Exception:emit('failure',operation='room.api.v15',stage='engine_cleanup',error_code='engine_termination_unconfirmed')
+        state='interrupted' if isinstance(exc,(KeyboardInterrupt,SystemExit)) else 'failed'
+        contract.write_json(job/'status.json',{'state':state,'run_id':job.name,'frames_retained':True})
+        contract.write_json(job/'api_failure.json',{'error_code':'v15_execution_failed','error_type':type(exc).__name__})
+        contract.write_json(job/'timing_report.json',{'elapsed_seconds_this_attempt':time.monotonic()-started})
+        raise
+    finally:
+        signal.signal(signal.SIGTERM,previous_signal)
+        try:jobs.repository.sync(scene_code,job.name,spec['signature'],jobs.read_document(job,'status.json')['state'])
+        except Exception:emit('failure',operation='room.api.v15',stage='summary_sync',error_code='catalog_sync_failed')

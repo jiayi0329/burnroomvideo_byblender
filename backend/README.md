@@ -72,3 +72,6 @@ curl -fsS --range 0-0 -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8000/ap
 GET /api/room-jobs/{job_id}/spatial-context?scene_code=SCENE&room_id=Room8 只读校验明确历史任务的快照签名、manifest/candidate/GLB/点位指纹、成员、边界及冻结起火点。返回最小原始坐标摘要与SHA，不泄露完整快照、绝对路径、原始review或签名URL；不连接数据库或渲染。
 
 layout_version_id无法从旧文件证明时返回null及文件指纹绑定，不猜主键。verified/file_consistency_only不是人工审批。证据缺失或冲突返回409有限错误码，缺任务404。详细字段与限制见[空间元数据](../docs/frontend_spatial_metadata.md)。新服务已登记到打包白名单，未执行部署，不能把本地合成测试当作Room8原文件验收。
+## 第4项：V15任务适配（本地实现，默认关闭）
+
+`/api/room-jobs`新增独立`v15/story18/storyboard`组合，绑定`room8-v15-18s-movie03`，固定18秒/24fps/720p/432帧。查询/视频沿用现有接口与Range；旧R3请求指纹及test/final规则不变。全局开关、独立V15开关、服务端私有输入目录和冻结源码预检全部满足后才能提交；本轮没有设置开关、部署或真实渲染。新增协调器只调度冻结引擎入口，继续复用GPU锁、幂等与现有状态；不把基线用户确认当作新任务视觉审核。完整契约、打包边界及回归限制见[ROOM8_V15_API](../docs/ROOM8_V15_API.md)。

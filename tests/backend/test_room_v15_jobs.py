@@ -1,0 +1,261 @@
+"""V15 API integration with temporary files and mocked GPU/process/SQL only.
+
+Synthetic PNG headers and video bytes exercise evidence validation and Range;
+they are NOT Blender output, a media decode test, or a real service response.
+"""
+from contextlib import contextmanager
+from copy import deepcopy
+import io,json,os,struct
+from pathlib import Path
+from unittest.mock import patch,MagicMock
+from tests.backend.test_room_jobs import JobsFixture
+from backend.services import room_job_service as jobs,room_v15_service as service,room_v15_runtime as runtime
+from render_engine.jobs import room_animation_job as contract
+from experiments.story18_contract import requests
+from experiments.story18_clock import interpolate
+
+
+class V15Jobs(JobsFixture):
+    def setUp(self):
+        super().setUp()
+        self.v15={**self.payload,'style_preset':'v15','preset':'story18','camera_mode':'storyboard','baseline_id':service.BASELINE}
+        self.private=self.root/'private';self.private.mkdir()
+
+    @contextmanager
+    def v15_stubs(self):
+        def assemble(source,job,inputs):
+            code=job/'packages/fixture/code';code.mkdir(parents=True)
+            self.write(code/'movie-control.json',{'approved':True,'asset':str(source.asset),'points':str(source.scene/'points.json')})
+            return code,contract.digest(code/'movie-control.json')
+        with self.launch_stubs() as stub,patch.dict(os.environ,{'ROOM_JOB_V15_ENABLED':'1','ROOM_JOB_V15_INPUT_ROOT':str(self.private)}),\
+             patch.object(service,'verify_inputs',return_value=self.private) as verify,\
+             patch.object(service,'assemble',side_effect=assemble) as pack:
+            stub.verify=verify;stub.pack=pack;yield stub
+
+    def reserve(self):
+        response=self.post(self.v15,**{'X-Trace-ID':'v15-api-test'})
+        self.assertEqual(response.status_code,202,response.text)
+        job=jobs.job_directory(self.scene.name,response.json()['job_id'])
+        return job,jobs.snapshot(job,self.scene.name),response.json()
+
+    def test_options_v15_default_closed_and_no_runtime_paths(self):
+        with patch.dict(os.environ,{'ROOM_JOB_V15_ENABLED':'0','ROOM_JOB_V15_INPUT_ROOT':''}):
+            response=self.client.get('/api/room-jobs/options');p=response.json()['profiles']['v15']
+        self.assertFalse(p['enabled']);self.assertEqual(p['frame_count'],432);self.assertEqual(p['baseline_id'],service.BASELINE)
+        self.assertEqual(response.json()['presets']['test']['duration_seconds'],4)
+        self.assertNotIn(str(self.root),response.text)
+
+    def test_disabled_or_missing_inputs_never_reserves_or_launches(self):
+        with self.v15_stubs() as stub:
+            for env in ({'ROOM_JOB_RENDER_ENABLED':'0'},{'ROOM_JOB_V15_ENABLED':'0'},{'ROOM_JOB_V15_INPUT_ROOT':''}):
+                with patch.dict(os.environ,env):self.assertEqual(self.post(self.v15).status_code,503)
+        stub.popen.assert_not_called();stub.verify.assert_not_called();stub.summary.assert_not_called()
+
+    def test_rejects_mixed_profiles_custom_paths_and_parameters(self):
+        invalid=[{'preset':'final'},{'preset':'test'},{'camera_mode':'overview'},{'baseline_id':'wrong'},
+                 {'approval_job_id':'old-r3-job'},{'duration_seconds':12},{'fps':12},{'config':'/private/file'},
+                 {'room_id':'Room9'},{'confirm_render':1},{'style_preset':'r3'}]
+        with patch.object(jobs,'submit') as submit:
+            for changes in invalid:self.assertEqual(self.post({**self.v15,**changes}).status_code,422,changes)
+        submit.assert_not_called()
+
+    def test_job_created_async_handoff_after_unlock_and_correlated_trace(self):
+        with self.v15_stubs() as stub:job,spec,result=self.reserve()
+        self.assertEqual((result['style_preset'],result['preset'],result['camera_mode']),('v15','story18','storyboard'))
+        self.assertEqual((result['total_frames'],result['completed_frames'],result['runtime_state']),(432,0,'created'))
+        self.assertEqual((result['baseline_id'],result['submission_trace_id']),(service.BASELINE,'v15-api-test'))
+        self.assertNotIn(str(self.root),json.dumps(result));self.assertNotIn('package_code',result)
+        stub.process.stdin.write.assert_called_once_with(b'go\n')
+        stub.preflight.assert_called_once();stub.verify.assert_called_once();stub.pack.assert_called_once()
+        self.assertIn('backend.cli.run_room_job',stub.popen.call_args.args[0]);self.assertNotIn('blender',stub.popen.call_args.args[0])
+        env=json.loads(stub.popen.call_args.kwargs['env']['BURNROOM_OPERATION_CONTEXT'])
+        self.assertEqual((env['trace_id'],env['job_id']),('v15-api-test',job.name))
+        self.assertTrue(any(e.get('operation')=='room.api.v15' and e.get('event')=='accepted' and e.get('job_id')==job.name for e in self.events()))
+
+    def test_same_key_reuses_even_after_policy_closes_and_changed_request_conflicts(self):
+        with self.v15_stubs() as stub:
+            job,spec,result=self.reserve()
+            with patch.dict(os.environ,{'ROOM_JOB_V15_ENABLED':'0'}):
+                retry=self.post(self.v15);self.assertEqual(retry.status_code,202);self.assertTrue(retry.json()['reused'])
+            self.assertEqual(self.post({**self.v15,'layout_version_id':2}).status_code,409)
+        stub.popen.assert_called_once();stub.pack.assert_called_once()
+
+    def test_gpu_busy_and_fingerprint_failures_never_launch(self):
+        with self.v15_stubs() as stub:
+            with patch.object(jobs.launcher,'busy_processes',side_effect=RuntimeError('busy')):
+                self.assertEqual(self.post(self.v15).status_code,409)
+            stub.verify.side_effect=ValueError('sensitive-private-path')
+            response=self.post(self.v15);self.assertEqual(response.status_code,409);self.assertNotIn('sensitive',response.text)
+        stub.popen.assert_not_called();stub.pack.assert_not_called();stub.summary.assert_not_called()
+
+    def test_failed_launch_retains_reservation_and_retry_does_not_restart(self):
+        with self.v15_stubs() as stub:
+            stub.popen.side_effect=OSError('private failure')
+            first=self.post(self.v15);self.assertEqual(first.status_code,409);self.assertNotIn('private failure',first.text)
+            retry=self.post(self.v15);self.assertEqual(retry.status_code,202)
+            self.assertEqual(retry.json()['runtime_state'],'failed');self.assertTrue(retry.json()['reused'])
+        stub.popen.assert_called_once();stub.sync.assert_called_once()
+
+    def test_database_summary_uses_v15_identity_without_schema_change(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        conn=MagicMock();context=MagicMock();context.__enter__.return_value=conn
+        conn.execute.side_effect=[MagicMock(),MagicMock(**{'fetchone.return_value':None}),MagicMock(**{'fetchone.return_value':{'id':123}})]
+        with patch.object(jobs.repository,'catalog_connection',return_value=context),patch.object(jobs.repository,'binding',return_value=self.source.identity):
+            self.assertEqual(jobs.repository.create_summary(self.source,job,spec),123)
+        metadata=conn.execute.call_args.args[1][-1].obj
+        self.assertEqual((metadata['style_preset'],metadata['baseline_id'],metadata['human_acceptance']),('v15',service.BASELINE,'not_recorded'))
+
+    def test_v15_private_input_path_must_be_within_data_root(self):
+        with patch.dict(os.environ,{'ROOM_JOB_V15_INPUT_ROOT':str(self.root.parent)}):
+            with self.assertRaises(jobs.JobError):service.private_root()
+
+    def test_baseline_source_and_private_sidecar_hashes_are_actually_checked(self):
+        (self.private/'private.json').write_bytes(b'{}');candidate=self.asset.parent/'candidate.json';candidate.write_bytes(b'{}')
+        manifest={'private_inputs':{'private.json':contract.digest(self.private/'private.json')},
+            'asset_binding':{'room.blend':contract.digest(self.asset/'room.blend')},'candidate_sha256':contract.digest(candidate)}
+        with patch.dict(os.environ,{'ROOM_JOB_V15_INPUT_ROOT':str(self.private)}),\
+             patch('experiments.story18_package.verify_sources',return_value=manifest):
+            self.assertEqual(service.verify_inputs(self.source),self.private)
+            (self.private/'private.json').write_bytes(b'changed')
+            with self.assertRaises(jobs.JobError):service.verify_inputs(self.source)
+
+    def test_wrong_asset_and_room_boundary_are_rejected(self):
+        candidate=self.asset.parent/'candidate.json';candidate.write_bytes(b'{}')
+        manifest={'private_inputs':{},'asset_binding':{'room.blend':contract.digest(self.asset/'room.blend')},
+            'candidate_sha256':contract.digest(candidate)}
+        with patch.dict(os.environ,{'ROOM_JOB_V15_INPUT_ROOT':str(self.private)}),patch('experiments.story18_package.verify_sources',return_value=manifest):
+            manifest['asset_binding']['room.blend']='0'*64
+            with self.assertRaises(jobs.JobError):service.verify_inputs(self.source)
+            manifest['asset_binding']['room.blend']=contract.digest(self.asset/'room.blend');candidate.write_bytes(b'changed')
+            with self.assertRaises(jobs.JobError):service.verify_inputs(self.source)
+
+    def test_package_authorization_is_server_only_and_revocable(self):
+        job=self.job.parent/'new-api-fixture';job.mkdir()
+        code=job/'packages/assembly/code';code.mkdir(parents=True)
+        path=code/'movie-control.json';self.write(path,{'approved':False})
+        with patch('experiments.story18_package.prepare',return_value={'code_root':str(code)}),\
+             patch('experiments.story18_contract.validate') as validate,patch.object(service,'capability',return_value={'enabled':False}):
+            with self.assertRaises(jobs.JobError):service.assemble(self.source,job,self.private)
+            self.assertFalse(contract.read_json(path)['approved']);validate.assert_not_called()
+        with patch('experiments.story18_package.prepare',return_value={'code_root':str(code)}),\
+             patch('experiments.story18_contract.validate') as validate,patch.object(service,'capability',return_value={'enabled':True}):
+            result,h=service.assemble(self.source,job,self.private)
+        self.assertEqual(result,code);self.assertEqual(h,contract.digest(path));self.assertTrue(contract.read_json(path)['approved'])
+        validate.assert_called_once();self.assertIn('trace_id',contract.read_json(path))
+
+    def test_child_missing_handoff_or_withdrawn_policy_stops_before_engine(self):
+        with self.v15_stubs() as stub:
+            job,spec,result=self.reserve();self.write(job/'api_launch.json',{'pid':os.getpid()})
+            with patch('sys.stdin',io.StringIO('')),patch.object(runtime,'package_code') as pack:
+                with self.assertRaisesRegex(ValueError,'Missing parent'):jobs.run_reserved(job)
+                pack.assert_not_called()
+            self.write(job/'status.json',{'state':'created'})  # Separate test scenario, not a production retry.
+            with patch('sys.stdin',io.StringIO('go\n')),patch.dict(os.environ,{'ROOM_JOB_V15_ENABLED':'0'}),patch.object(runtime,'package_code') as pack:
+                with self.assertRaisesRegex(ValueError,'withdrawn'):jobs.run_reserved(job)
+                pack.assert_not_called()
+        self.assertEqual(jobs.read_document(job,'status.json')['state'],'failed')
+        stub.popen.assert_called_once()
+
+    def test_terminal_reservation_cannot_be_relaunched_or_relabelled_failed(self):
+        with self.v15_stubs():
+            job,spec,_=self.reserve();self.write(job/'status.json',{'state':'awaiting_visual_review'})
+            before=(job/'status.json').read_bytes()
+            with patch('sys.stdin',io.StringIO('go\n')),patch.object(runtime,'package_code') as pack:
+                with self.assertRaisesRegex(ValueError,'already consumed'):jobs.run_reserved(job)
+                pack.assert_not_called()
+            self.assertEqual((job/'status.json').read_bytes(),before)
+
+    def test_engine_output_requires_confined_directory_not_publication_file(self):
+        with self.v15_stubs():job,spec,result=self.reserve()
+        code=job/spec['v15']['package_code'];self.assertIsNone(runtime.engine_output(job,code))
+        output=code.parent/'movie-output';output.mkdir();run=output/'a2-fixture';run.mkdir()
+        self.assertEqual(runtime.engine_output(job,code),run)
+        with self.assertRaises(ValueError):service.directory(job,self.root)
+
+    def engine_fixture(self,job,spec):
+        code=job/spec['v15']['package_code'];out=code.parent/'movie-output/a2-unit-fixture';(out/'frames').mkdir(parents=True)
+        camera={'type':'ORTHO','position':[1,2,3],'target':[0,0,0],'lens':18,'ortho_scale':13,
+            'sensor_width':36,'clip_start':.03,'clip_end':1000,'sensor_fit':'AUTO','dof':False}
+        control={'cameras':{'ignition':camera,'overview':camera}}
+        self.write(code/'movie-control.json',control);self.write(code/'approved-first3.json',{})
+        spec['v15']['control_sha256']=contract.digest(code/'movie-control.json');spec.pop('signature');spec['signature']=contract.fingerprint(spec)
+        self.write(job/'config_snapshot.json',spec)
+        records=[]
+        for q in requests():
+            p=out/f"frames/frame_{q['output_frame']:06d}.png"
+            p.write_bytes(b'\x89PNG\r\n\x1a\n'+b'\0'*4+b'IHDR'+struct.pack('>II',1280,720)+str(q['output_frame']).encode())
+            t=q['seconds'];records.append({'request':q,'file':p.relative_to(out).as_posix(),'sha256':contract.digest(p),
+                'effective_camera':dict(camera,object='Story_'+q['camera']),'render_seconds':.01,
+                'renderer':{'available':True,'vendor':'NVIDIA','renderer':'NVIDIA unit test fixture'},
+                'story18_clock':{'seconds':t,'progress_seconds':interpolate(t),'motion_seconds':t,
+                    'smoke_transport':'real_age_after_retimed_source_start','motion_materials':['unit-test-only']}})
+        (out/'frames.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in records),encoding='utf-8')
+        engine={'config':{},'guards':{}};engine['signature']=contract.fingerprint(engine)
+        self.write(out/'snapshot.json',engine);self.write(out/'render-manifest.json',{'signature':engine['signature'],'worker_complete':True,'frames':records})
+        self.write(out/'ffprobe.json',{'streams':[{'codec_name':'h264','width':1280,'height':720,'pix_fmt':'yuv420p','avg_frame_rate':'24/1','nb_read_frames':'432','duration':'18'}]})
+        (out/'decode.log').write_bytes(b'');(out/'room8_story18.mp4').write_bytes(b'synthetic-v15-video-not-media')
+        self.write(out/'video-receipt.json',{'scope':'room8_v15_18s_432frames','rendered':True,'inputs_unchanged':True,
+            'full_decode_passed':True,'file':'room8_story18.mp4','frames':432,'fps':24,'duration_s':18,'resolution':[1280,720],
+            'config_sha256':spec['v15']['control_sha256'],'sha256':contract.digest(out/'room8_story18.mp4'),
+            'bytes':(out/'room8_story18.mp4').stat().st_size})
+        return out,records
+
+    def test_real_record_adapter_progress_then_verified_range_and_reuse(self):
+        historical=(self.job/'fire_final.mp4').read_bytes()
+        with self.v15_stubs() as stub:
+            job,spec,result=self.reserve();out,records=self.engine_fixture(job,spec)
+            rows=runtime.progress(job,spec,out);runtime.publish_progress(job,spec,rows[:120],4.2)
+            read=self.client.get(f'/api/room-jobs/{job.name}?scene_code={self.scene.name}').json()
+            self.assertEqual((read['runtime_state'],read['completed_frames']),('rendering',120));self.assertFalse(read['video_available'])
+            runtime.finish(job,spec,out,12.3)
+            endpoint=f'/api/room-jobs/{job.name}/video?scene_code={self.scene.name}'
+            video=self.client.get(endpoint,headers={'Range':'bytes=0-0'})
+            self.assertEqual((video.status_code,video.content),(206,b's'))
+            self.assertEqual(self.client.head(endpoint).status_code,200)
+            read=self.post(self.v15).json();self.assertTrue(read['reused']);self.assertTrue(read['technical_complete'])
+            self.assertEqual((read['completed_frames'],read['human_acceptance']),(432,'not_recorded'))
+            self.assertEqual(self.client.get(endpoint,headers={'Range':'bytes=999-'}).status_code,416)
+        stub.popen.assert_called_once();self.assertEqual((self.job/'fire_final.mp4').read_bytes(),historical)
+
+    def test_invalid_engine_manifest_never_publishes_success_or_video(self):
+        with self.v15_stubs():
+            job,spec,_=self.reserve();out,records=self.engine_fixture(job,spec)
+            m=contract.read_json(out/'render-manifest.json');m['worker_complete']=False;self.write(out/'render-manifest.json',m)
+            with self.assertRaises(ValueError):runtime.finish(job,spec,out,1)
+        self.assertFalse((job/'room8_story18.mp4').exists());self.assertEqual(jobs.read_document(job,'status.json')['state'],'created')
+
+    def test_reserved_coordinator_dispatches_only_guarded_engine_and_publishes_evidence(self):
+        with self.v15_stubs() as stub:
+            job,spec,_=self.reserve();out,records=self.engine_fixture(job,spec)
+            record=jobs.read_document(job,'api_request.json');record['snapshot_signature']=spec['signature'];self.write(job/'api_request.json',record)
+            self.write(job/'api_launch.json',{'pid':os.getpid()})
+            process=MagicMock(returncode=0);process.poll.side_effect=[None,0]
+            with patch('sys.stdin',io.StringIO('go\n')),patch.object(runtime,'package_code',return_value=job/spec['v15']['package_code']),\
+                 patch.object(runtime.subprocess,'Popen',return_value=process) as popen,patch.object(runtime.time,'sleep'),\
+                 patch.object(runtime.contract,'check_guards') as guards:
+                jobs.run_reserved(job)
+            self.assertIn('experiments.story18_runner',popen.call_args.args[0]);self.assertNotIn('blender',popen.call_args.args[0])
+            self.assertIn('--execute-approved-story18',popen.call_args.args[0]);self.assertGreaterEqual(guards.call_count,3)
+            self.assertEqual(jobs.read_document(job,'status.json')['state'],'awaiting_visual_review')
+            self.assertTrue(jobs.get_job(self.scene.name,job.name)['video_available'])
+        self.assertTrue(stub.sync.called)
+
+    def test_package_control_hash_and_source_binding_cannot_be_changed(self):
+        with self.v15_stubs():
+            job,spec,_=self.reserve();code=job/spec['v15']['package_code']
+            with patch('experiments.story18_contract.validate'):
+                self.assertEqual(runtime.package_code(job,spec),code)
+                self.write(code/'movie-control.json',{'changed':True})
+                with self.assertRaises(ValueError):runtime.package_code(job,spec)
+
+    def test_progress_rejects_forged_clock_software_renderer_and_ignores_partial_line(self):
+        with self.v15_stubs():
+            job,spec,_=self.reserve();out,records=self.engine_fixture(job,spec)
+            log=out/'frames.jsonl';log.write_text(json.dumps(records[0])+'\n'+json.dumps(records[1])[:15],encoding='utf-8')
+            self.assertEqual(len(runtime.progress(job,spec,out)),1)
+            bad=deepcopy(records[0]);bad['request']['seconds']=42
+            log.write_text(json.dumps(bad)+'\n',encoding='utf-8')
+            with self.assertRaises(ValueError):runtime.progress(job,spec,out)
+            bad=deepcopy(records[0]);bad['renderer']['vendor']='software';bad['renderer']['renderer']='llvmpipe'
+            log.write_text(json.dumps(bad)+'\n',encoding='utf-8')
+            with self.assertRaises(RuntimeError):runtime.progress(job,spec,out)

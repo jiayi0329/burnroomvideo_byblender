@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path as PathParam, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.adapters.postgres import room_job_repository
 from backend.services import room_job_service as jobs
@@ -23,11 +23,22 @@ class CreateRoomJob(BaseModel):
     room_id: Literal['Room8'] = 'Room8'
     asset_version: Identifier
     layout_version_id: Annotated[int, Field(gt=0, strict=True)]
-    style_preset: Literal['r3'] = 'r3'
-    preset: Literal['test', 'final'] = 'test'
-    camera_mode: Literal['overview', 'closeup'] = 'overview'
+    style_preset: Literal['r3', 'v15'] = 'r3'
+    preset: Literal['test', 'final', 'story18'] = 'test'
+    camera_mode: Literal['overview', 'closeup', 'storyboard'] = 'overview'
     confirm_render: Annotated[bool, Field(strict=True)]
     approval_job_id: Identifier | None = None
+    baseline_id: Literal['room8-v15-18s-movie03'] | None = None
+
+    @model_validator(mode='after')
+    def supported_profile(self):
+        if self.style_preset == 'v15':
+            if (self.preset != 'story18' or self.camera_mode != 'storyboard'
+                    or self.baseline_id != 'room8-v15-18s-movie03' or self.approval_job_id is not None):
+                raise ValueError('V15 requires its fixed baseline, story18 preset and storyboard camera')
+        elif self.preset not in ('test', 'final') or self.camera_mode not in ('overview', 'closeup') or self.baseline_id is not None:
+            raise ValueError('R3 profile does not accept V15 fields')
+        return self
 
 
 def call(function, *args, _context=None, **kwargs):
@@ -67,7 +78,10 @@ def create_job(body: CreateRoomJob, idempotency_key: Annotated[str, Header(
         raise HTTPException(422, detail={'code': 'explicit_confirmation_required'})
     if body.preset == 'final' and body.camera_mode != 'overview':
         raise HTTPException(422, detail={'code': 'final_requires_overview'})
-    return call(jobs.submit, body.model_dump(), idempotency_key,
+    # Preserve the original R3 request fingerprint; adding an optional field
+    # must not invalidate historical idempotency keys.
+    payload = body.model_dump(exclude={'baseline_id'} if body.style_preset == 'r3' else set())
+    return call(jobs.submit, payload, idempotency_key,
                 _context={'scene_code': body.scene_code, 'room_id': body.room_id, 'asset_version': body.asset_version})
 
 

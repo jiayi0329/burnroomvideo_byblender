@@ -47,3 +47,8 @@ $env:PSExecutionPolicyPreference = 'Bypass'
 先确保test-temp已创建，且从项目根运行。不永久更改系统执行策略。测试中的Blender、SSH、数据库、MinIO均为替身；模拟出片日志不是本次真实渲染。
 
 最终全量420项：418通过、2项跳过（真实PostgreSQL与可选Matplotlib），本次runner测试耗时85.217秒；空间摘要专项20项通过。最终报告：release/out/spatial-context-verified-regression.json。前端类型/Lint/构建、21项单元测试与2项默认离线浏览器测试通过。没有执行真实渲染或新接口远端验收。
+## 2026-12-09 第4项V15 API回归
+
+新增并登记tests.backend.test_room_v15_jobs，使用临时文件及SQL/进程/GPU替身检查固定请求、默认关闭、资产/边界与私有输入指纹、幂等、父锁释放后交接、策略撤回、实际记录进度适配、结果发布/Range及日志关联。PNG头、视频字节和NVIDIA字段均为明确测试夹具，不作为真实渲染、解码或GPU验收。
+
+Windows临时目录8.3别名仅在测试夹具中规范为resolve路径，不改生产目录保护。冻结worker/参考配置测试使用CPU打包器恢复并校验原SHA后的临时字节流，仍拒绝任何内容/指纹变更；不修改冻结文件或批准常量。当前工作区全后端回归还有SQL/R1换行字节与PowerShell策略阻碍，报告不得写成全通过，详见PROJECT_STATUS和ROOM8_V15_API。

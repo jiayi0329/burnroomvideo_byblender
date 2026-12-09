@@ -1,5 +1,11 @@
 # 项目状态与下一步
 
+2026-12-09 第4项V15任务API适配完成本地实现，分支feature/room8-v15-web-flow。POST /api/room-jobs新增v15/story18/storyboard与固定baseline_id组合，18秒/24fps/1280×720/432帧、5秒切镜，不接受自由参数/路径或旧R3审批；旧R3字段、幂等指纹与正式档规则保持。独立ROOM_JOB_V15_ENABLED和服务端私有输入目录默认未设置，沿用全局关闭策略；options新增profiles.v15但不公开目录。新服务在原GPU锁内检查登记来源、75份源/8份私有输入、资产/点位/candidate SHA及原预检，建立新job/签名包/幂等索引，父锁释放后通过原go/PID交接异步运行，不等待成片才返回。协调器只调度冻结story18_runner，复用其锁/设备/NVIDIA/资源/指纹检查，读取实际frames.jsonl适配既有状态，全部视频证据通过后发布独立MP4。GET/HEAD视频Range和无DB历史读取沿用现有接口；新任务人工审核仍not_recorded。完整报告接口与前端V15适配尚未实施，见docs/ROOM8_V15_API.md。
+
+新增20项V15后端测试，连同41项旧任务API及69项相关引擎/冻结回归，共130项通过；进程/SQL/GPU均为替身，不是真实API或GPU验收。75份冻结源核验仍通过，实验代码/配置、R3/V1、SQL及预设未改。仅测试夹具处理Windows TEMP 8.3别名、按原SHA恢复到临时打包字节后验证，不改生产路径保护或批准常量。扩大后端报告data/test-reports/v15-api-backend-final02.json：184项，177通过、3失败、3错误、1真实DB opt-in跳过；已只读确认SQL/R1工作区CRLF与Git已批准LF文本一致，以及PowerShell执行策略阻挡打包，未修复受保护文件或改系统/Git设置。另在一次性临时夹具中使用Git已批准SQL/R1字节和仅子进程ExecutionPolicy，通过实际后端打包/解包导入及缺V15源时能力关闭检查；不代表工作区全量回归通过。两份新服务登记到后端清单/build.ps1，实验目录未自动加入生产包。
+
+本轮无提交/push、部署、真实数据库/MinIO操作、GPU任务或网页改动。V15实际服务开关/私有输入部署、迁移入口GPU回归和浏览器闭环仍待后续审核；不自动进入B2。下一项为第5项任务详情/运行报告契约，之后第6项网页适配。
+
 2026-12-09 用户确认V15当前视觉版本并批准只做第1—3项。第1项：新增公开指纹清单configs/experiments/room8_v15_baseline.json（75份源码/预设、8份私有输入），单独记录用户确认，不改原visual_approved=false回执，不宣称导师认可。162份本地证据副本保存在data/archives/room8-v15-18s/v15-f7816a9b38c94031bcf53693b61213b8。远端583份原文件及全部432帧已持久归档到/app/data/archives/room8-v15-18s/archive-cc9a67e8ceda462c89f410c918ff264d，原输入未变，视频与原回执SHA及trace复核一致，本地另存remote-archive-receipt.json。实际挂载由只读inspect核验，首次期望少app-data层导致安全停止；修正限定值后完成复制，不改挂载/原文件/数据库/服务。
 
 第2项：已创建并切换baseline/room8-v15-18s，分支起点95cbcb7；工作期间外部提交1eedff0已保存大部分源码，Codex未执行commit/push/tag。最终挂载修正、指纹、测试与文档共9份变更尚待用户补充提交；之后再从实际冻结提交创建feature/room8-v15-web-flow，避免遗漏未提交V15。第3项：成功运行worker原字节提取到experiments/blender_story18_worker.py，runner提取到experiments/story18_runner.py且仅替换prepare导入，新包装器在签名前保持原staged六份保护；通用planner和R3常量未改。新增CPU打包/归档CLI不依赖out脚本，私有输入显式路径+SHA提供，重Clone不包含模型或视频。新包approved=false，不能启动渲染；隔离目录冷启动验证75份源、原引擎保护路径、432帧契约与授权拒绝。68项相关离线测试通过（新增10项），迁移入口尚未再次GPU验收。本轮无新增渲染、部署、DB/MinIO/API操作，不进入第4—8项或B2。基线说明及提交范围见docs/ROOM8_V15_BASELINE.md。

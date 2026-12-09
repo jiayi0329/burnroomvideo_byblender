@@ -16,7 +16,11 @@ class BaselineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp,bind_context(trace_id='v15-freeze-test',sink=JsonlSink(Path(tmp)/'logs')):
             m=package.verify_sources(ROOT)
             self.assertEqual(m['video']['sha256'],archive.VIDEO_SHA)
-            self.assertEqual(sha(ROOT/'experiments/blender_story18_worker.py'),m['executed_entry_sources']['experiments/blender_story18_worker.py'])
+            name='experiments/blender_story18_worker.py'
+            # Compare the exact bytes actually staged by the package builder;
+            # Windows checkout EOLs are not the deployed worker byte stream.
+            deployed=package.source_bytes(ROOT/name,m['source_files'][name])
+            self.assertEqual(hashlib.sha256(deployed).hexdigest(),m['executed_entry_sources'][name])
             self.assertNotEqual(sha(ROOT/'experiments/story18_runner.py'),m['executed_entry_sources']['experiments/story18_runner.py'])
 
     def test_checkout_eol_restores_only_exact_frozen_source(self):
