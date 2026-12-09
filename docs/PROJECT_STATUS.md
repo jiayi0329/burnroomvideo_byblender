@@ -1,5 +1,11 @@
 # 项目状态与下一步
 
+2026-12-09 第5项任务详情/报告完成本地实现。新增GET /api/room-jobs/{job_id}/report（scene_code命名空间、Room8），兼容历史R3与后续V15 API任务；只读配置、进度、技术证据、独立人工记录、视频校验、有限资源/错误/操作事件，不查DB、不重渲染、不改任务或历史回执。保留旧查询/视频默认校验，报告读取对损坏视频给出invalid且不发布URL，原播放接口仍拒绝。真实POST request_id及选中layout_version_id只在新记录中保存，报告将submission与本次report_request区分；旧字段缺失不推造。V15协调器增实际phase、有限失败码、任务范围公共日志及绑定签名的validation_report，复用原状态机与引擎，不改冻结视觉源。人工记录默认not_recorded；只读识别绑定本job/配置/视频的visual_review.json，姓名/notes不公开、identity_authenticated=false，不提供写入接口、不授予GPU或B2权限；旧R3审批不自动移用。
+
+第5项新增20项报告专项，连同第4项V15/R3及相关引擎回归共150项通过；75份冻结源核验通过。全后端报告data/test-reports/job-report-backend-final.json：204项，197通过、3失败、3错误、1真实DB opt-in跳过；仍为既有SQL/R1 checkout换行字节及PowerShell策略阻碍，未改受保护文件、常量或Git/系统设置。另在一次性临时夹具中使用Git已批准SQL/R1字节、仅子进程执行策略，实际构建/解包后导入并核验report路由及缺任务404，通过；报告data/test-reports/job-report-isolated-canonical-package.json。不代表工作区全回归或真实服务/GPU验收通过。新服务已登记后端/build清单，新增报告契约见docs/ROOM_JOB_REPORT.md。
+
+本轮未部署、提交真实GPU、改DB/MinIO或历史成果、提交Git、开发B2；原V15实验归档未伪造成API任务，真实V15报告仍待受控联调。下一步为第6项网页接入任务详情/报告与V15提交闭环；当前前端尚未修改。
+
 2026-12-09 第4项V15任务API适配完成本地实现，分支feature/room8-v15-web-flow。POST /api/room-jobs新增v15/story18/storyboard与固定baseline_id组合，18秒/24fps/1280×720/432帧、5秒切镜，不接受自由参数/路径或旧R3审批；旧R3字段、幂等指纹与正式档规则保持。独立ROOM_JOB_V15_ENABLED和服务端私有输入目录默认未设置，沿用全局关闭策略；options新增profiles.v15但不公开目录。新服务在原GPU锁内检查登记来源、75份源/8份私有输入、资产/点位/candidate SHA及原预检，建立新job/签名包/幂等索引，父锁释放后通过原go/PID交接异步运行，不等待成片才返回。协调器只调度冻结story18_runner，复用其锁/设备/NVIDIA/资源/指纹检查，读取实际frames.jsonl适配既有状态，全部视频证据通过后发布独立MP4。GET/HEAD视频Range和无DB历史读取沿用现有接口；新任务人工审核仍not_recorded。完整报告接口与前端V15适配尚未实施，见docs/ROOM8_V15_API.md。
 
 新增20项V15后端测试，连同41项旧任务API及69项相关引擎/冻结回归，共130项通过；进程/SQL/GPU均为替身，不是真实API或GPU验收。75份冻结源核验仍通过，实验代码/配置、R3/V1、SQL及预设未改。仅测试夹具处理Windows TEMP 8.3别名、按原SHA恢复到临时打包字节后验证，不改生产路径保护或批准常量。扩大后端报告data/test-reports/v15-api-backend-final02.json：184项，177通过、3失败、3错误、1真实DB opt-in跳过；已只读确认SQL/R1工作区CRLF与Git已批准LF文本一致，以及PowerShell执行策略阻挡打包，未修复受保护文件或改系统/Git设置。另在一次性临时夹具中使用Git已批准SQL/R1字节和仅子进程ExecutionPolicy，通过实际后端打包/解包导入及缺V15源时能力关闭检查；不代表工作区全量回归通过。两份新服务登记到后端清单/build.ps1，实验目录未自动加入生产包。

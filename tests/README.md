@@ -52,3 +52,6 @@ $env:PSExecutionPolicyPreference = 'Bypass'
 新增并登记tests.backend.test_room_v15_jobs，使用临时文件及SQL/进程/GPU替身检查固定请求、默认关闭、资产/边界与私有输入指纹、幂等、父锁释放后交接、策略撤回、实际记录进度适配、结果发布/Range及日志关联。PNG头、视频字节和NVIDIA字段均为明确测试夹具，不作为真实渲染、解码或GPU验收。
 
 Windows临时目录8.3别名仅在测试夹具中规范为resolve路径，不改生产目录保护。冻结worker/参考配置测试使用CPU打包器恢复并校验原SHA后的临时字节流，仍拒绝任何内容/指纹变更；不修改冻结文件或批准常量。当前工作区全后端回归还有SQL/R1换行字节与PowerShell策略阻碍，报告不得写成全通过，详见PROJECT_STATUS和ROOM8_V15_API。
+## 2026-12-09 第5项报告专项
+
+tests.backend.test_room_job_report新增20项并登记回归组，检查R3/V15报告只读、缺失/损坏媒体、技术/人工状态隔离、审核绑定、trace来源、操作事件截断/脱敏、异常字段与快照读取中变化。使用真实ASGI和临时夹具，合成视频不是媒体解码或视觉验收。报告/旧任务/V15与相关引擎共150项目标通过；全后端仍有既有SQL/R1换行及PowerShell策略阻塞，详细计数见PROJECT_STATUS，不能宣称全通过。未执行真实数据库、GPU或部署。

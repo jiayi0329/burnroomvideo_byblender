@@ -151,7 +151,7 @@ class V15Jobs(JobsFixture):
                 pack.assert_not_called()
             self.write(job/'status.json',{'state':'created'})  # Separate test scenario, not a production retry.
             with patch('sys.stdin',io.StringIO('go\n')),patch.dict(os.environ,{'ROOM_JOB_V15_ENABLED':'0'}),patch.object(runtime,'package_code') as pack:
-                with self.assertRaisesRegex(ValueError,'withdrawn'):jobs.run_reserved(job)
+                with self.assertRaisesRegex(runtime.V15Failure,'v15_policy_withdrawn'):jobs.run_reserved(job)
                 pack.assert_not_called()
         self.assertEqual(jobs.read_document(job,'status.json')['state'],'failed')
         stub.popen.assert_called_once()
@@ -180,6 +180,7 @@ class V15Jobs(JobsFixture):
         self.write(code/'movie-control.json',control);self.write(code/'approved-first3.json',{})
         spec['v15']['control_sha256']=contract.digest(code/'movie-control.json');spec.pop('signature');spec['signature']=contract.fingerprint(spec)
         self.write(job/'config_snapshot.json',spec)
+        request=jobs.read_document(job,'api_request.json');request['snapshot_signature']=spec['signature'];self.write(job/'api_request.json',request)
         records=[]
         for q in requests():
             p=out/f"frames/frame_{q['output_frame']:06d}.png"

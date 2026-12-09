@@ -83,6 +83,7 @@ print('startup has no service calls',flush=True)
             ('/api/room-jobs/{job_id}/video','GET'),('/api/room-jobs/{job_id}/video','HEAD'),
         }
         actual={(r.path,m) for r in main.app.routes if r.path=='/' or r.path.startswith('/api/') for m in r.methods}
+        expected.add(('/api/room-jobs/{job_id}/report','GET'))
         self.assertEqual(actual,expected)
         self.assertIs(importlib.import_module('backend.api.main').app,main.app)
 
@@ -119,7 +120,8 @@ class DatabasePaths(unittest.TestCase):
         self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(),paths.BASELINE_MIGRATION_SHA256)
         self.assertEqual(paths.migration_files(),(file,))
         self.assertNotIn('app/db/001_rooms.sql',paths.PACKAGE_FILES)
-        self.assertEqual(len(paths.PACKAGE_FILES),30)
+        self.assertEqual(len(paths.PACKAGE_FILES),31)
+        self.assertIn('backend/services/room_job_report.py',paths.PACKAGE_FILES)
         self.assertIn('backend/services/room_v15_service.py',paths.PACKAGE_FILES)
         self.assertIn('backend/services/room_v15_runtime.py',paths.PACKAGE_FILES)
 
@@ -253,6 +255,8 @@ from backend.api.main import app
 assert TestClient(app).get('/').status_code==200
 v15=TestClient(app).get('/api/room-jobs/options').json()['profiles']['v15']
 assert v15['enabled'] is False and v15['code_available'] is False
+assert '/api/room-jobs/{{job_id}}/report' in TestClient(app).get('/openapi.json').json()['paths']
+assert TestClient(app).get('/api/room-jobs/missing/report?scene_code=synthetic').status_code==404
 print('packaged backend verified',flush=True)
 '''
         self.assertIn('packaged backend verified',python(code,outside,installed).stdout)

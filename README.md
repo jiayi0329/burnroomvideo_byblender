@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **328** 个文件。
+清单共 **331** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -281,7 +281,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>backend：后端实现（31份）</summary>
+<summary>backend：后端实现（32份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -314,6 +314,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [backend/services/room_job_service.py](backend/services/room_job_service.py) | 文件任务查询/幂等预留、GPU冲突检查、进程交接及摘要同步；不直接调用Blender | 普通Python |
 | [backend/services/room_v15_service.py](backend/services/room_v15_service.py) | 固定V15契约、默认关闭、源码/资产预检、异步预留与视频证据适配 | 本地离线实现，未部署 |
 | [backend/services/room_v15_runtime.py](backend/services/room_v15_runtime.py) | 预留交接、冻结引擎调度、实际帧进度与成果发布 | 复用原锁/状态，未真实API渲染验收 |
+| [backend/services/room_job_report.py](backend/services/room_job_report.py) | R3/V15只读报告、技术/人工区分、追踪与有限事件 | 无DB/GPU/审核写入，未部署 |
 | [backend/services/room_spatial_context.py](backend/services/room_spatial_context.py) | 历史任务空间摘要与数据指纹核验，未部署 | 普通Python/只读 |
 | [backend/services/room_video.py](backend/services/room_video.py) | 回执SHA核对缓存和单Range/HEAD MP4流式响应，拒绝证据不一致 | 普通Python |
 
@@ -411,7 +412,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（74份）</summary>
+<summary>tests：测试（75份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -450,6 +451,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/backend/test_room_spatial_context.py](tests/backend/test_room_spatial_context.py) | 空间摘要指纹、边界、点位及脱敏日志回归 | 离线/合成文件 |
 | [tests/backend/test_room_jobs.py](tests/backend/test_room_jobs.py) | 任务参数/幂等/冲突/握手/失败保留、文件历史、Range及日志关联回归 | 离线测试/替身 |
 | [tests/backend/test_room_v15_jobs.py](tests/backend/test_room_v15_jobs.py) | V15固定配置/策略/幂等/交接/进度适配与Range | 临时文件与进程/SQL/GPU替身 |
+| [tests/backend/test_room_job_report.py](tests/backend/test_room_job_report.py) | 只读报告/追踪/媒体拒绝/审核绑定/事件脱敏 | 合成证据，非真实媒体或GPU验收 |
 | [tests/backend/test_v6_share.py](tests/backend/test_v6_share.py) | 预签名/已有产物、旧分享API、缓存及GPU温度保护 | 离线测试/替身 |
 | [tests/deploy/__init__.py](tests/deploy/__init__.py) | 登记该职责组的离线模块清单，供tests/suites.py汇总 | 包/测试组登记 |
 | [tests/deploy/test_canonical_layout.py](tests/deploy/test_canonical_layout.py) | 唯一正式路径、SQL/R3、29文件指纹及旧40文件任务拒绝 | 离线测试/替身 |
@@ -508,7 +510,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（18份）</summary>
+<summary>docs：当前规范与指南（19份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -523,6 +525,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/RELEASES.md](docs/RELEASES.md) | Room8 V1固定资产/任务/配置/视频/性能/缺失项；原运行路径保持历史含义 | 文档/约束 |
 | [docs/ROOM8_V15_BASELINE.md](docs/ROOM8_V15_BASELINE.md) | V15用户确认、私有归档、分支提交与可复现入口 | 区分原执行成功、迁移验证及待办 |
 | [docs/ROOM8_V15_API.md](docs/ROOM8_V15_API.md) | 第4项固定任务契约、开关、异步交接与验收边界 | 本地实现，非部署/真实GPU验收 |
+| [docs/ROOM_JOB_REPORT.md](docs/ROOM_JOB_REPORT.md) | 第5项报告、技术/人工审核边界及有限操作事件协议 | 只读、本地实现 |
 | [docs/rendering/continuous_visual_review.md](docs/rendering/continuous_visual_review.md) | A2三帧根因、V04/V05参数、允许视觉域、对照及四帧审核边界 | 视觉未验收，不授权GPU |
 | [docs/rendering/conflagration_review.md](docs/rendering/conflagration_review.md) | V06分项实图结论、V07局部修正与后续验收边界 | combined暂停，不授权追加GPU |
 | [docs/database.md](docs/database.md) | PostgreSQL当前路径、真实导入前备份/预览/人工关系/幂等与恢复计划 | 文档/约束 |

@@ -106,3 +106,6 @@ render_engine.paths清单为26份Python和3份公共预设，共29份，包含�
 ## 2026-12-09 第4项补充：V15适配
 
 新任务通过同一Room8 API预留job/index并做父子管道交接，按签名engine区分旧R3和V15。V15服务验证冻结源/私有输入/资产后创建独立关闭授权的包，仅在固定请求和服务器策略满足时为新包授权；协调器启动该包的冻结story18_runner，由原引擎取得相同GPU锁并验证NVIDIA/资源/指纹。协调器从实际frames.jsonl适配现有状态与manifest，编码/完整解码及SHA通过后发布新job的MP4；不改历史快照或另造状态机。数据库继续只存已有表中的JSON摘要。无bpy业务导入；新增两份服务纳入后端源码清单，实验源和私有输入不自动加入生产包。当前默认关闭、未部署，详见[契约](ROOM8_V15_API.md)。
+## 2026-12-09 第5项补充：只读报告
+
+room_job_report对显式job/scene的签名快照、现有状态/manifest和回执作只读投影，技术证据、当前视频字节与文件人工记录分别呈现。查询不连接DB或执行引擎；报告局部处理媒体缺失/损坏，不弱化原视频路由验证。协调器仅扩充新job的phase、validation_report和公共日志分片，不另造状态机。操作摘要限本任务白名单事件，submission与report_request标识分开，缺数据不猜；原始日志不开放。说明见[ROOM_JOB_REPORT](ROOM_JOB_REPORT.md)，未部署或进行真实浏览器/GPU联调。

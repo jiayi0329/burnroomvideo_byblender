@@ -10,7 +10,7 @@ from backend.paths import project_root
 from backend.services.room_registration import inside
 from backend.services.room_v15_service import directory
 from render_engine.jobs import room_animation_job as contract
-from render_engine.jobs.operation_logging import child_environment,emit,stage,traced
+from render_engine.jobs.operation_logging import child_environment,emit,stage,traced,bind_context,JsonlSink,current_context,valid_id
 
 
 def package_code(job,spec):
@@ -54,7 +54,8 @@ def publish_progress(job,spec,records,elapsed):
     state='encoding' if len(records)==432 else 'rendering' if records else 'preparing'
     contract.write_json(job/'render_manifest.json',{'signature':spec['signature'],'frames':records,
         'technical_complete':False,'worker_complete':False,'guarded_files_unchanged':False})
-    contract.write_json(job/'status.json',{'state':state,'run_id':job.name})
+    phase={'encoding':'video_encoding','rendering':'frame_rendering','preparing':'engine_preparation'}[state]
+    contract.write_json(job/'status.json',{'state':state,'phase':phase,'run_id':job.name})
     contract.write_json(job/'timing_report.json',{'elapsed_seconds_this_attempt':elapsed})
 
 
@@ -91,24 +92,40 @@ def finish(job,spec,out,elapsed):
     contract.write_json(job/'video_receipt.json',video)
     contract.write_json(job/'render_manifest.json',{'signature':spec['signature'],'engine_signature':snapshot['signature'],
         'frames':records,'technical_complete':True,'worker_complete':True,'guarded_files_unchanged':True,'video':video})
+    # Record checks actually completed above, separate from human acceptance.
+    from backend.services.room_job_report import CHECKS,resource_summary
+    resources=(contract.read_json(inside(job,out/'resource-summary.json')) if (out/'resource-summary.json').exists() else None)
+    contract.write_json(job/'validation_report.json',{'schema_version':1,'snapshot_signature':spec['signature'],
+        'checks':{name:True for name in CHECKS},'resources':resource_summary(resources)})
     contract.write_json(job/'timing_report.json',{'total_seconds_this_attempt':elapsed})
-    contract.write_json(job/'status.json',{'state':'awaiting_visual_review','run_id':job.name})
+    contract.write_json(job/'status.json',{'state':'awaiting_visual_review','phase':'result_ready','run_id':job.name})
+
+
+def run_reserved(job,scene_code,record,spec):
+    with bind_context(sink=JsonlSink(job/'operations'),job_id=job.name,scene_code=scene_code,room_id='Room8'):
+        return _run_reserved(job,scene_code,record,spec)
+
+
+class V15Failure(RuntimeError):
+    def __init__(self,code):self.code=code;super().__init__(code)
 
 
 @traced('room.api.v15','reserved_engine_execution')
-def run_reserved(job,scene_code,record,spec):
+def _run_reserved(job,scene_code,record,spec):
     from backend.services import room_job_service as jobs,room_v15_service as service
     # No implicit resume/relaunch of an active or terminal reservation. Keep
     # its original status/video intact even if this internal CLI is repeated.
     if jobs.read_document(job,'status.json')['state']!='created':raise ValueError('V15 reservation already consumed')
-    process=None;started=time.monotonic()
+    process=None;started=time.monotonic();phase='parent_handoff'
     previous_signal=signal.getsignal(signal.SIGTERM)
     def interrupted(signum,frame):raise SystemExit('V15 coordinator interrupted')
     signal.signal(signal.SIGTERM,interrupted)
     try:
         if sys.stdin.readline()!='go\n':raise ValueError('Missing parent handoff')
         if jobs.read_document(job,'api_launch.json')['pid']!=os.getpid():raise ValueError('Launcher PID differs')
-        if not service.capability()['enabled']:raise ValueError('V15 policy withdrawn')
+        if not service.capability()['enabled']:raise V15Failure('v15_policy_withdrawn')
+        phase='input_verification'
+        contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})
         service.validate_spec(spec)
         if record.get('baseline_id')!=service.BASELINE:raise ValueError('V15 reservation baseline differs')
         if spec['v15']['manifest_sha256']!=contract.digest(project_root()/service.MANIFEST):raise ValueError('V15 baseline code changed')
@@ -117,19 +134,23 @@ def run_reserved(job,scene_code,record,spec):
         env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(code);env['PYTHONDONTWRITEBYTECODE']='1'
         command=[sys.executable,'-B','-m','experiments.story18_runner','--control',str(code/'movie-control.json'),
             '--output-root',str(code.parent/'movie-output'),'--execute-approved-story18']
-        contract.write_json(job/'status.json',{'state':'preparing','run_id':job.name})
+        phase='engine_launch'
+        contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})
         with stage('room.api.v15','guarded_engine_process'),(job/'v15_engine.log').open('xb') as log:
             process=subprocess.Popen(command,cwd=code,env=env,stdin=subprocess.DEVNULL,stdout=log,
                 stderr=subprocess.STDOUT,start_new_session=True,close_fds=True)
             previous=-1
             while process.poll() is None:
-                if time.monotonic()-started>10920:raise RuntimeError('V15 coordinator timeout')
+                if time.monotonic()-started>10920:raise V15Failure('v15_timeout')
                 out=engine_output(job,code);rows=progress(job,spec,out)
                 publish_progress(job,spec,rows,time.monotonic()-started)
+                phase='video_encoding' if len(rows)==432 else 'frame_rendering' if rows else 'engine_preparation'
                 if len(rows)!=previous:
                     emit('progress',operation='room.api.v15',stage='engine_frames',completed_outputs=len(rows));previous=len(rows)
                 time.sleep(1)
-            if process.returncode:raise RuntimeError('Guarded V15 engine failed')
+            if process.returncode:raise V15Failure('v15_execution_failed')
+        phase='result_verification'
+        contract.write_json(job/'status.json',{'state':'encoding','phase':phase,'run_id':job.name})
         contract.check_guards(spec['inputs']);package_code(job,spec)
         finish(job,spec,engine_output(job,code),time.monotonic()-started)
     except BaseException as exc:
@@ -137,8 +158,14 @@ def run_reserved(job,scene_code,record,spec):
             try:jobs.launcher.stop_child(process)
             except Exception:emit('failure',operation='room.api.v15',stage='engine_cleanup',error_code='engine_termination_unconfirmed')
         state='interrupted' if isinstance(exc,(KeyboardInterrupt,SystemExit)) else 'failed'
-        contract.write_json(job/'status.json',{'state':state,'run_id':job.name,'frames_retained':True})
-        contract.write_json(job/'api_failure.json',{'error_code':'v15_execution_failed','error_type':type(exc).__name__})
+        defaults={'parent_handoff':'v15_handoff_failed','input_verification':'v15_input_verification_failed',
+                  'engine_launch':'v15_engine_start_failed','result_verification':'v15_result_invalid'}
+        code='v15_interrupted' if state=='interrupted' else exc.code if isinstance(exc,V15Failure) else defaults.get(phase,'v15_execution_failed')
+        contract.write_json(job/'status.json',{'state':state,'phase':phase,'run_id':job.name,'frames_retained':True,'error_code':code})
+        failure={'error_code':code,'phase':phase,'error_type':type(exc).__name__,'job_id':job.name}
+        for name in ('trace_id','request_id'):
+            if valid_id(current_context().get(name)):failure[name]=current_context()[name]
+        contract.write_json(job/'api_failure.json',failure)
         contract.write_json(job/'timing_report.json',{'elapsed_seconds_this_attempt':time.monotonic()-started})
         raise
     finally:

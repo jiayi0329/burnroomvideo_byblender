@@ -89,13 +89,13 @@ def snapshot(job: Path, scene_code: str) -> dict:
 
 
 @traced('room.api', 'read_job')
-def get_job(scene_code: str, job_id: str) -> dict:
+def get_job(scene_code: str, job_id: str, *, verify_media: bool = True) -> dict:
     job = job_directory(scene_code, job_id)
     try:
         spec = snapshot(job, scene_code)
         if spec.get('engine') == 'room8_v15':
             from backend.services.room_v15_service import get_job as get_v15
-            return get_v15(job, spec, scene_code)
+            return get_v15(job, spec, scene_code, verify_media=verify_media)
         state = read_document(job, 'status.json')['state']
         if state not in ACTIVE | TERMINAL:
             raise ValueError('Unknown runtime state')
@@ -118,7 +118,7 @@ def get_job(scene_code: str, job_id: str) -> dict:
         if not isinstance(seconds, (float, int)) or not 0 <= seconds < 1e12:
             seconds = None
         video_available = False
-        if technical and animation['stage'] != 'camera_check':
+        if verify_media and technical and animation['stage'] != 'camera_check':
             video_available = verified_video(job, spec) is not None
         return {'scene_code': scene_code, 'room_id': 'Room8', 'job_id': job_id,
                 'asset_version': Path(spec['inputs']['asset'].replace('\\', '/')).parent.name,
@@ -228,7 +228,12 @@ def check_idle() -> None:
 def mark_submission_failed(job: Path, error_type: str) -> None:
     if read_document(job, 'status.json').get('state') == 'created':
         contract.write_json(job/'status.json', {'state': 'failed', 'error_code': 'api_launcher_failed', 'frames_retained': True})
-        contract.write_json(job/'api_failure.json', {'error_type': error_type, 'at': datetime.now(timezone.utc).isoformat()})
+        detail={'error_code':'api_launcher_failed','phase':'api_launch','error_type':error_type,
+                'job_id':job.name,'at':datetime.now(timezone.utc).isoformat()}
+        from render_engine.jobs.operation_logging import valid_id
+        for name in ('trace_id','request_id'):
+            if valid_id(current_context().get(name)):detail[name]=current_context()[name]
+        contract.write_json(job/'api_failure.json', detail)
 
 
 def reap_process(process) -> None:
@@ -300,6 +305,8 @@ def submit(payload: dict, key: str) -> dict:
                               'scene_code': source.scene.name, 'request_fingerprint': request_hash,
                               'snapshot_signature': spec['signature'], 'trace_id': current_context()['trace_id'],
                               'database_job_id': database_id, 'approval_job_id': payload.get('approval_job_id')}
+                    if current_context().get('request_id'):record['request_id']=current_context()['request_id']
+                    record['layout_version_id']=source.layout_version_id
                     contract.write_json(job/'api_request.json', record)
                     index.parent.mkdir(mode=0o700, exist_ok=True)
                     with index.open('x', encoding='utf-8') as out:

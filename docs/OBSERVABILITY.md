@@ -96,3 +96,4 @@ frontend/src/features/resources/contracts.test.ts覆盖路由拒绝、响应类�
 
 room_jobs路由传递scene/room/job上下文，room_spatial_context复用operation_logging，记录room.spatial的read_context及verify_snapshot、verify_asset、verify_membership、recheck_fingerprints的start/success/failure、耗时和父子关联。只返回有限错误码，不记录JSON正文、原始路径、原点位/多边形、review、签名URL或凭证。合成HTTP测试覆盖成功与失败的trace/job/阶段/时间/耗时及脱敏；未部署或宣称真实服务器摘要日志已验收。
 2026-12-09本地补充：V15 API沿用HTTP请求上下文和旧任务预留/交接日志；新增room.api.v15的输入预检、包组装、受控引擎执行、实际帧进度与结果校验阶段。trace/request/job标识传入隔离引擎，失败保留有限错误码、类型及原日志；不公开私有路径或原始日志，不把进度估计或console当真实监控。离线成功/失败/幂等日志断言已覆盖，未进行真实V15 API/GPU关联验收。
+2026-12-09第5项补充：room.api.report记录报告读取关联/阶段/耗时和失败，不记录私有文档。新V15协调器复用JsonlSink写本job的operations分片，公开接口只投影最近40条受限事件（最多8分片、每片尾64KiB），过滤其他job/scene、自由正文、路径/凭证和无效行；不是完整原始日志查询或全站监控。新提交持久化实际request_id，报告分开原提交与本次请求ID，历史缺ID不生成替代。单元测试覆盖只读、脱敏、截断和失败上下文；无真实V15 API/GPU日志验收。

@@ -6,5 +6,6 @@ MODULES = (
     'tests.backend.test_room_registration',
     'tests.backend.test_room_jobs',
     'tests.backend.test_room_v15_jobs',
+    'tests.backend.test_room_job_report',
     'tests.backend.test_room_spatial_context',
 )

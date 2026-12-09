@@ -105,6 +105,14 @@ def spatial_context(job_id: JobIdentifier, scene_code: Annotated[str, Query(patt
                 _context={'scene_code': scene_code, 'room_id': room_id, 'job_id': job_id})
 
 
+@router.get('/{job_id}/report')
+def report(job_id: JobIdentifier, scene_code: Annotated[str, Query(pattern=r'^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$')],
+           room_id: Literal['Room8'] = 'Room8'):
+    from backend.services.room_job_report import read_report
+    return call(read_report,scene_code,job_id,
+                _context={'scene_code':scene_code,'room_id':room_id,'job_id':job_id})
+
+
 @router.get('/{job_id}/video')
 @router.head('/{job_id}/video')
 def video(job_id: JobIdentifier, request: Request,

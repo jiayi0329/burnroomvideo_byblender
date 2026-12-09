@@ -132,6 +132,8 @@ def submit(payload,key):
                     record={'schema_version':1,'source':'room_job_api','job_id':job.name,'scene_code':source.scene.name,
                         'request_fingerprint':request_hash,'snapshot_signature':spec['signature'],'trace_id':current_context()['trace_id'],
                         'database_job_id':database_id,'approval_job_id':None,'baseline_id':BASELINE}
+                    if current_context().get('request_id'):record['request_id']=current_context()['request_id']
+                    record['layout_version_id']=source.layout_version_id
                     contract.write_json(job/'api_request.json',record)
                     index.parent.mkdir(mode=0o700,exist_ok=True)
                     with index.open('x',encoding='utf-8') as output:json.dump(record,output)
@@ -155,7 +157,7 @@ def submit(payload,key):
         raise
 
 
-def get_job(job,spec,scene_code):
+def get_job(job,spec,scene_code,*,verify_media=True):
     from backend.services import room_job_service as jobs
     validate_spec(spec);state=jobs.read_document(job,'status.json')['state']
     if state not in jobs.ACTIVE|jobs.TERMINAL:raise ValueError('Unknown V15 runtime state')
@@ -168,7 +170,7 @@ def get_job(job,spec,scene_code):
     timing=jobs.read_document(job,'timing_report.json') if (job/'timing_report.json').exists() else {}
     seconds=timing.get('total_seconds_this_attempt',timing.get('elapsed_seconds_this_attempt'))
     if isinstance(seconds,bool) or not isinstance(seconds,(int,float)) or not 0<=seconds<1e12:seconds=None
-    available=bool(technical and verified_video(job,spec))
+    available=bool(verify_media and technical and verified_video(job,spec))
     error=jobs.read_document(job,'api_failure.json').get('error_code','render_failed') if state in ('failed','interrupted') and (job/'api_failure.json').exists() else ('render_failed' if state in ('failed','interrupted') else None)
     return {'scene_code':scene_code,'room_id':'Room8','job_id':job.name,
         'asset_version':Path(spec['inputs']['asset'].replace('\\','/')).parent.name,'runtime_state':state,
