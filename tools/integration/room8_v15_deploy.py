@@ -18,6 +18,35 @@ BACKUP_SHA='198b547c61ad2064ebb6bf5408f9cc849ad9c9a5a1758efa5c1400668f0bb30a'
 BINDING_SHA='ac7a22a858f1f9a698c770974a77c89577444ed02a6e5583d6bcc238de291451'
 REQUEST_SHA='e0479c8fbc6f501602eaa0d2734ddf70084ca25ce180d8f7037c7b7acf4763f2'
 
+RUNTIME_DIAGNOSE=r'''
+import json,subprocess,sys
+expected=json.load(sys.stdin)
+def query(args):return subprocess.check_output(args,text=True,stderr=subprocess.PIPE,timeout=20).strip()
+filters=['--filter','label=com.docker.compose.service=app-server','--filter','label=com.docker.compose.project='+expected['project'],'--format','{{.ID}}']
+running=query(['docker','ps',*filters]).splitlines()
+all_ids=query(['docker','ps','-a',*filters]).splitlines()
+result={'readonly':True,'running_app_count':len(running),'all_app_count':len(all_ids),'deployed':False,'render_started':False}
+ids=running if len(running)==1 else all_ids
+if len(ids)==1:
+ raw=query(['docker','inspect','--format','{{json .Config.Labels}}|{{.Config.Image}}|{{.Image}}|{{json .Mounts}}|{{json .State.Running}}',ids[0]])
+ labels,image,image_id,mounts,state=raw.split('|',4);labels=json.loads(labels)
+ actual={'image':image,'image_id':image_id,'compose_files':labels.get('com.docker.compose.project.config_files'),'working_dir':labels.get('com.docker.compose.project.working_dir'),'project':labels.get('com.docker.compose.project')}
+ result.update(actual_runtime=actual,runtime_mismatch_fields=[k for k,v in expected.items() if actual.get(k)!=v],state_running=json.loads(state),state_running_raw=state,
+ app_data_mounts=[{k:m.get(k) for k in ('Type','Source','Destination','RW')} for m in json.loads(mounts) if m.get('Destination')=='/app/data'])
+print(json.dumps(result),flush=True)
+'''
+
+def diagnose_runtime(cfg):
+    with stage('room.v15.deploy','runtime_metadata_readonly'):
+        reply=subprocess.run(['ssh','-o','ConnectTimeout=10','-o','StrictHostKeyChecking=yes','-p','7777',
+            'zhaojy@172.25.76.201','python3 -B -c '+shlex.quote(RUNTIME_DIAGNOSE)],
+            input=json.dumps(cfg['manifest']['runtime']),stdout=subprocess.PIPE,text=True,encoding='utf-8',timeout=90)
+        if reply.returncode:raise RuntimeError('Runtime metadata read failed; no retry')
+        result=json.loads(reply.stdout)
+        out=BASE/('runtime-diagnose-'+uuid.uuid4().hex);out.mkdir(parents=True,exist_ok=False)
+        path=out/'runtime.json';path.write_text(json.dumps(result,indent=2),encoding='utf-8')
+        return {'report':str(path),**result}
+
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def signature(value):return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
@@ -103,10 +132,17 @@ def main(argv=None):
     parser.add_argument('--submissions-paused',action='store_true')
     parser.add_argument('--plan',type=Path)
     parser.add_argument('--plan-sha')
+    parser.add_argument('--diagnose-runtime',action='store_true',help='Only inspect Docker runtime metadata; never deploy')
     args=parser.parse_args(argv)
+    if args.diagnose_runtime and args.execute_approved_app_update:parser.error('Read-only diagnosis cannot deploy')
     if args.execute_approved_app_update and not (args.submissions_paused and args.plan and args.plan_sha):
         parser.error('Explicit approval, paused submissions and pinned plan required; no SSH started')
     cfg=configuration();review=descriptor(cfg)
+    if args.diagnose_runtime:
+        with bind_context(trace_id='v15-diagnose-'+uuid.uuid4().hex,sink=JsonlSink(ROOT/'data/logs/v15-deploy')):
+            result=diagnose_runtime(cfg)
+        print(json.dumps(result,ensure_ascii=False,indent=2),flush=True)
+        return result
     if not args.execute_approved_app_update:
         out=BASE/('app-update-review-'+uuid.uuid4().hex);out.mkdir(parents=True,exist_ok=False)
         plan=out/'approval-plan.json';plan.write_text(json.dumps(review,indent=2),encoding='utf-8')

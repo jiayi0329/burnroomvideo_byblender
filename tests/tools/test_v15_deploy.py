@@ -16,6 +16,16 @@ def functions(cfg=None):
     return env
 
 class AppUpdateReview(unittest.TestCase):
+    def test_runtime_diagnosis_only_reads_metadata_even_when_runtime_differs(self):
+        cfg=deploy.configuration()
+        response={'readonly':True,'running_app_count':1,'deployed':False,'render_started':False,'runtime_mismatch_fields':['compose_files']}
+        with tempfile.TemporaryDirectory() as folder,patch.object(deploy,'BASE',Path(folder)), \
+            patch.object(deploy.subprocess,'run',return_value=SimpleNamespace(returncode=0,stdout=json.dumps(response))) as run:
+            result=deploy.diagnose_runtime(cfg)
+        self.assertEqual(result['runtime_mismatch_fields'],['compose_files'])
+        self.assertNotIn('package',json.loads(run.call_args.kwargs['input']))
+        self.assertNotIn('.Config.Env',deploy.RUNTIME_DIAGNOSE)
+        self.assertNotIn("'up'",deploy.RUNTIME_DIAGNOSE)
     def test_default_plan_does_not_connect_or_claim_approval(self):
         with tempfile.TemporaryDirectory() as folder,patch.object(deploy,'BASE',Path(folder)),patch.object(deploy.subprocess,'run') as run,redirect_stdout(io.StringIO()):
             value=deploy.main([])
@@ -133,6 +143,8 @@ class AppUpdateReview(unittest.TestCase):
         self.assertIn('fcntl.LOCK_EX|fcntl.LOCK_NB',deploy.HOST)
         self.assertIn('finally:',deploy.HOST)
         self.assertIn('maintenance_handle.close()',deploy.HOST)
+        self.assertIn("maintenance_handle=lock.open('r',encoding='utf-8')",deploy.HOST)
+        self.assertNotIn("lock.open('a+'",deploy.HOST)
         self.assertIn("activity(current if running else None)",deploy.HOST)
         self.assertIn("rollback_requires_review",deploy.HOST)
         self.assertNotIn("'POST'",deploy.HOST)

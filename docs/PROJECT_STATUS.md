@@ -1,5 +1,9 @@
 # 项目状态与下一步
 
+2026-12-10第7.1B实际部署成功已核实：本地app-update-8f574d9fab8e44f8a3fc0d5a71741695/deployment-receipt.json通过successful_receipt核验；13:56（UTC+8）完成，镜像burnroom-app:v15-web-359bb469cd08，ID sha256:9d276a88e00844438dee5c6143963b13d48ab0eb10242680d720d45164102de0。用户后续只读诊断9ff72332与该镜像及第五份Compose匹配；随后的f8c3a665执行因仍绑定旧镜像而在切换前拒绝，并非部署失败需要重跑。成功回执记录options/sources、V1任务、空间摘要/report、点位/资产200，视频HEAD200/Range206，GLB和3张检查图实际字节SHA通过。原输入不变、无回滚/GPU/数据库修改。禁止重跑旧部署/旧镜像预检，不重写历史绑定放行。下一步网页端只读验收及7.1C任务启用方案，GPU仍未授权。
+
+第7.1B权限阻塞修正：用户批准应用更新后，第一次在切换前PermissionError停止；84097af0只读预检确认root所有0644维护锁可读不可写。执行器改为只读打开同一现有inode并取得原LOCK_EX，未改远端权限或绕过锁。36项离线通过，新计划SHA bcbb3c523063b1a0f070966cac0f3ef2b383350d83ad171305abaa7c6f411c30；旧计划失效，等待用户终端执行更新命令，GPU仍关闭。
+
 2026-12-10第7.1B执行器本地收尾：新增room8_v15_deploy/v15_deploy_payload及17项专项，绑定候选8f1d3bf3、新备份198b547c、实际4份Compose和回滚镜像；宿主机持原GPU锁，CPU检查后仅重建app-server、关闭两项提交、只读验收，安全条件满足才回退。发布/备份/部署共36项离线通过，未执行远端操作。最终计划app-update-review-0586ac76ebde4f23a8e9ca79cd4633c8/approval-plan.json，SHA b40ef4911f321409c2cc4867992c7df3b92d51f1cebfec84cf24fca9687f1c48；任何输入/执行器变化使计划失效。扩大回归既有失败继续单列，不称全绿。详见ROOM8_V15_DEPLOY_REVIEW。下一步仅申请app-server更新及受控回退批准；GPU仍关闭。
 
 第7.1B新备份绑定完成：backup-request-0f126b9a85f0473481da5ed88b582cf0成功，远端备份20261209T154746Z-4191931；实际回滚标签burnroom-app:rollback-20261209T154746Z-4191931。本地binding.json已交叉核对回执/请求、预检、4份Compose SHA、旧镜像ID、回滚覆盖SHA及候选tar。未执行部署/回滚或远端重查，仍待受保护执行器离线验收和单独应用更新批准。详见ROOM8_V15_BACKUP_REVIEW。

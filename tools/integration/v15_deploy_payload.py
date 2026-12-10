@@ -141,12 +141,17 @@ try:
  require(hashlib.sha256(payload['Dockerfile.review']).hexdigest()==m['dockerfile_sha256'])
  require(payload['app-image.override.review.yml'].decode()=='services:\n  app-server:\n    image: '+m['image']+'\n    environment:\n      ROOM_JOB_RENDER_ENABLED: "0"\n      ROOM_JOB_V15_ENABLED: "0"\n')
  note('verify_runtime_backup_activity')
+ note('verify_existing_runtime')
  old_container,actual,data_mount,running=inspect_app();require(running and actual==m['runtime'])
- compose_files_unchanged();activity(old_container)
+ note('verify_compose_and_activity');compose_files_unchanged();activity(old_container)
+ note('acquire_maintenance_lock')
  lock=Path(data_mount)/'.room_animation_gpu.lock';require(lock.resolve()==lock)
- maintenance_handle=lock.open('a+',encoding='utf-8')
+ # Linux flock on an existing local lock inode needs no content write.
+ # Never create/truncate/chmod/unlink the launcher's root-owned lock file.
+ maintenance_handle=lock.open('r',encoding='utf-8')
  fcntl.flock(maintenance_handle.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
  activity(old_container)
+ note('verify_backup_artifacts')
  backup=Path(m['backup_directory']);require(json.loads((backup/'backup-receipt.json').read_text())==m['backup_receipt'])
  require(all(digest(backup/name)==sha for name,sha in m['backup_receipt']['sha256'].items()))
  require(command(['docker','image','inspect','--format','{{.Id}}',m['base_image_tag']])==m['base_image_id'])
@@ -181,7 +186,7 @@ try:
  write_result({'deployed':True,'deployment_approved':True,'image':m['image'],'image_id':new_id,'compose_files':actual['compose_files'],'inputs_unchanged':True,'source_sha256':m['source_sha256'],'production_endpoint_verified':True,'rollback_performed':False,'gpu_used':False,'database_modified':False})
 except Exception as exc:
  if events:events[-1]['event']='failure'
- failure={'deployed':False,'deployment_approved':True,'failed_stage':phase,'exception_type':type(exc).__name__,'command_exit_code':getattr(exc,'returncode',None),'transition_attempted':transition,'rollback_performed':False,'gpu_used':False,'database_modified':False}
+ failure={'deployed':False,'deployment_approved':True,'failed_stage':phase,'exception_type':type(exc).__name__,'errno':getattr(exc,'errno',None),'command_exit_code':getattr(exc,'returncode',None),'transition_attempted':transition,'rollback_performed':False,'gpu_used':False,'database_modified':False}
  if transition:
   try:
    note('guard_controlled_application_rollback');compose_files_unchanged()

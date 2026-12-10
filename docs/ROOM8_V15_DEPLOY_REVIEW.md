@@ -1,5 +1,9 @@
 # 第7.1B：受保护执行器最终审核
 
+实际结果补记：已找到成功执行8f574d9fab8e44f8a3fc0d5a71741695，2026-12-10T05:56:15Z完成（北京时间13:56）。本地deployment-receipt.json通过绑定校验；远端回执为/home/zhaojy/burnroom-prod/v15-web-359bb469cd08-8f574d9fab8e44f8a3fc0d5a71741695/deployment-receipt-f2f0cc9b.json。镜像ID为sha256:9d276a88e00844438dee5c6143963b13d48ab0eb10242680d720d45164102de0，与随后只读诊断9ff72332一致。服务端只读验收及资产字节SHA通过，无回滚、GPU或数据库修改；尚不代表浏览器和新GPU任务验收。后续因仍预期旧镜像而拒绝的执行不应重跑或改保护条件绕过。下文批准前记录仅为历史；GPU仍未授权。
+
+2026-12-10权限修正：首次执行在切换前因root:root/0644锁文件不可写停止，transition_attempted=false，无容器切换。只读预检84097af0确认该文件可读、备份回执可读写。现改为只读打开已有锁文件，继续同inode非阻塞LOCK_EX，不修改权限/内容或创建新锁；内核实际加锁失败仍停止。36项离线通过，远端实际加锁尚待执行。新计划app-update-review-67af870ff65643fead8b8e9dcb3556b7/approval-plan.json，SHA bcbb3c523063b1a0f070966cac0f3ef2b383350d83ad171305abaa7c6f411c30；下文旧计划已失效。沿用用户已批准的仅app-server更新与受控回退范围，不包含GPU。
+
 2026-12-10。完成本地开发与离线检查，**尚未批准或执行部署**。之前的“仅备份”批准不延伸到本次服务更新。未进行GPU任务、数据库修改、MinIO写入或公网部署。
 
 ## 精确绑定

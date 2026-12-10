@@ -300,7 +300,7 @@ def container_probe(cfg):
 
 
 REMOTE_HOST = r'''
-import hashlib,json,subprocess,sys
+import hashlib,json,os,subprocess,sys
 from pathlib import Path
 cfg=json.load(sys.stdin)
 def query(args):return subprocess.run(args,capture_output=True,text=True,check=True,timeout=30).stdout.strip()
@@ -317,6 +317,13 @@ if reply.returncode:
     except ValueError:detail={'error_code':'container_process_failed','failed_stage':'container_start_or_python','command_exit_code':reply.returncode}
     print(json.dumps(detail),flush=True);sys.exit(2)
 result=json.loads(reply.stdout)
+permissions={}
+for label,path in {'gpu_lock':'/data/zhaojy/burnroom-data/app-data/.room_animation_gpu.lock','backup_receipt':'/data/zhaojy/burnroom-data/deploy-backups/20261209T154746Z-4191931/backup-receipt.json'}.items():
+    try:
+        stat=Path(path).stat()
+        permissions[label]={'stat_ok':True,'uid':stat.st_uid,'gid':stat.st_gid,'mode':oct(stat.st_mode & 0o777),'readable':os.access(path,os.R_OK),'writable':os.access(path,os.W_OK)}
+    except OSError as exc:permissions[label]={'stat_ok':False,'exception_type':type(exc).__name__,'errno':exc.errno}
+result['host_permissions']={'uid':os.getuid(),'gid':os.getgid(),'resources':permissions}
 compose_paths=labels.get('com.docker.compose.project.config_files','').split(',')
 if not compose_paths or any(not p.startswith('/home/zhaojy/burnroom-prod/') or Path(p).resolve()!=Path(p) or not Path(p).is_file() for p in compose_paths):raise RuntimeError('Compose paths missing or redirecting')
 result['compose_sha256']={p:hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in compose_paths}
