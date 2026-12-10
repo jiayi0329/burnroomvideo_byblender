@@ -12,6 +12,7 @@ export interface RoomPreviewProps {
   modelUrl?: string
   imageUrl?: string
   videoUrl?: string
+  videoFilename?: string
   points?: PreviewPoint[]
   selectedPointId?: string
   onPointSelect?: (id: string) => void
@@ -41,6 +42,7 @@ export function RoomPreview({
   modelUrl,
   imageUrl,
   videoUrl,
+  videoFilename = 'Room8-archive.mp4',
   points = noPoints,
   selectedPointId,
   onPointSelect,
@@ -205,7 +207,7 @@ export function RoomPreview({
           重新获取
         </Button>
         {videoUrl && view === 'video' && (
-          <a className="ui-button button-outline" href={videoUrl} download="Room8-V1.mp4">
+          <a className="ui-button button-outline" href={videoUrl} download={videoFilename}>
             下载视频
           </a>
         )}

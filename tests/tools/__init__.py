@@ -6,4 +6,7 @@ MODULES = (
     'tests.tools.test_v15_release',
     'tests.tools.test_v15_backup',
     'tests.tools.test_v15_deploy',
+    'tests.tools.test_v15_task_review',
+    'tests.tools.test_v15_window',
+    'tests.tools.test_v15_patch_review',
 )

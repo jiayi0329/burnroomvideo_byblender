@@ -6,7 +6,7 @@ before asynchronous handoff. R3 specs, launchers and approval rules stay intact.
 from __future__ import annotations
 from datetime import datetime,timezone
 from pathlib import Path
-import json,os,shutil,subprocess,sys
+import json,os,shutil,subprocess,sys,tempfile
 from backend.paths import project_root
 from backend.services.room_registration import inside
 from render_engine.jobs import room_animation_job as contract
@@ -90,7 +90,18 @@ def verify_inputs(source):
 def assemble(source,job,inputs_root):
     from experiments.story18_package import prepare
     from backend.services import room_job_service as jobs
-    result=prepare(runtime_source_root(),inputs_root,job/'packages',str(source.asset),str(source.scene/'points.json'))
+    # The frozen packager forbids output beneath the scene containing points.
+    # Assemble in an isolated CPU staging directory, then publish a NEW package
+    # into the already reserved job. Never relax that input/output safety gate.
+    with tempfile.TemporaryDirectory(prefix='v15-api-package-') as staging:
+        result=prepare(runtime_source_root(),inputs_root,Path(staging)/'packages',str(source.asset),str(source.scene/'points.json'))
+        staged=Path(result['code_root'])
+        directory(Path(staging),staged)
+        packages=directory(job,job/'packages',required=False)
+        packages.mkdir(exist_ok=False)
+        target=packages/staged.parent.name
+        shutil.copytree(staged.parent,target)
+        result={**result,'code_root':str(target/'code')}
     code=directory(job,Path(result['code_root']));control_path=inside(job,code/'movie-control.json')
     control=contract.read_json(control_path)
     if control.get('approved') is not False or not capability()['enabled']:raise jobs.JobError(503,'v15_submission_disabled')
@@ -134,6 +145,16 @@ def submit(payload,key):
                 if root.resolve()!=root:raise jobs.JobError(409,'unsafe_job_path')
                 job=contract.create_job(root,spec)
                 with bind_context(job_id=job.name):
+                    # Reserve the key BEFORE assembly can fail. Reusing a key
+                    # must return this failed task, never create another one.
+                    record={'schema_version':1,'source':'room_job_api','job_id':job.name,'scene_code':source.scene.name,
+                        'request_fingerprint':request_hash,'snapshot_signature':spec['signature'],'trace_id':current_context()['trace_id'],
+                        'database_job_id':None,'approval_job_id':None,'baseline_id':BASELINE,
+                        'layout_version_id':source.layout_version_id}
+                    if current_context().get('request_id'):record['request_id']=current_context()['request_id']
+                    contract.write_json(job/'api_request.json',record)
+                    index.parent.mkdir(mode=0o700,exist_ok=True)
+                    with index.open('x',encoding='utf-8') as output:json.dump(record,output)
                     code,control_sha=assemble(source,job,inputs_root)
                     spec.pop('signature');spec['v15'].update(package_code=code.relative_to(job).as_posix(),control_sha256=control_sha)
                     spec['signature']=contract.fingerprint(spec)
@@ -146,7 +167,7 @@ def submit(payload,key):
                     record['layout_version_id']=source.layout_version_id
                     contract.write_json(job/'api_request.json',record)
                     index.parent.mkdir(mode=0o700,exist_ok=True)
-                    with index.open('x',encoding='utf-8') as output:json.dump(record,output)
+                    contract.write_json(index,record)
                     env=dict(os.environ);env.update(child_environment())
                     with (job/'api_launcher.log').open('xb') as output:
                         process=subprocess.Popen([sys.executable,'-u','-m','backend.cli.run_room_job','--job',str(job)],cwd=project_root(),

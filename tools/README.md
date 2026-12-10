@@ -1,5 +1,9 @@
 # 诊断与手工集成
 
+第7.1C⑤：room8_v15_patch_review默认生成只含一个V15服务文件的确定性候选包，绑定关闭回执、六份Compose及安装清单；显式--inspect-runtime才进行SSH只读核验，不具备部署或GPU任务入口。复用操作日志，详见[补丁审核](../docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md)。
+
+第7.1C：integration/room8_v15_task_review只GET本机状态并生成未确认草稿；room8_v15_window默认生成审核计划，显式授权后才允许同镜像环境窗口变更，v15_window_payload为惰性远端载荷。复用operation_logging、原GPU锁、实际Compose与输入指纹，不提交GPU任务。关闭必须绑定实际启用回执，并拒绝活动任务。见[中文审核单](../docs/ROOM8_V15_TASK_REVIEW.md)。
+
 第7.1B：`python -B -m tools.integration.room8_v15_deploy`默认只生成审核计划；计划绑定包、新备份、执行器及payload SHA，显式批准/计划SHA/提交暂停缺一不可。维护锁、只读验收、app-only及受控回退边界见[最终审核单](../docs/ROOM8_V15_DEPLOY_REVIEW.md)。本地专项通过不等于真实部署/回滚通过。
 
 第7.1入口：`python -B -m tools.integration.room8_v15_release`做本地隔离组包及CPU检查，只复制匹配SHA的原字节，不转换换行；`--inspect-runtime`为显式SSH只读探测，需用户终端认证。无部署/GPU执行命令。见[中文审核单](../docs/ROOM8_V15_RELEASE_REVIEW.md)。

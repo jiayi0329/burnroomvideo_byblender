@@ -10,6 +10,7 @@ import { recorder } from '@/lib/telemetry/operations'
 import { PointInspector } from '@/features/room-preview/PointInspector'
 import { TestSubmissionPanel } from '@/features/jobs/TestSubmissionPanel'
 import { restoreSubmission } from '@/features/jobs/submission'
+import { preferredVideoJob, videoVersionLabel } from '@/features/jobs/videoSelection'
 export function SimulationPage() {
   const r = useResources()
   const saved = restoreSubmission()
@@ -43,15 +44,7 @@ export function SimulationPage() {
       })),
     [r.points],
   )
-  const v1 = r.jobs
-    .filter(
-      (j) =>
-        j.preset === 'final' &&
-        j.technical_complete &&
-        j.video_available &&
-        j.asset_version === r.source?.asset_version,
-    )
-    .sort((a, b) => a.job_id.localeCompare(b.job_id))[0]
+  const v1 = preferredVideoJob(r.jobs, r.source?.asset_version)
   return (
     <>
       <PageHeading
@@ -116,6 +109,7 @@ export function SimulationPage() {
             modelUrl={glb ? `/room-assets/${glb.id}` : undefined}
             imageUrl={image ? `/room-assets/${image.id}` : undefined}
             videoUrl={v1?.video_url ?? undefined}
+            videoFilename={v1 ? `${v1.job_id}.mp4` : undefined}
             points={previewPoints}
             selectedPointId={selectedPointId}
             onPointSelect={selectPoint}
@@ -164,7 +158,7 @@ export function SimulationPage() {
               {currentSubmission?.job_id
                 ? `当前测试任务：${currentSubmission.job_id}，实际进度见任务中心`
                 : v1
-                  ? `V1 · ${v1.completed_frames}/${v1.total_frames} 帧 · 技术完成，人工审核未记录`
+                  ? `${videoVersionLabel(v1)} · ${v1.completed_frames}/${v1.total_frames} 帧 · 人工审核以任务报告为准`
                   : '当前任务：未选择'}
             </span>
             <Link

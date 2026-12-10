@@ -130,18 +130,73 @@ class V15Jobs(JobsFixture):
             with self.assertRaises(jobs.JobError):service.verify_inputs(self.source)
 
     def test_package_authorization_is_server_only_and_revocable(self):
-        job=self.job.parent/'new-api-fixture';job.mkdir()
-        code=job/'packages/assembly/code';code.mkdir(parents=True)
-        path=code/'movie-control.json';self.write(path,{'approved':False})
-        with patch('experiments.story18_package.prepare',return_value={'code_root':str(code)}),\
-             patch('experiments.story18_contract.validate') as validate,patch.object(service,'capability',return_value={'enabled':False}):
-            with self.assertRaises(jobs.JobError):service.assemble(self.source,job,self.private)
-            self.assertFalse(contract.read_json(path)['approved']);validate.assert_not_called()
-        with patch('experiments.story18_package.prepare',return_value={'code_root':str(code)}),\
-             patch('experiments.story18_contract.validate') as validate,patch.object(service,'capability',return_value={'enabled':True}):
-            result,h=service.assemble(self.source,job,self.private)
-        self.assertEqual(result,code);self.assertEqual(h,contract.digest(path));self.assertTrue(contract.read_json(path)['approved'])
-        validate.assert_called_once();self.assertIn('trace_id',contract.read_json(path))
+        staged_roots=[]
+        def prepare(root,inputs,output,asset,points):
+            # Reproduce the real frozen packager's scene/output exclusion.
+            self.assertFalse(Path(output).is_relative_to(Path(points).parent))
+            staged_roots.append(Path(output).parent)
+            code=(Path(output)/'assembly/code').resolve();code.mkdir(parents=True)
+            self.write(code/'movie-control.json',{'approved':False})
+            return {'code_root':str(code)}
+        for enabled in (False,True):
+            job=self.job.parent/('new-api-'+str(enabled));job.mkdir()
+            with patch('experiments.story18_package.prepare',side_effect=prepare),\
+                 patch('experiments.story18_contract.validate') as validate,patch.object(service,'capability',return_value={'enabled':enabled}):
+                if not enabled:
+                    with self.assertRaises(jobs.JobError):service.assemble(self.source,job,self.private)
+                    validate.assert_not_called()
+                else:
+                    result,h=service.assemble(self.source,job,self.private)
+                    self.assertEqual(result,job/'packages/assembly/code')
+                    self.assertEqual(h,contract.digest(result/'movie-control.json'))
+                    self.assertTrue(contract.read_json(result/'movie-control.json')['approved'])
+                    validate.assert_called_once()
+                    self.assertIn('trace_id',contract.read_json(result/'movie-control.json'))
+        self.assertTrue(all(not p.exists() for p in staged_roots))
+
+    def test_assembly_failure_reserves_original_key_before_retry(self):
+        with self.v15_stubs() as stub:
+            stub.pack.side_effect=ValueError('Separate package output required')
+            response=self.post(self.v15)
+            self.assertEqual(response.status_code,409)
+            index=jobs.index_path('synthetic-key-1')
+            record=contract.read_json(index)
+            job=jobs.job_directory(self.scene.name,record['job_id'])
+            before=sorted(job.parent.iterdir())
+            retry=self.post(self.v15)
+            self.assertEqual(retry.status_code,202,retry.text)
+            self.assertTrue(retry.json()['reused'])
+            self.assertEqual(retry.json()['job_id'],job.name)
+            self.assertEqual(retry.json()['runtime_state'],'failed')
+            self.assertEqual(sorted(job.parent.iterdir()),before)
+            stub.pack.assert_called_once();stub.popen.assert_not_called()
+            self.assertTrue(any(e.get('stage')=='reserve_and_assemble' and e.get('event')=='failure' for e in self.events()))
+
+    def test_real_packager_keeps_scene_guard_and_publishes_isolated_package(self):
+        from experiments.story18_package import prepare
+        runtime_root=self.root/'synthetic-runtime'
+        self.write(self.private/'story-spec.json',{})
+        self.write(self.private/'story-cameras.json',{'cameras':{}})
+        manifest={'baseline_id':service.BASELINE,'user_visual_confirmation':True,'mentor_visual_approval':False,
+            'source_files':{},'private_inputs':{name:contract.digest(self.private/name)
+                for name in ('story-spec.json','story-cameras.json')},'limits':{},'parent_story':{}}
+        (runtime_root/service.MANIFEST).parent.mkdir(parents=True)
+        source=runtime_root/'configs/experiments/fixture.json';source.write_bytes(b'{}')
+        manifest['source_files']={'configs/experiments/fixture.json':{'sha256':contract.digest(source)}}
+        self.write(runtime_root/service.MANIFEST,manifest)
+        job=self.job.parent/'real-packager-fixture';job.mkdir()
+        with self.assertRaisesRegex(ValueError,'Separate package output required'):
+            prepare(runtime_root,self.private,job/'packages',str(self.source.asset),str(self.scene/'points.json'))
+        with patch.object(service,'runtime_source_root',return_value=runtime_root),\
+             patch.object(service,'capability',return_value={'enabled':True}),\
+             patch('experiments.story18_contract.validate') as validate:
+            code,h=service.assemble(self.source,job,self.private)
+        self.assertTrue(code.is_relative_to(job));self.assertTrue(code.is_dir())
+        control=contract.read_json(code/'movie-control.json')
+        self.assertEqual(control['asset'],str(self.source.asset))
+        self.assertEqual(control['points'],str(self.scene/'points.json'))
+        self.assertEqual(h,contract.digest(code/'movie-control.json'))
+        validate.assert_called_once()
 
     def test_child_missing_handoff_or_withdrawn_policy_stops_before_engine(self):
         with self.v15_stubs() as stub:

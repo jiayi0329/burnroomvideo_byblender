@@ -101,6 +101,18 @@ it('V15超时后原配置/原键恢复，禁止额外字段进入网络请求', 
   await expect(submitTest(forged, fetcher)).rejects.toMatchObject({ ambiguous: false })
   expect(fetcher).toHaveBeenCalledOnce()
 })
+it('输入组装409保留原键并提示检查可能已创建的失败任务', async () => {
+  const pending = { key: 'v15-failed-assembly', payload: v15Payload(source) }
+  const fetcher = vi.fn().mockResolvedValue(new Response(
+    JSON.stringify({ detail: { code: 'job_inputs_or_evidence_invalid' } }),
+    { status: 409, headers: { 'X-Request-ID': 'fixture-request' } },
+  ))
+  await expect(submitTest(pending, fetcher)).rejects.toMatchObject({
+    message: expect.stringContaining('可能已创建失败任务'), requestId: 'fixture-request',
+  })
+  expect(restoreSubmission()).toEqual(pending)
+  expect(fetcher).toHaveBeenCalledOnce()
+})
 it('R3已开启不能授权V15；V15明确确认后提交固定分镜一次', async () => {
   const fetcher = vi.fn().mockResolvedValue(
     new Response(

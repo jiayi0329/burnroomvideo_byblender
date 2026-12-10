@@ -4,6 +4,7 @@ import { useJob } from '@/features/jobs/useJob'
 import { useReport } from '@/features/jobs/useReport'
 import { JobReportPanel } from '@/features/jobs/JobReportPanel'
 import { reviewLabels } from '@/features/jobs/report'
+import { preferredVideoJob } from '@/features/jobs/videoSelection'
 import { restoreSubmission } from '@/features/jobs/submission'
 import { Activity, Download, Fingerprint } from 'lucide-react'
 import { PageHeading } from '@/components/PageHeading'
@@ -26,9 +27,7 @@ export function ResultsPage() {
   const scene = query.get('scene') ?? pending?.payload.scene_code ?? null
   const jobId = query.get('job') ?? pending?.job_id ?? null
   const tracker = useJob(scene, jobId)
-  const v1 = r.jobs
-    .filter((j) => j.preset === 'final' && j.technical_complete && j.video_available)
-    .sort((a, b) => a.job_id.localeCompare(b.job_id))[0]
+  const v1 = preferredVideoJob(r.jobs, r.source?.asset_version)
   const job = jobId
     ? (tracker.job ?? r.jobs.find((j) => j.job_id === jobId && j.scene_code === scene))
     : (v1 ?? r.jobs[0])
@@ -240,7 +239,15 @@ export function ResultsPage() {
               <p className="panel-note">尚未选择任务。</p>
             )}
           </section>
-          {job && <JobReportPanel {...report} />}
+          {job && (
+            <JobReportPanel
+              report={report.report}
+              loading={report.loading}
+              error={report.error}
+              trace={report.trace}
+              refresh={report.refresh}
+            />
+          )}
           <details className="panel diagnostics">
             <summary className="panel-heading">
               <h2>

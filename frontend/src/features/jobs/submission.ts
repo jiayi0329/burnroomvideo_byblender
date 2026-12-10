@@ -141,6 +141,8 @@ export async function submitTest(
       v15_source_does_not_match_baseline: '所选资产与V15确认基线不一致。',
       v15_room_boundary_changed: '房间边界与V15基线不一致。',
       render_conflict_or_launcher_error: 'GPU忙碌或存在冲突任务，请查看任务中心。',
+      job_inputs_or_evidence_invalid:
+        '任务输入或组装校验失败；可能已创建失败任务。请保留原提交键并核查任务中心，勿重发。',
       render_conflict: 'GPU忙碌或存在冲突任务。',
       room_render_active: '已有房间渲染任务占用GPU，请到任务中心查看，禁止重复启动。',
       legacy_render_active: '服务器存在其他渲染任务，当前测试已被安全机制阻止。',

@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **349** 个文件。
+清单共 **360** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -199,7 +199,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>frontend：本地中文前端（62份，不含本机env、私有截图及日志）</summary>
+<summary>frontend：本地中文前端（64份，不含本机env、私有截图及日志）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -216,6 +216,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [frontend/src/features/jobs/TestSubmissionPanel.tsx](frontend/src/features/jobs/TestSubmissionPanel.tsx) | 真实受控配置摘要、明确确认、机位及单次请求锁 | 本地前端 |
 | [frontend/src/features/jobs/useJob.ts](frontend/src/features/jobs/useJob.ts) | 指定任务GET轮询、错误停止、手动重取及切换隔离 | 本地前端 |
 | [frontend/src/features/jobs/v15.ts](frontend/src/features/jobs/v15.ts) | V15固定能力契约与默认关闭校验 | 本地前端 |
+| [frontend/src/features/jobs/videoSelection.ts](frontend/src/features/jobs/videoSelection.ts) | 同版本已完成真实V15视频优先及版本标签 | 不伪造归档任务 |
+| [frontend/src/features/jobs/videoSelection.test.ts](frontend/src/features/jobs/videoSelection.test.ts) | 视频选择和错误资产隔离 | 离线测试 |
 | [frontend/src/features/jobs/report.ts](frontend/src/features/jobs/report.ts) | 报告归属、状态、数值及同任务视频地址校验 | 本地前端 |
 | [frontend/src/features/jobs/useReport.ts](frontend/src/features/jobs/useReport.ts) | 报告轮询、取消、手动重取及旧响应隔离 | 本地前端 |
 | [frontend/src/features/jobs/JobReportPanel.tsx](frontend/src/features/jobs/JobReportPanel.tsx) | 技术/人工记录、采样资源、错误与有限事件展示 | 本地前端 |
@@ -395,7 +397,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（20份）</summary>
+<summary>tools：诊断与手工集成（24份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -417,13 +419,17 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/room8_v15_backup.py](tools/integration/room8_v15_backup.py) | 本次回执绑定、默认计划、单独批准的备份入口 | 不部署、不渲染 |
 | [tools/integration/v15_backup_payload.py](tools/integration/v15_backup_payload.py) | 备份/活动检查静态payload，导入不执行 | 无服务切换或数据库恢复 |
 | [tools/integration/room8_v15_deploy.py](tools/integration/room8_v15_deploy.py) | 固定包/备份/计划SHA，默认仅审核、显式批准应用更新 | 无GPU提交或DB恢复 |
+| [tools/integration/room8_v15_task_review.py](tools/integration/room8_v15_task_review.py) | 只读查询与受控任务审核草稿 | 不提交 |
+| [tools/integration/room8_v15_window.py](tools/integration/room8_v15_window.py) | 环境窗口审核、显式启用及回执绑定关闭 | 待批准 |
+| [tools/integration/room8_v15_patch_review.py](tools/integration/room8_v15_patch_review.py) | 单文件关闭候选、显式SSH只读核验 | 不部署或提交任务 |
+| [tools/integration/v15_window_payload.py](tools/integration/v15_window_payload.py) | 同镜像环境覆盖与原锁、活动门禁 | 不提交GPU任务 |
 | [tools/integration/v15_deploy_payload.py](tools/integration/v15_deploy_payload.py) | 维护锁、app-only更新、只读验收与受控回退payload | 导入不执行，未部署 |
 | [tools/integration/room8_v15_archive.py](tools/integration/room8_v15_archive.py) | 私有证据副本、全432帧持久归档与回读SHA | 固定镜像/挂载校验，不删原文件 |
 
 </details>
 
 <details>
-<summary>tests：测试（78份）</summary>
+<summary>tests：测试（81份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -505,6 +511,9 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_v15_release.py](tests/tools/test_v15_release.py) | V15原字节、隔离组包、审核覆盖和只读探测/日志保护 | 离线测试/替身 |
 | [tests/tools/test_v15_backup.py](tests/tools/test_v15_backup.py) | 备份默认关闭、绑定、失败保留及日志 | 离线替身，无真实备份 |
 | [tests/tools/test_v15_deploy.py](tests/tools/test_v15_deploy.py) | 计划/包漂移、活动/挂载门禁、只读验收与日志 | 离线替身，无真实部署 |
+| [tests/tools/test_v15_task_review.py](tests/tools/test_v15_task_review.py) | 真实契约草稿与默认关闭保护 | 离线夹具 |
+| [tests/tools/test_v15_window.py](tests/tools/test_v15_window.py) | 窗口计划、回执、门禁和失败日志 | 不运行远端 |
+| [tests/tools/test_v15_patch_review.py](tests/tools/test_v15_patch_review.py) | 确定性单文件包、关闭回执及日志回归 | 离线，无部署 |
 
 </details>
 
@@ -524,7 +533,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（23份）</summary>
+<summary>docs：当前规范与指南（25份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -541,6 +550,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_API.md](docs/ROOM8_V15_API.md) | 第4项固定任务契约、开关、异步交接与验收边界 | 本地实现，非部署/真实GPU验收 |
 | [docs/ROOM_JOB_REPORT.md](docs/ROOM_JOB_REPORT.md) | 第5项报告、技术/人工审核边界及有限操作事件协议 | 只读、本地实现 |
 | [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | 第6项V15网页操作、提交保护与报告媒体验收边界 | 本地实现，未部署/真实GPU联调 |
+| [docs/ROOM8_V15_TASK_REVIEW.md](docs/ROOM8_V15_TASK_REVIEW.md) | 第7.1C窗口、单次任务及安全关闭审核 | 待明确批准 |
+| [docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md](docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md) | 启动失败补丁、六份Compose及新备份前提 | 本地准备，不是部署放行 |
 | [docs/ROOM8_V15_RELEASE_REVIEW.md](docs/ROOM8_V15_RELEASE_REVIEW.md) | 第7.1包、测试、部署前条件和回滚审核 | 中文，未批准部署 |
 | [docs/ROOM8_V15_BACKUP_REVIEW.md](docs/ROOM8_V15_BACKUP_REVIEW.md) | 本次仅备份批准范围、回执绑定和执行命令 | 备份已完成，不含部署 |
 | [docs/ROOM8_V15_DEPLOY_REVIEW.md](docs/ROOM8_V15_DEPLOY_REVIEW.md) | 执行器精确计划、维护锁、只读验收与回退范围 | 本地专项通过，待部署批准 |

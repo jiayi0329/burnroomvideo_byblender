@@ -1,5 +1,9 @@
 # 操作日志与执行追踪
 
+第7.1C⑤：room8_v15_patch_review复用operation_logging，记录prepare_patch与inspect_readonly的trace/阶段/耗时/结果；只读检查失败停止、不自动重试，输出不含远端环境或签名资源URL。7项专项含成功/失败日志回归，未宣称新部署或任务链路通过。
+
+第7.1C：任务准备与环境窗口工具复用operation_logging，关联trace_id及阶段、结果、耗时和失败；远端返回窗口回执，SSH结果未知时保留本地标记并禁止盲重试。专项测试覆盖日志与失败路径；未新增日志服务，未宣称新GPU任务已执行。
+
 2026-12-09第7.1A：room8_v15_release复用operation_logging记录Git归档、标准CPU打包、隔离组装、导入、最终解封校验及显式SSH只读探测；关联trace/阶段/耗时/失败，测试覆盖拒绝与不重试。未部署，不新增日志服务，也不读取远端环境变量或私有JSON正文。证据及剩余条件见[中文审核单](ROOM8_V15_RELEASE_REVIEW.md)。
 
 2026-12-09第6项：网页消费第5项报告的有限协调器事件，明确区分submission与report_request追踪，未记录的字段不补造。新增report GET及V15固定POST继续复用本机代理脱敏JSONL/上游ID传播，POST保留既有frontend.test_submit事件名。浏览器按钮可信上报、授权日志查询仍未落地；离线日志/流程回归不等于真实GPU链路验收。见[网页边界](ROOM8_V15_WEB.md)。
