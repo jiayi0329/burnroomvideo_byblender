@@ -1,5 +1,7 @@
 # 第7.1B：本次仅备份批准单
 
+本次备份已获用户批准并返回成功回执backup-request-0f126b9a85f0473481da5ed88b582cf0。已在backup-bound-dafc70db338a46aaae321d9c8ab68594/binding.json交叉绑定回执/原请求SHA、真实预检、4份Compose SHA、候选包SHA及实际回滚镜像burnroom-app:rollback-20261209T154746Z-4191931；回滚覆盖文本SHA与备份回执一致。仅核对本地证据，尚未重新读取远端备份文件；部署前须再次校验。数据库仅做dump格式检查，未恢复演练。下一步是受保护部署执行器与离线检查，仍需单独批准应用更新和受控回退，不含GPU。
+
 绑定真实预检：remote-inspect-61bf200723b547a3b765b5d45debf418；SHA256为580f56cecba8045ee7c3b790c8123740ccafc3fe547609bc7adcf84fa5a17f04。4份实际Compose路径与内容SHA、旧镜像ID、Python/Blender和pg_dump16.15已取得；不是部署或GPU批准。
 
 ## 已准备与验证

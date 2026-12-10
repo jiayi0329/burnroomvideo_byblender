@@ -1,5 +1,9 @@
 # 项目状态与下一步
 
+2026-12-10第7.1B执行器本地收尾：新增room8_v15_deploy/v15_deploy_payload及17项专项，绑定候选8f1d3bf3、新备份198b547c、实际4份Compose和回滚镜像；宿主机持原GPU锁，CPU检查后仅重建app-server、关闭两项提交、只读验收，安全条件满足才回退。发布/备份/部署共36项离线通过，未执行远端操作。最终计划app-update-review-0586ac76ebde4f23a8e9ca79cd4633c8/approval-plan.json，SHA b40ef4911f321409c2cc4867992c7df3b92d51f1cebfec84cf24fca9687f1c48；任何输入/执行器变化使计划失效。扩大回归既有失败继续单列，不称全绿。详见ROOM8_V15_DEPLOY_REVIEW。下一步仅申请app-server更新及受控回退批准；GPU仍关闭。
+
+第7.1B新备份绑定完成：backup-request-0f126b9a85f0473481da5ed88b582cf0成功，远端备份20261209T154746Z-4191931；实际回滚标签burnroom-app:rollback-20261209T154746Z-4191931。本地binding.json已交叉核对回执/请求、预检、4份Compose SHA、旧镜像ID、回滚覆盖SHA及候选tar。未执行部署/回滚或远端重查，仍待受保护执行器离线验收和单独应用更新批准。详见ROOM8_V15_BACKUP_REVIEW。
+
 第7.1B仅备份待批准：真实预检61bf2007取得4份Compose SHA、唯一postgres与pg_dump16.15。新增room8_v15_backup及静态payload，绑定该回执SHA、旧镜像和14份输入；默认计划模式、不连接SSH。备份/发布专项19项通过。执行将保存新应用/数据库dump/4份Compose/19份指定Room8-V1-V15文件及旧镜像标签，复核前后状态；不部署、渲染、恢复DB或操作MinIO，完整V15帧归档仅保留原位。详见ROOM8_V15_BACKUP_REVIEW。尚未执行真实备份，待明确批准和提交暂停确认。
 
 第7.1B准备：真实只读预检af20e658通过，实际4份Compose/旧镜像、8份私有输入、Room8资产及边界已核验；未备份或部署。已生成maintenance-review-0d27e9692067424e819c6d575fa553f4的本次中文审核材料与精确Compose命令数组，绑定预检文件SHA及候选tar SHA。因缺4份Compose内容SHA、数据库备份工具核验及新备份回执，最终放行仍阻塞；补充只读探测后才适配受保护备份/部署/回滚执行器。未运行旧版固定环境脚本，未启动GPU、修改DB或提交Git。见ROOM8_V15_RELEASE_REVIEW。

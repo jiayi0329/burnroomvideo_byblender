@@ -1,5 +1,7 @@
 # 诊断与手工集成
 
+第7.1B：`python -B -m tools.integration.room8_v15_deploy`默认只生成审核计划；计划绑定包、新备份、执行器及payload SHA，显式批准/计划SHA/提交暂停缺一不可。维护锁、只读验收、app-only及受控回退边界见[最终审核单](../docs/ROOM8_V15_DEPLOY_REVIEW.md)。本地专项通过不等于真实部署/回滚通过。
+
 第7.1入口：`python -B -m tools.integration.room8_v15_release`做本地隔离组包及CPU检查，只复制匹配SHA的原字节，不转换换行；`--inspect-runtime`为显式SSH只读探测，需用户终端认证。无部署/GPU执行命令。见[中文审核单](../docs/ROOM8_V15_RELEASE_REVIEW.md)。
 
 `python -B -m tools.integration.room8_v15 --help`提供V15已确认基线的源码验证、关闭授权的CPU打包、证据归档及只读挂载核验；没有渲染/部署/API提交子命令。私有输入和成果不进Git。操作、边界与提交顺序见[Room8 V15基线](../docs/ROOM8_V15_BASELINE.md)。

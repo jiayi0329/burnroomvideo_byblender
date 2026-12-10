@@ -1,6 +1,6 @@
 """Pinned local config and mocked SSH; never performs a real backup."""
 import io,json,tempfile,unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout,redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -17,7 +17,7 @@ class BackupReview(unittest.TestCase):
         self.assertEqual(len(value['compose_sha256']),4)
 
     def test_execution_requires_pause_confirmation_before_config_or_ssh(self):
-        with patch.object(backup,'configuration') as config,patch.object(backup.subprocess,'run') as run,redirect_stdout(io.StringIO()):
+        with patch.object(backup,'configuration') as config,patch.object(backup.subprocess,'run') as run,redirect_stdout(io.StringIO()),redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):backup.main(['--execute-approved-backup'])
         run.assert_not_called();config.assert_not_called()
 
