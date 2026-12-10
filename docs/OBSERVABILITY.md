@@ -1,5 +1,13 @@
 # 操作日志与执行追踪
 
+第7.1C⑧：patch_trial复用trace/阶段JSONL，本地保存计划、请求、真实回执或未知结果标记；远端CPU载荷保存阶段、build/CPU日志及结果。9项新专项覆盖失败、超时、门禁和单次保护；真实CPU日志尚未产生，不把测试夹具当运行证据。
+
+第7.1C⑦：room8_v15_patch_backup复用operation_logging关联trace及approved_backup_ssh阶段，保存请求、回执及未知结果标记；失败不重试，错误摘要仅白名单阶段/类型/退出码。6项专项覆盖成功/失败日志，尚无真实备份运行记录。
+
+第7.1C⑥：patch_materials仅本地prepare_only，复用trace及JSONL；新材料逐文件SHA，CPU载荷使用隔离容器/tmp日志。7项材料专项含成功操作日志、原GPU/网络隔离与六份Compose顺序回归。没有新增状态机或宣称远端试跑完成。
+
+第7.1C⑤预检补记：只读载荷失败报告增加固定error_code、failed_stage、command_exit_code及白名单probe_error_code；不输出stderr、私有正文或原始异常文本。11项专项含载荷错误脱敏及活动门禁回归。
+
 第7.1C⑤：room8_v15_patch_review复用operation_logging，记录prepare_patch与inspect_readonly的trace/阶段/耗时/结果；只读检查失败停止、不自动重试，输出不含远端环境或签名资源URL。7项专项含成功/失败日志回归，未宣称新部署或任务链路通过。
 
 第7.1C：任务准备与环境窗口工具复用operation_logging，关联trace_id及阶段、结果、耗时和失败；远端返回窗口回执，SSH结果未知时保留本地标记并禁止盲重试。专项测试覆盖日志与失败路径；未新增日志服务，未宣称新GPU任务已执行。

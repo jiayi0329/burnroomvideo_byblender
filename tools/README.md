@@ -1,5 +1,11 @@
 # 诊断与手工集成
 
+第7.1C⑧：room8_v15_patch_trial默认审核新备份绑定的CPU构建/试跑计划，显式批准才SSH；v15_patch_trial_payload为惰性载荷，保留原锁、六份Compose与新备份校验，不重建生产服务或使用GPU。见[CPU审核](../docs/ROOM8_V15_CPU_TRIAL_REVIEW.md)。
+
+第7.1C⑦：room8_v15_patch_backup默认校验已审核材料；显式--execute-approved-backup --submissions-paused仅执行新备份，严格回执与单次标记，无候选构建、服务切换或渲染。SSH密码仅在用户终端输入。
+
+第7.1C⑥：room8_v15_patch_materials默认只生成本地备份、CPU构建/试跑和六份Compose部署/回滚材料，无SSH或部署动作；v15_patch_cpu是惰性隔离容器脚本。新备份及CPU回执到齐前，部署模板不可执行。见[执行材料审核](../docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md)。
+
 第7.1C⑤：room8_v15_patch_review默认生成只含一个V15服务文件的确定性候选包，绑定关闭回执、六份Compose及安装清单；显式--inspect-runtime才进行SSH只读核验，不具备部署或GPU任务入口。复用操作日志，详见[补丁审核](../docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md)。
 
 第7.1C：integration/room8_v15_task_review只GET本机状态并生成未确认草稿；room8_v15_window默认生成审核计划，显式授权后才允许同镜像环境窗口变更，v15_window_payload为惰性远端载荷。复用operation_logging、原GPU锁、实际Compose与输入指纹，不提交GPU任务。关闭必须绑定实际启用回执，并拒绝活动任务。见[中文审核单](../docs/ROOM8_V15_TASK_REVIEW.md)。

@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **360** 个文件。
+清单共 **370** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -397,7 +397,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（24份）</summary>
+<summary>tools：诊断与手工集成（29份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -422,6 +422,11 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/room8_v15_task_review.py](tools/integration/room8_v15_task_review.py) | 只读查询与受控任务审核草稿 | 不提交 |
 | [tools/integration/room8_v15_window.py](tools/integration/room8_v15_window.py) | 环境窗口审核、显式启用及回执绑定关闭 | 待批准 |
 | [tools/integration/room8_v15_patch_review.py](tools/integration/room8_v15_patch_review.py) | 单文件关闭候选、显式SSH只读核验 | 不部署或提交任务 |
+| [tools/integration/room8_v15_patch_materials.py](tools/integration/room8_v15_patch_materials.py) | 六份Compose的新备份/CPU/部署回滚材料 | 仅本地准备 |
+| [tools/integration/room8_v15_patch_backup.py](tools/integration/room8_v15_patch_backup.py) | 批准的新备份、材料SHA与单次执行保护 | 不部署/构建/渲染 |
+| [tools/integration/room8_v15_patch_trial.py](tools/integration/room8_v15_patch_trial.py) | 新备份绑定CPU候选试跑计划与受控入口 | 默认不SSH、不切换生产 |
+| [tools/integration/v15_patch_trial_payload.py](tools/integration/v15_patch_trial_payload.py) | CPU构建/隔离试跑、原锁与生产不变检查 | 惰性，无GPU |
+| [tools/integration/v15_patch_cpu.py](tools/integration/v15_patch_cpu.py) | 候选隔离容器中真实输入打包诊断 | 惰性，无GPU执行 |
 | [tools/integration/v15_window_payload.py](tools/integration/v15_window_payload.py) | 同镜像环境覆盖与原锁、活动门禁 | 不提交GPU任务 |
 | [tools/integration/v15_deploy_payload.py](tools/integration/v15_deploy_payload.py) | 维护锁、app-only更新、只读验收与受控回退payload | 导入不执行，未部署 |
 | [tools/integration/room8_v15_archive.py](tools/integration/room8_v15_archive.py) | 私有证据副本、全432帧持久归档与回读SHA | 固定镜像/挂载校验，不删原文件 |
@@ -429,7 +434,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（81份）</summary>
+<summary>tests：测试（84份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -514,6 +519,9 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_v15_task_review.py](tests/tools/test_v15_task_review.py) | 真实契约草稿与默认关闭保护 | 离线夹具 |
 | [tests/tools/test_v15_window.py](tests/tools/test_v15_window.py) | 窗口计划、回执、门禁和失败日志 | 不运行远端 |
 | [tests/tools/test_v15_patch_review.py](tests/tools/test_v15_patch_review.py) | 确定性单文件包、关闭回执及日志回归 | 离线，无部署 |
+| [tests/tools/test_v15_patch_materials.py](tests/tools/test_v15_patch_materials.py) | 新材料/SHA/六份Compose/CPU隔离与日志 | 离线替身 |
+| [tests/tools/test_v15_patch_backup.py](tests/tools/test_v15_patch_backup.py) | 新备份材料/回执/单次保护与失败日志 | 离线，无SSH |
+| [tests/tools/test_v15_patch_trial.py](tests/tools/test_v15_patch_trial.py) | CPU计划/备份门禁、原锁忙与失败日志 | 离线替身 |
 
 </details>
 
@@ -533,7 +541,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（25份）</summary>
+<summary>docs：当前规范与指南（27份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -552,6 +560,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | 第6项V15网页操作、提交保护与报告媒体验收边界 | 本地实现，未部署/真实GPU联调 |
 | [docs/ROOM8_V15_TASK_REVIEW.md](docs/ROOM8_V15_TASK_REVIEW.md) | 第7.1C窗口、单次任务及安全关闭审核 | 待明确批准 |
 | [docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md](docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md) | 启动失败补丁、六份Compose及新备份前提 | 本地准备，不是部署放行 |
+| [docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md](docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md) | 新备份、CPU试跑、应用部署/回滚材料 | 分阶段另行批准 |
+| [docs/ROOM8_V15_CPU_TRIAL_REVIEW.md](docs/ROOM8_V15_CPU_TRIAL_REVIEW.md) | 新备份绑定的CPU试跑范围/预算/失败处理 | 待单独批准 |
 | [docs/ROOM8_V15_RELEASE_REVIEW.md](docs/ROOM8_V15_RELEASE_REVIEW.md) | 第7.1包、测试、部署前条件和回滚审核 | 中文，未批准部署 |
 | [docs/ROOM8_V15_BACKUP_REVIEW.md](docs/ROOM8_V15_BACKUP_REVIEW.md) | 本次仅备份批准范围、回执绑定和执行命令 | 备份已完成，不含部署 |
 | [docs/ROOM8_V15_DEPLOY_REVIEW.md](docs/ROOM8_V15_DEPLOY_REVIEW.md) | 执行器精确计划、维护锁、只读验收与回退范围 | 本地专项通过，待部署批准 |

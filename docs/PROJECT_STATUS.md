@@ -1,5 +1,21 @@
 # 项目状态与下一步
 
+第7.1C⑧审核准备完成：新备份f3514fce绑定当前六份Compose及76223ac7候选；新增patch_trial与惰性载荷，默认仅计划，显式批准/暂停/计划SHA才SSH。原锁、备份全产物/标签、候选白名单、CPU限额和生产前后不变检查齐备；9项专项及相关共43项离线通过。最终计划launch-fix-cpu-review-1e46732a4fc943269ea61dddab786ee3，SHA479f03a448aa60fbf3d91881686cb470951917f5140f5a14c42d35a27ab05b9d。当前未构建/试跑/部署，需单独批准仅CPU候选构建与一次隔离试跑。见ROOM8_V15_CPU_TRIAL_REVIEW。
+
+第7.1C⑦新备份已完成并核验：launch-fix-backup-32c38198800f47b1af9870d666b7fef1/backup-receipt.json SHA256 f3514fce341c1c04988f26aa98661d1e8ee09526cd106158f298f8ced67af2a8；六份Compose逐项匹配，25份选定保护文件。远端备份20261210T151903Z-203298，回滚镜像burnroom-app:rollback-20261210T151903Z-203298，数据库dump仅格式检查、未恢复演练；不是全卷或完整镜像备份。回执确认应用/Compose/输入不变，无GPU或服务重建。下一步7.1C⑧绑定此新备份审核CPU候选构建/隔离试跑；当前未执行，不含生产切换授权。
+
+第7.1C⑦：用户批准仅新备份。新增room8_v15_patch_backup，绑定668f55ce材料及其全部文件/当前六份Compose，默认本地校验，显式双标志才SSH执行已审核备份；单次标记、防盲重跑、未知结果保留及回执至少25文件/六份Compose匹配。6项专项通过；真实备份仍待用户终端执行，不包含CPU、部署或GPU授权。
+
+第7.1C⑥离线验收：115项相关后端/工具通过。本轮最终材料为launch-fix-materials-197e07e2958e482b8a4b65fae1fedf95/materials-review.json，SHA256 668f55cef4204683be6b7f3104e17403458d0d6ea9b63faef4cefe3d20ac7012；仅本地准备，下一步先批准新备份，之后再审CPU试跑及最终切换，不自动扩大授权。
+
+第7.1C⑥材料准备：新增patch_materials与惰性v15_patch_cpu，生成新备份请求/载荷、CPU构建及隔离命令、关闭image覆盖和六份Compose部署/回滚模板。绑定8d5e2a4b只读报告、1ba592b2关闭回执和76223ac7单文件候选；新备份纳入两条失败任务的6份指定文件，选定总数至少25，不是全卷/全V15缓存备份。CPU计划2核/2GiB/256MiB tmpfs/180秒、无网络无GPU、只读真实输入及临时同构目录；部署模板executable=false，待实际新备份与CPU回执。未远端备份/构建/试跑/部署。详见ROOM8_V15_PATCH_EXECUTION_REVIEW。
+
+第7.1C⑤只读复验通过：launch-fix-inspect-8d5e2a4b677f435da908c4deb3bf75ab/runtime.json，SHA256 e88a559cfde087d8ffd2bde669fa2a9ce04eb107bf2349aa248674ec5dd36775。当前镜像及六份Compose匹配；检查10份状态，活动任务0、无效状态0、渲染进程0，14份保护输入通过，数据盘剩余16190222360576字节。此次只读，无远端写入或渲染；不是持续空闲/GPU空闲保证。下一步准备绑定此证据的新备份、CPU隔离试跑及六份Compose部署/回滚材料；尚未备份或部署补丁。
+
+第7.1C⑤第二次预检：1bd722d0在container_activity_and_inputs阶段返回127，说明已越过镜像/六份Compose校验，容器命令未成功执行。新工具错误使用python别名；已改成既有成功window载荷相同的/usr/bin/python3，不猜测新安装路径、不安装或创建别名。补丁预检12项及窗口9项共21项通过，含绝对解释器、base64参数、127脱敏及不重试回归。错误摘要现在直接附在CLI异常中，仍待用户终端复验；未远端重跑或修改服务。
+
+第7.1C⑤只读预检修正：f3140c84仅记录ValueError，原报告不能定位具体失败阶段。静态核对确认新检查器错误地将清单送stdin，而复用ACTIVITY_PROBE要求argv[1]的base64清单；已修正调用，新增失败阶段、固定错误码、退出码和脱敏输入错误信息。11项专项通过，覆盖真实载荷控制流、参数传递、运行身份漂移、输入失败和活动任务仍拒绝；不删除保护、不重跑服务器。候选单文件补丁不受检查器修正影响，仍待用户终端只读复验。
+
 2026-12-10第7.1C⑤：切回feature/room8-v15-web-flow并apply此前stash（备份保留），修复代码已恢复。关闭回执1ba592b2及其SHA已绑定；新最小候选76223ac7仅替换room_v15_service，镜像拟v15-launch-fix-2feac9d60729，尚未构建。103项后端/工具、46项前端单元、类型/Lint/构建通过，75冻结源未改。新增patch_review默认本地打包及显式SSH只读检查，不具备部署入口。需当前六份Compose只读复核、新备份、CPU隔离验收及新部署/回滚计划，不能沿用旧四/五份执行计划。未部署/渲染/提交Git。见[最小补丁审核](ROOM8_V15_LAUNCH_FIX_REVIEW.md)。
 
 2026-12-10第7.1C启动失败核查：窗口3f2f641b已成功开启。真实GET历史发现20261210T113540Z_6d208a7e和20261210T113542Z_5d16e44c两条V15失败记录，均0/432帧、api_launcher_failed；后者报告error_type=ValueError、phase=api_launch。未读取到远端异常正文，不能宣称已取得服务器堆栈。本地已复现：冻结packager禁止在points所在scene内输出，而API原先在scene下job/packages打包；原幂等索引又在组装之后才落盘，组装失败后同键可再次预留任务。修复仅在本地：临时隔离打包再复制到新任务，创建任务后先落幂等索引，新增真实packager与失败重试/日志回归；83项相关后端、11项前端提交测试及类型/Lint/构建通过。本地V15提交已关闭，未修线上或重试。已绑定实际enable回执生成安全关闭计划；补丁上线需新的变更审核，旧开启/部署计划不得重跑。详见ROOM8_V15_TASK_REVIEW。

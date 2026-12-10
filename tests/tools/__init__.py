@@ -9,4 +9,7 @@ MODULES = (
     'tests.tools.test_v15_task_review',
     'tests.tools.test_v15_window',
     'tests.tools.test_v15_patch_review',
+    'tests.tools.test_v15_patch_materials',
+    'tests.tools.test_v15_patch_backup',
+    'tests.tools.test_v15_patch_trial',
 )

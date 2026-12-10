@@ -1,5 +1,11 @@
 # 第7.1C⑤：V15启动失败最小补丁审核
 
+最新只读验收通过：launch-fix-inspect-8d5e2a4b677f435da908c4deb3bf75ab/runtime.json，SHA256 e88a559cfde087d8ffd2bde669fa2a9ce04eb107bf2349aa248674ec5dd36775。实际镜像和六份Compose身份/内容匹配，10份状态中无活动任务、无无效状态，渲染进程0，保护输入14份通过，剩余磁盘16190222360576字节。无远端写入或渲染。该结果仅为检查时快照，不是NVIDIA设备空闲检查或后续执行授权。部署前仍需新备份、CPU隔离试跑与最终计划，实际切换前重复受保护核查。
+
+第二次只读检查1bd722d0明确在container_activity_and_inputs失败、退出127；前置运行身份/Compose校验已通过。调用中另有python别名遗漏，现与成功维护载荷统一为/usr/bin/python3。新增回归强制核对完整探针argv、127不回退重试，预检12项与窗口9项共21项通过。CLI直接附脱敏失败摘要，不需要只凭路径猜测。以上是检查工具修正，不改变候选包、原指纹或服务器。
+
+预检修正补记：第一次launch-fix-inspect-f3140c84报告仅有ValueError，无法判断远端具体抛错点。核查发现检查器把输入清单传stdin，但原ACTIVITY_PROBE只读argv[1]的base64清单；现已按原契约传参，并记录脱敏failed_stage/error_code/command_exit_code。11项专项通过，含载荷实际执行替身；仍保留镜像、Compose、保护输入及活动门禁。未远端重跑、未更改候选补丁或线上服务。
+
 日期：2026-12-10。已恢复feature/room8-v15-web-flow及此前stash修复；stash备份保留。本文是代码及候选包审核，**不是部署放行单**。未上传、构建镜像、重建服务、改数据库或提交新GPU任务。
 
 ## 现状与根因证据

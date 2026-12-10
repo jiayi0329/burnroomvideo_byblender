@@ -2,11 +2,14 @@
 from copy import deepcopy
 import io
 import json
+import base64
+from contextlib import redirect_stdout
 from pathlib import Path
 import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from tools.integration import room8_v15_patch_review as review
 
@@ -74,3 +77,62 @@ class PatchReview(unittest.TestCase):
             self.assertNotIn(text,review.READONLY_HOST)
         self.assertIn("'runtime_changed'",review.READONLY_HOST)
         self.assertIn("'not_idle'",review.READONLY_HOST)
+
+    def run_host(self, *, runtime_changed=False, probe_failure=None, probe_exit=2, active=False):
+        cfg={'runtime':self.receipt['actual_runtime'],'compose_sha256':dict.fromkeys(self.receipt['compose_sha256'],review.digest(b'compose')),
+            'files':{'fixture/input.json':'a'*64},'activity_probe':'existing_probe_fixture'}
+        runtime=cfg['runtime']
+        labels={'com.docker.compose.project.config_files':runtime['compose_files'],
+            'com.docker.compose.project.working_dir':runtime['working_dir'],
+            'com.docker.compose.project':runtime['project']}
+        inspect='|'.join((json.dumps(labels),runtime['image'],'wrong' if runtime_changed else runtime['image_id']))
+        activity={'activity':{'active_tasks':['fixture-job'] if active else [],'invalid_status_files':0,'render_processes':0},
+            'evidence_hashes':cfg['files'],'free_bytes':1000000}
+        def run(args,**kwargs):
+            self.assertEqual(args[:2],['docker','exec'])
+            self.assertEqual(args[3],'/usr/bin/python3')
+            self.assertNotIn('-i',args)
+            self.assertEqual(json.loads(base64.b64decode(args[-1])),cfg['files'])
+            self.assertEqual(args[-2],cfg['activity_probe'])
+            self.assertNotIn('input',kwargs)
+            return SimpleNamespace(returncode=probe_exit if probe_failure else 0,
+                stdout=json.dumps(probe_failure or activity),stderr='sensitive fixture, must not be printed')
+        output=io.StringIO()
+        with patch('sys.stdin',io.StringIO(json.dumps(cfg))),redirect_stdout(output),\
+             patch('subprocess.check_output',side_effect=['container-fixture',inspect]),\
+             patch('subprocess.run',side_effect=run) as runner,\
+             patch('builtins.open',side_effect=lambda *a,**k:io.BytesIO(b'compose')):
+            try:exec(compile(review.READONLY_HOST,'readonly-probe','exec'),{})
+            except SystemExit as exc:self.assertEqual(exc.code,2)
+        self.assertNotIn('sensitive',output.getvalue())
+        return json.loads(output.getvalue()),runner.call_count
+
+    def test_payload_passes_existing_probe_base64_argv_and_succeeds(self):
+        result,calls=self.run_host()
+        self.assertTrue(result['runtime_verified']);self.assertEqual(calls,1)
+        self.assertEqual(result['verified_inputs'],1)
+
+    def test_payload_runtime_drift_stops_before_container_probe(self):
+        result,calls=self.run_host(runtime_changed=True)
+        self.assertEqual(result['error_code'],'runtime_changed')
+        self.assertEqual(result['failed_stage'],'runtime_identity')
+        self.assertEqual(result['mismatch_fields'],['image_id']);self.assertEqual(calls,0)
+
+    def test_payload_probe_error_and_exit_are_sanitized_without_retry(self):
+        result,calls=self.run_host(probe_failure={'error_code':'evidence_changed','private':'sensitive'})
+        self.assertEqual(result['error_code'],'activity_probe_failed')
+        self.assertEqual(result['failed_stage'],'container_activity_and_inputs')
+        self.assertEqual(result['command_exit_code'],2)
+        self.assertEqual(result['probe_error_code'],'evidence_changed');self.assertEqual(calls,1)
+
+    def test_payload_active_task_still_rejects(self):
+        result,calls=self.run_host(active=True)
+        self.assertEqual(result['error_code'],'not_idle')
+        self.assertEqual(result['failed_stage'],'idle_gate');self.assertEqual(calls,1)
+
+    def test_payload_command_not_found_reports_127_without_fallback_or_retry(self):
+        result,calls=self.run_host(probe_failure={'error_code':'unknown'},probe_exit=127)
+        self.assertEqual(result['command_exit_code'],127)
+        self.assertEqual(result['probe_error_code'],'container_command_not_found')
+        self.assertEqual(result['failed_stage'],'container_activity_and_inputs')
+        self.assertEqual(calls,1)

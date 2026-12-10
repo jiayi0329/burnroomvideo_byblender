@@ -93,27 +93,48 @@ def prepare():
         'deployment_approved': False, 'render_started': False}
 
 READONLY_HOST = r'''
-import hashlib,json,subprocess,sys
+import base64,hashlib,json,subprocess,sys
 cfg=json.load(sys.stdin)
 def query(args):return subprocess.check_output(args,text=True,stderr=subprocess.PIPE,timeout=30).strip()
+check_stage='app_container'
+safe_detail={}
 try:
  ids=query(['docker','ps','--filter','label=com.docker.compose.service=app-server','--filter','label=com.docker.compose.project='+cfg['runtime']['project'],'--format','{{.ID}}']).splitlines()
  if len(ids)!=1:raise ValueError('app_count')
+ check_stage='runtime_identity'
  labels,image,image_id=query(['docker','inspect','--format','{{json .Config.Labels}}|{{.Config.Image}}|{{.Image}}',ids[0]]).split('|',2)
  labels=json.loads(labels)
  runtime={'image':image,'image_id':image_id,'compose_files':labels['com.docker.compose.project.config_files'],'project':labels['com.docker.compose.project'],'working_dir':labels['com.docker.compose.project.working_dir']}
- if runtime!=cfg['runtime']:raise ValueError('runtime_changed')
+ if runtime!=cfg['runtime']:
+  safe_detail['mismatch_fields']=[k for k in runtime if runtime.get(k)!=cfg['runtime'].get(k)]
+  raise ValueError('runtime_changed')
+ check_stage='compose_hashes'
  hashes={}
  for path,expected in cfg['compose_sha256'].items():
   with open(path,'rb') as source:hashes[path]=hashlib.sha256(source.read()).hexdigest()
   if hashes[path]!=expected:raise ValueError('compose_changed')
- probe=subprocess.run(['docker','exec','-i',ids[0],'python','-B','-c',cfg['activity_probe']],input=json.dumps({'files':cfg['files']}),text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=90)
- if probe.returncode:raise ValueError('activity_probe_failed')
+ check_stage='container_activity_and_inputs'
+ # Existing ACTIVITY_PROBE reads a base64 mapping from argv[1], not stdin.
+ encoded=base64.b64encode(json.dumps(cfg['files']).encode()).decode()
+ # Use the same absolute interpreter as the successfully executed window
+ # maintenance payload. The container does not promise a `python` alias.
+ probe=subprocess.run(['docker','exec',ids[0],'/usr/bin/python3','-B','-c',cfg['activity_probe'],encoded],text=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=90)
+ if probe.returncode:
+  safe_detail['command_exit_code']=probe.returncode
+  if probe.returncode==127:safe_detail['probe_error_code']='container_command_not_found'
+  try:
+   failure=json.loads(probe.stdout)
+   if failure.get('error_code') in ('unsafe_evidence_path','evidence_changed','evidence_read_failed'):
+    safe_detail['probe_error_code']=failure['error_code']
+  except (ValueError,TypeError,AttributeError):pass
+  raise ValueError('activity_probe_failed')
  activity=json.loads(probe.stdout)
+ check_stage='idle_gate'
  if activity['activity']['active_tasks'] or activity['activity']['invalid_status_files'] or activity['activity']['render_processes']:raise ValueError('not_idle')
  print(json.dumps({'readonly':True,'runtime_verified':True,'compose_verified':True,'activity':activity['activity'],'verified_inputs':len(activity['evidence_hashes']),'data_free_bytes':activity['free_bytes'],'remote_files_written':False,'render_started':False}),flush=True)
 except Exception as exc:
- print(json.dumps({'readonly':True,'inspection_failed':True,'exception_type':type(exc).__name__,'remote_files_written':False,'render_started':False}),flush=True)
+ code=str(exc) if isinstance(exc,ValueError) and str(exc) in ('app_count','runtime_changed','compose_changed','activity_probe_failed','not_idle') else 'readonly_probe_failed'
+ print(json.dumps({'readonly':True,'inspection_failed':True,'error_code':code,'failed_stage':check_stage,'exception_type':type(exc).__name__,'remote_files_written':False,'render_started':False,**safe_detail}),flush=True)
  sys.exit(2)
 '''
 
@@ -128,7 +149,8 @@ def inspect_runtime():
     result=json.loads(reply.stdout)
     (out/'runtime.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
     if reply.returncode or not result.get('runtime_verified'):
-        raise RuntimeError('Read-only inspection failed; inspect '+str(out)+'; no retry')
+        safe={k:result[k] for k in ('error_code','failed_stage','exception_type','command_exit_code','probe_error_code','mismatch_fields') if k in result}
+        raise RuntimeError('Read-only inspection failed: '+json.dumps(safe)+'; inspect '+str(out)+'; no retry')
     return {'report':str(out/'runtime.json'),**result}
 
 def main(argv=None):
