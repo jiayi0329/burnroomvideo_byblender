@@ -2,7 +2,7 @@
 HOST=r'''
 import base64,fcntl,hashlib,io,json,os,subprocess,sys,tarfile,time,uuid
 from pathlib import Path
-cfg=json.load(sys.stdin);phase='validate_configuration';target=None;lock=None;events=[];trial_name=None;new_id=None
+cfg=json.load(sys.stdin);phase='validate_configuration';target=None;lock=None;events=[];trial_name=None;new_id=None;safe_detail={}
 os.umask(0o077)
 def require(ok):
  if not ok:raise ValueError('cpu_trial_guard_rejected')
@@ -31,6 +31,7 @@ def activity(container):
  require(value['evidence_hashes']==cfg['files'])
 def finish(result):
  result.update(trace_id=cfg['trace_id'],candidate_sha256=cfg['candidate_sha256'],backup_receipt_sha256=cfg['backup_receipt_sha256'],
+  remote_backup_receipt_sha256=cfg['remote_backup_receipt_sha256'],
   events=events,gpu_used=False,deployed=False,production_rebuilt=False,database_modified=False,render_started=False)
  if target:
   path=target/'cpu-trial-receipt.json';path.write_text(json.dumps(result,indent=2));result['remote_receipt']=str(path)
@@ -55,13 +56,20 @@ try:
  lock=path.open('r');fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
  activity(container)
  note('verify_new_backup_and_base_image')
+ note('verify_backup_directory')
  backup=Path(cfg['backup']['backup_directory']);require(backup.resolve(strict=True)==backup and backup.parent==Path('/data/zhaojy/burnroom-data/deploy-backups'))
+ note('verify_remote_backup_receipt')
  receipt=backup/'backup-receipt.json'
- require(digest(receipt)==cfg['backup_receipt_sha256'] and json.loads(receipt.read_text())==cfg['backup'])
+ safe_detail={'actual_remote_receipt_sha256':digest(receipt),'expected_remote_receipt_sha256':cfg['remote_backup_receipt_sha256']}
+ require(safe_detail['actual_remote_receipt_sha256']==cfg['remote_backup_receipt_sha256'] and json.loads(receipt.read_text())==cfg['backup'])
+ safe_detail={}
+ note('verify_backup_artifact_hashes')
  for name,h in cfg['backup']['sha256'].items():
   require(Path(name).name==name and digest(backup/name)==h)
+ note('verify_base_and_rollback_image')
  require(query(['docker','image','inspect','--format','{{.Id}}',cfg['backup']['rollback_image']])==cfg['runtime']['image_id'])
  require(query(['docker','image','inspect','--format','{{.Id}}',cfg['runtime']['image']])==cfg['runtime']['image_id'])
+ note('verify_candidate_tag_absent')
  require(not query(['docker','images','--quiet','--filter','reference='+cfg['image']]))
  note('create_independent_trial_directory')
  require(len(cfg['request_id'])==32 and all(c in '0123456789abcdef' for c in cfg['request_id']))
@@ -112,7 +120,7 @@ try:
 except Exception as exc:
  finish({'cpu_trial_complete':False,'failed_stage':phase,'exception_type':type(exc).__name__,
   'command_exit_code':getattr(exc,'returncode',None),'candidate_image_id':new_id,
-  'manual_review_required':True,'automatic_retry':False})
+  'manual_review_required':True,'automatic_retry':False,**safe_detail})
  sys.exit(2)
 finally:
  if lock:lock.close()

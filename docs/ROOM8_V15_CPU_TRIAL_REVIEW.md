@@ -1,5 +1,13 @@
 # 第7.1C⑧：绑定新备份的候选CPU试跑审核
 
+2026-12-11真实结果：用户按31997db4新计划执行成功；本地launch-fix-cpu-execution-64743e5e154048d6b4f03a48a7a0829e/cpu-trial-receipt.json的SHA为8af1a8a1ce1389a5f555f9ecc70248dfe56cdd8c97853351557d1c8839de8ed6，已与批准配置、新备份及候选包交叉核验。实际镜像ID sha256:f9c73846f83f44759b2b9ada0a5c27ee6b17771208ceff18fa415710d58676ad。CPU记录172安装、14输入、75冻结源通过，嵌套隔离与真实package validate通过、432帧schedule；事件总耗时1.865秒，不是内存峰值测量。远端日志/回执位于/home/zhaojy/burnroom-prod/v15-launch-fix-trial-ae22efc388da40ccbfccc63a9315ee9f。生产及输入未改变，无GPU、渲染、数据库或服务切换。CPU阶段已完成，不要重跑。下文此前准备/待执行内容为历史；正式应用切换仍需7.1C⑨独立计划与批准。
+
+2026-12-11执行核查及修正：旧计划1e46732a的标记指向00640e4f首次执行。回执明确停止在verify_new_backup_and_base_image，candidate_image_id=null，未到独立目录/构建/试跑阶段；随后重跑因FileExistsError被本地阻止，8f0b8ad6仅为空目录。没有删除任何标记或重跑远端。
+
+本地复现备份回执序列化差异：Windows副本有33个CRLF，固定SHA仍为f3514fce341c1c04988f26aa98661d1e8ee09526cd106158f298f8ced67af2a8；原审核Linux备份writer精确使用json.dumps(result,indent=2)，对应LF文本SHA为f52f4302b466df259b88132b3ecd439e498c0c6b5db6b97a9dfe9777d89795b2。原载荷错误地使用本地SHA比对远端字节。现为两份表示分别绑定固定SHA，远端仍要求原始字节精确匹配且JSON内容相等，不规范化远端文件、不接受任选指纹。实际远端原始SHA仍由新试跑先决校验确认；不修改回执、SQL或原保护常量。
+
+最终修正计划：release/out/v15-release-review/launch-fix-cpu-review-31997db45d944526bd0e3cb4ae6f99fb/plan.json，SHA256 ede39ce18edae5e3ee50a05f27c4e4bd48e30c8dc35325f3377f98ab8977bed2。此前1e46732a、8c430388计划不再执行。新增Linux/Windows回执表示回归，相关44项离线通过；失败阶段细分为备份目录、远端回执、产物、基础/回滚标签、候选标签，回执返回两份SHA用于核查。沿用用户已批准的一次CPU构建/试跑范围，首次尚未进入构建阶段；新计划仍无生产切换或GPU授权，待用户手动执行，不自动重试。
+
 2026-12-10。本轮只完成本地开发、材料绑定和离线测试，没有连接SSH、构建候选镜像或运行CPU容器，没有切换app-server，也没有GPU或数据库操作。此前“批准”仅覆盖新备份，本阶段需要新的明确批准。
 
 ## 固定输入及范围

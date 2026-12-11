@@ -20,6 +20,13 @@ BACKUP_SHA='f3514fce341c1c04988f26aa98661d1e8ee09526cd106158f298f8ced67af2a8'
 
 def sha(raw):return hashlib.sha256(raw).hexdigest()
 
+def remote_receipt_digest(receipt):
+    # The pinned backup host writes json.dumps(result, indent=2) on Linux.
+    # Windows' local write_text copy has CRLF and retains its OWN pinned SHA.
+    # Bind the two byte representations separately; do not normalize remote
+    # reads or accept either digest interchangeably.
+    return sha(json.dumps(receipt,indent=2).encode('utf-8'))
+
 def configuration():
     approved,_=backup.configuration()  # Validate all original material hashes.
     raw=BACKUP.read_bytes()
@@ -45,6 +52,7 @@ def configuration():
         'data_mount':'/data/zhaojy/burnroom-data/app-data','installation':manifest['expected_installation_sha256'],
         'image':manifest['image'],'candidate':base64.b64encode(materials.CANDIDATE.read_bytes()).decode(),
         'candidate_sha256':materials.CANDIDATE_SHA,'backup':receipt,'backup_receipt_sha256':BACKUP_SHA,
+        'remote_backup_receipt_sha256':remote_receipt_digest(receipt),
         'cpu_command':args}
 
 def descriptor(cfg):
@@ -72,6 +80,7 @@ def execute(cfg,plan):
         if (reply.returncode or result.get('cpu_trial_complete') is not True or result.get('runtime_unchanged') is not True
                 or result.get('inputs_unchanged') is not True or result.get('trace_id')!=cfg['trace_id']
                 or result.get('backup_receipt_sha256')!=BACKUP_SHA or result.get('candidate_sha256')!=cfg['candidate_sha256']
+                or result.get('remote_backup_receipt_sha256')!=cfg['remote_backup_receipt_sha256']
                 or result.get('candidate_image')!=cfg['image'] or not str(result.get('candidate_image_id','')).startswith('sha256:')
                 or any(result.get(k) is not False for k in ('gpu_used','deployed','production_rebuilt','database_modified','render_started'))):
             safe={k:result[k] for k in ('failed_stage','exception_type','command_exit_code','cpu_trial_complete') if k in result}

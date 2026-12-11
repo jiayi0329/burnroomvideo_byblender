@@ -30,7 +30,7 @@ class PatchTrial(unittest.TestCase):
         self.cfg={'scope':'candidate_build_cpu_trial_only','runtime':self.runtime,'compose_sha256':receipt['compose_sha256'],
             'candidate':base64.b64encode(raw).decode(),'candidate_sha256':review.digest(raw),'image':manifest['image'],
             'installation':manifest['expected_installation_sha256'],'trace_id':'fixture-trace',
-            'backup_receipt_sha256':trial.BACKUP_SHA,'data_mount':str(self.root/'data'),
+            'backup_receipt_sha256':trial.BACKUP_SHA,'remote_backup_receipt_sha256':'c'*64,'data_mount':str(self.root/'data'),
             'files':{'fixture':'f'*64},'activity_probe':'probe-fixture'}
 
     def test_default_prepares_only_and_missing_approval_flags_never_ssh(self):
@@ -53,12 +53,23 @@ class PatchTrial(unittest.TestCase):
         with patch.object(trial,'BACKUP',path),patch.object(trial.backup,'configuration',return_value=({},'')):
             with self.assertRaisesRegex(ValueError,'backup receipt changed'):trial.configuration()
 
+    def test_remote_receipt_sha_binds_linux_writer_not_windows_local_copy(self):
+        receipt={'backup_complete':True,'sha256':{'compose-6.yml':'a'*64}}
+        linux=json.dumps(receipt,indent=2).encode('utf-8')
+        windows=linux.replace(b'\n',b'\r\n')
+        self.assertNotEqual(trial.sha(linux),trial.sha(windows))
+        self.assertEqual(trial.remote_receipt_digest(receipt),trial.sha(linux))
+        self.assertEqual(json.loads(linux),json.loads(windows))
+        self.assertIn("safe_detail['actual_remote_receipt_sha256']==cfg['remote_backup_receipt_sha256']",trial.HOST)
+        self.assertNotIn("replace(b'\\r\\n'",trial.HOST)
+
     def test_success_correlated_log_and_single_execution_marker(self):
         def run(args,**kwargs):
             self.assertEqual(args[0],'ssh');self.assertEqual(kwargs['timeout'],900)
             request=json.loads(kwargs['input'])
             result={'cpu_trial_complete':True,'runtime_unchanged':True,'inputs_unchanged':True,
                 'trace_id':request['trace_id'],'backup_receipt_sha256':trial.BACKUP_SHA,
+                'remote_backup_receipt_sha256':request['remote_backup_receipt_sha256'],
                 'candidate_sha256':request['candidate_sha256'],'candidate_image':request['image'],
                 'candidate_image_id':'sha256:fixture','gpu_used':False,'deployed':False,'production_rebuilt':False,
                 'database_modified':False,'render_started':False}

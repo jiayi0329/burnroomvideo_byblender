@@ -1,5 +1,11 @@
 # 项目状态与下一步
 
+2026-12-11第7.1C⑨最终审核完成（未部署）：新增patch_deploy与惰性载荷，绑定实际f9c73846候选、CPU成功8af1a8a1、新备份f3514fce及当前六份Compose。仅应用切换、关闭渲染、全量安装/输入和只读API验收；失败时原锁与空闲/身份/备份门禁满足才仅回退应用。12项新专项、56项相关离线通过。最终计划launch-fix-deploy-review-f53b286ad2cc465788318aaea5a6b6f5，SHA abca9ad0792e759dc08450a26ffd52a6cd788b0359ac564de4200f264fc3e78e。尚未批准/执行应用切换，无GPU/DB/MinIO/Git操作；见ROOM8_V15_PATCH_DEPLOY_REVIEW。
+
+2026-12-11第7.1C⑧真实CPU试跑完成：64743e5e回执SHA256 8af1a8a1ce1389a5f555f9ecc70248dfe56cdd8c97853351557d1c8839de8ed6已核对；候选burnroom-app:v15-launch-fix-2feac9d60729，镜像ID sha256:f9c73846f83f44759b2b9ada0a5c27ee6b17771208ceff18fa415710d58676ad。172安装文件、14保护输入、75冻结源、原嵌套隔离门禁、新assemble真实输入及432帧schedule通过；总阶段耗时1.865秒。生产/输入未变，无GPU/DB/服务切换。远端回执在v15-launch-fix-trial-ae22efc388da40ccbfccc63a9315ee9f目录。下一步7.1C⑨绑定实际CPU回执与新镜像ID，准备仅app-server更新及受控回滚最终计划，另行批准后才执行；不等于新网页任务或视觉验收通过。
+
+2026-12-11第7.1C⑧：重复执行错误对应原标记00640e4f；首次实际在备份/基础镜像校验停止，未构建/启动CPU容器。发现本地回执CRLF SHA f3514fce被误用为Linux LF文件SHA，已分开绑定远端writer精确输出SHA f52f4302及原本地SHA，保留精确字节和JSON双校验，不改原文件/常量。相关44项离线通过。新计划31997db4，SHA ede39ce18edae5e3ee50a05f27c4e4bd48e30c8dc35325f3377f98ab8977bed2；旧标记保留，新计划未执行，沿用仅一次CPU阶段的既有授权，无GPU/生产切换。
+
 第7.1C⑧审核准备完成：新备份f3514fce绑定当前六份Compose及76223ac7候选；新增patch_trial与惰性载荷，默认仅计划，显式批准/暂停/计划SHA才SSH。原锁、备份全产物/标签、候选白名单、CPU限额和生产前后不变检查齐备；9项专项及相关共43项离线通过。最终计划launch-fix-cpu-review-1e46732a4fc943269ea61dddab786ee3，SHA479f03a448aa60fbf3d91881686cb470951917f5140f5a14c42d35a27ab05b9d。当前未构建/试跑/部署，需单独批准仅CPU候选构建与一次隔离试跑。见ROOM8_V15_CPU_TRIAL_REVIEW。
 
 第7.1C⑦新备份已完成并核验：launch-fix-backup-32c38198800f47b1af9870d666b7fef1/backup-receipt.json SHA256 f3514fce341c1c04988f26aa98661d1e8ee09526cd106158f298f8ced67af2a8；六份Compose逐项匹配，25份选定保护文件。远端备份20261210T151903Z-203298，回滚镜像burnroom-app:rollback-20261210T151903Z-203298，数据库dump仅格式检查、未恢复演练；不是全卷或完整镜像备份。回执确认应用/Compose/输入不变，无GPU或服务重建。下一步7.1C⑧绑定此新备份审核CPU候选构建/隔离试跑；当前未执行，不含生产切换授权。
