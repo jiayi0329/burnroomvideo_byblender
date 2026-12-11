@@ -13,4 +13,6 @@ MODULES = (
     'tests.tools.test_v15_patch_backup',
     'tests.tools.test_v15_patch_trial',
     'tests.tools.test_v15_patch_deploy',
+    'tests.tools.test_v15_pending_review',
+    'tests.tools.test_v15_new_task_window',
 )

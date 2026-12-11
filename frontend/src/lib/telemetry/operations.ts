@@ -10,6 +10,7 @@ export type Action =
   | 'view_fullscreen'
   | 'point_select'
   | 'media_retry'
+  | 'pending_export'
 export interface OperationEvent {
   schema_version: 1
   trace_id: string

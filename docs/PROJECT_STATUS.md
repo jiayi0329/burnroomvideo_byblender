@@ -1,5 +1,17 @@
 # 项目状态与下一步
 
+第7.1C⑬审核准备完成：新增seven-Compose独立任务窗口（复用原维护/GPU空闲门禁，启闭时实际8份组合），绑定f9c73846补丁和旧键missing证据。前端增加审核ID下的持久单键/配置SHA保留、并发换键拒绝、已受理V15不可生成第二键；代理失败复用日志。本机开关未开启、正式任务键未生成。55前端单元、5离线浏览器、类型/Lint/构建及窗口/旧键相关21工具通过。最终计划new-task-window-review-6aca22dae2894bd58bf566c317bbcea2，SHA3d399322a7f24e9489a13424138ad9a8d91dcddb04f1b2a68db7172ea88ea17c。待明确批准同镜像环境窗口+一个新键/一次18秒V15任务+终态关闭，未GPU/部署/提交Git。见ROOM8_V15_NEW_TASK_REVIEW。
+
+第7.1C⑫实际诊断：用户导出missing，origin为127.0.0.1:5173，原键SHA/payload均null；文件SHA98de5bff706c7861dab03020b445002a7235dd158fd986c8b5f2e2f5c2a1f8cd。真实API复核无活动项目任务，两条V15仍failed/0帧/api_launcher_failed，提交仍关闭。不能据此推断服务器索引不存在或证明原键归属，也不能将关闭网页当丢失原因。已保存missing-key-result-a1f9f156be9e4b5ea1aca148ccfd5c5f/review.json（SHA15fdb3b0b38885b3b3d60798c60d4107f4f49bf1a4e821572051a3a2db817bab），禁止重放旧键，未生成新键或提交。后续应按“原键不可用”准备并单独批准一次独立新任务及七份Compose窗口，不反复要求导出同一缺失记录。
+
+第7.1C⑫导出按钮修正：移除依赖有效pending的禁用条件，允许当前浏览器无记录时导出缺失/异常/受限诊断，保留原存储、原键和服务器状态；CLI拒绝将非valid诊断当成旧键。51前端单元、5工具、1项浏览器下载专项及类型/Lint/构建通过。用户仍需刷新原浏览器并下载文件提供路径，实际索引核查未完成，无任务POST。
+
+2026-12-11模型预览修复及7.1C⑫准备：真实GLB扫描材质transmission=1，网页现在为独立材质副本设0，保持原文件/纹理/UV/灯光/曝光。真实截图贴图明显恢复，前后证据room8-preview-fix-386228d7e2f54b7989e784dbbfae6fb2。48前端单元、4离线浏览器、真实live模型1项、类型/Lint/构建通过；4工具专项及相关16通过。新增网页只读导出旧键SHA/配置入口与七份Compose只读核对工具，生成confirm_render=false阻塞草稿6d6f7b3c。尚未取得用户原浏览器导出记录，旧键实际索引核对未完成，不能换键重发；待用户提供下载文件路径。提交仍关闭，无GPU/POST/生产变更。详见ROOM8_V15_PENDING_REVIEW。
+
+2026-12-11第7.1C⑪网页只读复验完成：启动本地5173、用户恢复19000隧道后，三项真实Edge浏览器测试分别通过。核验11顶点/13内部点/门口32/历史22、GLB旋转平移缩放复位全屏、14点、3张检查图SHA、V1完整24秒播放/暂停/定位/Range206/下载SHA及1440/390响应式；无业务写请求或控制台错误。证据data/test-reports/room8-web-readonly-7addf11ad49448a895126fe4748cf476/acceptance.json，SHA44c399a814a7f8e86e54915c2683a58f947e8412f0cc5cbe43c44d8de86e222f，4张截图已独立保存。截图仍明显偏暗；包围盒内14/14不等于逐面空间核验。网页视频是V1历史对照；真实V15仍仅两条失败0帧任务，没有新V15视频。服务器/本地提交均关闭，无GPU/POST/部署/DB操作。下一步7.1C⑫核对用户浏览器旧提交键及真实任务证据，基于新七份Compose准备一次任务审核；本轮隔离浏览器测试不代表已读取用户原浏览器localStorage。
+
+2026-12-11第7.1C⑩应用补丁部署成功已核验：首次执行7c562cd1回执deployed=true，SHA256 6d12c5f5b7d572db56c64118920198e2537bc09b5a7d9c9cbc763c214ff1ce6b；当前镜像burnroom-app:v15-launch-fix-2feac9d60729、ID f9c73846，实际七份Compose。172安装SHA及20项只读HTTP检查通过，GLB/3张检查图字节、空间/点位、V1报告/HEAD/Range核验；原输入不变，未回滚/GPU/DB修改。实时options确认总渲染/V15/私有根均关闭。后续FileExistsError仅为本地重复执行保护，不能删除标记或重跑。旧六份/原9d镜像预检不再代表当前运行态。下一步网页只读复验，并基于新七份Compose准备一次V15网页任务审核；先核对旧请求键，不盲目重发。
+
 2026-12-11第7.1C⑨最终审核完成（未部署）：新增patch_deploy与惰性载荷，绑定实际f9c73846候选、CPU成功8af1a8a1、新备份f3514fce及当前六份Compose。仅应用切换、关闭渲染、全量安装/输入和只读API验收；失败时原锁与空闲/身份/备份门禁满足才仅回退应用。12项新专项、56项相关离线通过。最终计划launch-fix-deploy-review-f53b286ad2cc465788318aaea5a6b6f5，SHA abca9ad0792e759dc08450a26ffd52a6cd788b0359ac564de4200f264fc3e78e。尚未批准/执行应用切换，无GPU/DB/MinIO/Git操作；见ROOM8_V15_PATCH_DEPLOY_REVIEW。
 
 2026-12-11第7.1C⑧真实CPU试跑完成：64743e5e回执SHA256 8af1a8a1ce1389a5f555f9ecc70248dfe56cdd8c97853351557d1c8839de8ed6已核对；候选burnroom-app:v15-launch-fix-2feac9d60729，镜像ID sha256:f9c73846f83f44759b2b9ada0a5c27ee6b17771208ceff18fa415710d58676ad。172安装文件、14保护输入、75冻结源、原嵌套隔离门禁、新assemble真实输入及432帧schedule通过；总阶段耗时1.865秒。生产/输入未变，无GPU/DB/服务切换。远端回执在v15-launch-fix-trial-ae22efc388da40ccbfccc63a9315ee9f目录。下一步7.1C⑨绑定实际CPU回执与新镜像ID，准备仅app-server更新及受控回滚最终计划，另行批准后才执行；不等于新网页任务或视觉验收通过。

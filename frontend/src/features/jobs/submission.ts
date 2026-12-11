@@ -135,6 +135,8 @@ export async function submitTest(
       .catch(() => undefined)
     const messages: Record<string, string> = {
       v15_submission_disabled: '服务器尚未开放V15提交，请等待批准窗口。',
+      v15_review_submission_blocked:
+        '本轮提交校验未通过。请保留原键并核查记录，禁止新建第二个任务。',
       v15_private_inputs_not_configured: 'V15私有输入尚未配置，提交被阻止。',
       v15_private_inputs_changed: 'V15输入指纹已变化，必须重新核验。',
       v15_private_input_path_invalid: 'V15输入位置未通过安全校验。',

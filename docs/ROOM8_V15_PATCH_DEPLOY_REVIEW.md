@@ -1,5 +1,9 @@
 # 第7.1C⑨：仅app-server更新及受控回滚最终审核
 
+第7.1C⑩实际结果补记（2026-12-11）：首次执行已成功完成，不需要重跑。标记指向launch-fix-deployment-7c562cd1f1b84a9490957bd11e13bd36/deployment-receipt.json，SHA256为6d12c5f5b7d572db56c64118920198e2537bc09b5a7d9c9cbc763c214ff1ce6b；successful_receipt、原计划配置、请求trace及七份Compose组合均已交叉核验。镜像为指定f9c73846候选，172份安装及20项HTTP检查通过，未回滚；实时options仍显示总渲染/V15/私有根关闭，无GPU或数据库修改。远端回执：/home/zhaojy/burnroom-prod/v15-patch-update-1335fb7faf5e4c368701f1e9d2d52087/deployment-receipt.json。
+
+随后FileExistsError是在SSH前拒绝重复命令，不是首次部署失败。保留原标记及回执；旧六份Compose/9d镜像已成为回退依据，不能用它们当当前态预检并强制放行。网页只读复验与新任务提交仍是后续阶段，不代表新V15网页GPU闭环已通过。下文批准前记录为历史审核材料。
+
 日期：2026-12-11。新备份与实际CPU试跑已完成。本轮完成最终执行器、指纹绑定和离线门禁检查，**没有执行应用切换**。CPU阶段批准不等于本次生产更新批准。
 
 ## 审核绑定

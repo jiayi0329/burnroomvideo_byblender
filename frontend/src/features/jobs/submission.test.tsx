@@ -12,6 +12,20 @@ import {
 } from './submission'
 import { validV15Profile, baselineId } from './v15'
 import { validateTestBody, submissionAllowed, requestLog } from '../../../local/readonly-proxy'
+
+it('没有旧记录或未开放渲染时仍允许只读导出诊断', () => {
+  render(
+    <MemoryRouter>
+      <Context.Provider value={empty}>
+        <TestSubmissionPanel />
+      </Context.Provider>
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByText('旧提交记录只读核对'))
+  const button = screen.getByRole('button', { name: '导出旧提交核对文件' }) as HTMLButtonElement
+  expect(button.disabled).toBe(false)
+  expect(screen.getByText(/仍可导出诊断区分记录缺失/)).toBeTruthy()
+})
 beforeEach(() => {
   const values = new Map<string, string>()
   Object.defineProperty(window, 'localStorage', {
@@ -91,6 +105,32 @@ it('确认绑定当前来源版本和方案，切换资产必须重新确认', (
   ).toBe(true)
   expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
 })
+
+it('已有V15任务号时保持查看原任务，不能从同一浏览器生成第二个V15键', () => {
+  window.localStorage.setItem(
+    submissionSlot,
+    JSON.stringify({
+      key: 'fixture-existing-key',
+      payload: v15Payload(source),
+      job_id: 'fixture-existing-job',
+    }),
+  )
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  render(
+    <MemoryRouter>
+      <Context.Provider value={{ ...empty, status: 'connected', source, v15Enabled: true }}>
+        <TestSubmissionPanel />
+      </Context.Provider>
+    </MemoryRouter>,
+  )
+  expect(
+    (screen.getByRole('button', { name: '确认并提交V15渲染' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+  expect(screen.getByText(/本浏览器已有V15任务记录/)).toBeTruthy()
+  expect(restoreSubmission()?.job_id).toBe('fixture-existing-job')
+  expect(fetcher).not.toHaveBeenCalled()
+})
 it('V15超时后原配置/原键恢复，禁止额外字段进入网络请求', async () => {
   const pending = { key: 'v15-fixture-key', payload: v15Payload(source) }
   const fetcher = vi.fn().mockRejectedValue(Error('offline'))
@@ -103,12 +143,15 @@ it('V15超时后原配置/原键恢复，禁止额外字段进入网络请求', 
 })
 it('输入组装409保留原键并提示检查可能已创建的失败任务', async () => {
   const pending = { key: 'v15-failed-assembly', payload: v15Payload(source) }
-  const fetcher = vi.fn().mockResolvedValue(new Response(
-    JSON.stringify({ detail: { code: 'job_inputs_or_evidence_invalid' } }),
-    { status: 409, headers: { 'X-Request-ID': 'fixture-request' } },
-  ))
+  const fetcher = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ detail: { code: 'job_inputs_or_evidence_invalid' } }), {
+      status: 409,
+      headers: { 'X-Request-ID': 'fixture-request' },
+    }),
+  )
   await expect(submitTest(pending, fetcher)).rejects.toMatchObject({
-    message: expect.stringContaining('可能已创建失败任务'), requestId: 'fixture-request',
+    message: expect.stringContaining('可能已创建失败任务'),
+    requestId: 'fixture-request',
   })
   expect(restoreSubmission()).toEqual(pending)
   expect(fetcher).toHaveBeenCalledOnce()

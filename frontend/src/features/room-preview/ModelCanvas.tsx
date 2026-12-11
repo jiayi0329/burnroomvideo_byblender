@@ -5,6 +5,7 @@ import { OrbitControls } from '@react-three/drei/core/OrbitControls.js'
 import { useGLTF } from '@react-three/drei/core/Gltf.js'
 import { Box3, Vector3, CanvasTexture } from 'three'
 import type { PreviewPoint } from './RoomPreview'
+import { previewScene } from './previewScene'
 
 function PointLabel({ id, selected }: { id: string; selected: boolean }) {
   const texture = useMemo(() => {
@@ -43,7 +44,9 @@ function Model({
   selectedPointId?: string
 }) {
   const { scene } = useGLTF(url, false, false)
-  const clone = useMemo(() => scene.clone(true), [scene])
+  const preview = useMemo(() => previewScene(scene), [scene])
+  const clone = preview.scene
+  useEffect(() => () => preview.dispose(), [preview])
   const bounds = useBounds()
   useEffect(() => {
     bounds.refresh(clone).clip()
@@ -52,9 +55,9 @@ function Model({
     bounds.moveTo(position).lookAt({ target: center })
     const box = new Box3().setFromObject(clone).expandByScalar(0.05)
     onReady(
-      `${points.filter((p) => box.containsPoint(new Vector3(...p.position))).length}/${points.length} 个点位在模型包围盒内（非墙面边界核验）`,
+      `${points.filter((p) => box.containsPoint(new Vector3(...p.position))).length}/${points.length} 个点位在模型包围盒内（非墙面边界核验）${preview.opaqueCorrections ? ' · 网页扫描材质已校正，源资产不变' : ''}`,
     )
-  }, [clone, bounds, reset, points, onReady])
+  }, [clone, bounds, reset, points, onReady, preview.opaqueCorrections])
   return (
     <>
       <primitive object={clone} />

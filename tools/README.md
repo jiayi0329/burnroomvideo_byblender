@@ -1,5 +1,9 @@
 # 诊断与手工集成
 
+第7.1C⑬：room8_v15_new_task_window绑定已部署补丁的七份Compose及旧键missing证据，默认仅计划；启用追加第八份环境覆盖，关闭必须有实际enable回执。复用原锁和GPU空闲预检，本工具不生成键/POST任务。见[独立任务审核](../docs/ROOM8_V15_NEW_TASK_REVIEW.md)。
+
+第7.1C⑫：room8_v15_pending_review默认只读GET并生成七份Compose下的阻塞任务草稿；收到原浏览器的SHA诊断导出后，显式--record路径 --inspect-key才SSH只读核对索引。无POST/清键/索引写入入口。见[旧键审核](../docs/ROOM8_V15_PENDING_REVIEW.md)。
+
 第7.1C⑨：room8_v15_patch_deploy默认生成绑定实际CPU镜像与新备份的最终应用计划；显式批准才允许仅app-server切换及门禁满足的应用回退。v15_patch_deploy_payload复用原HTTP/资产/Compose helper函数，不执行旧构建状态机。见[最终审核](../docs/ROOM8_V15_PATCH_DEPLOY_REVIEW.md)。
 
 第7.1C⑧：room8_v15_patch_trial默认审核新备份绑定的CPU构建/试跑计划，显式批准才SSH；v15_patch_trial_payload为惰性载荷，保留原锁、六份Compose与新备份校验，不重建生产服务或使用GPU。见[CPU审核](../docs/ROOM8_V15_CPU_TRIAL_REVIEW.md)。

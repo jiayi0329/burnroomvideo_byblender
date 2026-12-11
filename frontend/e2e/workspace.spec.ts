@@ -1,5 +1,38 @@
 import { test, expect } from '@playwright/test'
 
+test('旧记录缺失时仍能下载只读诊断，不清键、不提交任务', async ({ page }) => {
+  // Fresh isolated browser context, never the user's existing profile.
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (
+      new URL(request.url()).pathname.startsWith('/api/') &&
+      !['GET', 'HEAD'].includes(request.method())
+    )
+      writes.push(request.method())
+  })
+  await page.route('**/api/**', (route) => route.abort())
+  await page.goto('/simulation')
+  await page.getByText('旧提交记录只读核对', { exact: true }).click()
+  const button = page.getByRole('button', { name: '导出旧提交核对文件', exact: true })
+  await expect(button).toBeEnabled()
+  const downloadPromise = page.waitForEvent('download')
+  await button.click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('room8-pending-submission.json')
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
+  const record = JSON.parse(Buffer.concat(chunks).toString('utf-8'))
+  expect(record.record_state).toBe('missing')
+  expect(record.key_sha256).toBeNull()
+  expect(record.changes_storage).toBe(false)
+  expect(record.creates_or_retries_task).toBe(false)
+  expect(record.browser_origin).toBe(new URL(page.url()).origin)
+  await expect(page.getByText(/诊断已导出：当前浏览器没有旧键记录/)).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('burnscape.test-submission.v1'))).toBeNull()
+  expect(writes).toEqual([])
+})
+
 test('四个中文页面桌面/窄屏访问，无真实API请求或横向溢出', async ({ page }) => {
   const apiRequests: string[] = []
   const errors: string[] = []

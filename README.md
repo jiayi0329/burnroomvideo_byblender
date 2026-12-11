@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **374** 个文件。
+清单共 **386** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -199,7 +199,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>frontend：本地中文前端（64份，不含本机env、私有截图及日志）</summary>
+<summary>frontend：本地中文前端（70份，不含本机env、私有截图及日志）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -212,6 +212,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [frontend/local/readonly-proxy.ts](frontend/local/readonly-proxy.ts) | 受限读取/资产代理及默认关闭的test提交、SHA验证及脱敏关联日志 | 本机Vite，不是生产网关 |
 | [frontend/e2e/controlled-job.spec.ts](frontend/e2e/controlled-job.spec.ts) | 隔离确认提交、任务号恢复、真实契约轮询及断线保护回归 | 离线浏览器夹具，非真实GPU证据 |
 | [frontend/src/features/jobs/submission.ts](frontend/src/features/jobs/submission.ts) | test白名单、提交前保存幂等键、超时不自动重发及真实任务号保存 | 本地前端，默认禁用真实提交 |
+| [frontend/local/submission-reservation.ts](frontend/local/submission-reservation.ts) | 本机审核ID下持久保留一个键/配置SHA | 上游请求前，默认不开启 |
+| [frontend/src/features/jobs/submissionReservation.test.ts](frontend/src/features/jobs/submissionReservation.test.ts) | 单键并发、换键拒绝及代理失败日志 | 临时文件/上游替身 |
+| [frontend/src/features/jobs/pendingDiagnostic.ts](frontend/src/features/jobs/pendingDiagnostic.ts) | 原浏览器旧键SHA及配置只读导出 | 不清键、不请求API |
+| [frontend/src/features/jobs/pendingDiagnostic.test.ts](frontend/src/features/jobs/pendingDiagnostic.test.ts) | 不输出原键、不写存储或请求网络 | 离线测试 |
 | [frontend/src/features/jobs/submission.test.tsx](frontend/src/features/jobs/submission.test.tsx) | 提交白名单/日志/未知响应原键复用与重复点击回归 | 离线测试 |
 | [frontend/src/features/jobs/TestSubmissionPanel.tsx](frontend/src/features/jobs/TestSubmissionPanel.tsx) | 真实受控配置摘要、明确确认、机位及单次请求锁 | 本地前端 |
 | [frontend/src/features/jobs/useJob.ts](frontend/src/features/jobs/useJob.ts) | 指定任务GET轮询、错误停止、手动重取及切换隔离 | 本地前端 |
@@ -233,6 +237,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [frontend/src/features/resources/contracts.ts](frontend/src/features/resources/contracts.ts) | 真实响应校验与点位坐标适配 | 本地前端 |
 | [frontend/src/features/resources/contracts.test.ts](frontend/src/features/resources/contracts.test.ts) | 响应拒绝、坐标与代理日志脱敏回归 | 离线测试 |
 | [frontend/src/features/room-preview/ModelCanvas.tsx](frontend/src/features/room-preview/ModelCanvas.tsx) | R3F/Drei真实GLB、点位、相机控制及空间检查 | 浏览器WebGL |
+| [frontend/src/features/room-preview/previewScene.ts](frontend/src/features/room-preview/previewScene.ts) | 网页独立材质副本校正扫描透射 | 原GLB/纹理/UV不变 |
+| [frontend/src/features/room-preview/previewScene.test.ts](frontend/src/features/room-preview/previewScene.test.ts) | 缓存材质/共享纹理及几何保护 | 离线测试 |
 | [frontend/src/features/room-preview/PointInspector.tsx](frontend/src/features/room-preview/PointInspector.tsx) | 点位只读选择、原始/GLB坐标及图例 | 本地前端 |
 | [frontend/src/features/room-preview/PointInspector.test.tsx](frontend/src/features/room-preview/PointInspector.test.tsx) | 点位详情、选择取消与空数据回归 | 离线测试 |
 | [frontend/src/features/room-preview/RoomPreview.test.tsx](frontend/src/features/room-preview/RoomPreview.test.tsx) | 媒体失败追踪、重取及资源切换回归 | 离线测试 |
@@ -397,7 +403,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（31份）</summary>
+<summary>tools：诊断与手工集成（33份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -426,6 +432,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/room8_v15_patch_backup.py](tools/integration/room8_v15_patch_backup.py) | 批准的新备份、材料SHA与单次执行保护 | 不部署/构建/渲染 |
 | [tools/integration/room8_v15_patch_trial.py](tools/integration/room8_v15_patch_trial.py) | 新备份绑定CPU候选试跑计划与受控入口 | 默认不SSH、不切换生产 |
 | [tools/integration/room8_v15_patch_deploy.py](tools/integration/room8_v15_patch_deploy.py) | 实际候选ID/新备份/CPU回执绑定的应用更新计划 | 默认不SSH，GPU关闭 |
+| [tools/integration/room8_v15_pending_review.py](tools/integration/room8_v15_pending_review.py) | SHA导出验证、七份Compose旧键只读核对及阻塞草稿 | 不提交/清键/写索引 |
+| [tools/integration/room8_v15_new_task_window.py](tools/integration/room8_v15_new_task_window.py) | 旧键缺失后新任务的七份Compose窗口审核 | 默认本地计划，不生成键/POST |
 | [tools/integration/v15_patch_deploy_payload.py](tools/integration/v15_patch_deploy_payload.py) | 仅应用切换、只读验收及门禁回退 | 惰性，不构建/恢复DB |
 | [tools/integration/v15_patch_trial_payload.py](tools/integration/v15_patch_trial_payload.py) | CPU构建/隔离试跑、原锁与生产不变检查 | 惰性，无GPU |
 | [tools/integration/v15_patch_cpu.py](tools/integration/v15_patch_cpu.py) | 候选隔离容器中真实输入打包诊断 | 惰性，无GPU执行 |
@@ -436,7 +444,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（85份）</summary>
+<summary>tests：测试（87份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -525,6 +533,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_v15_patch_backup.py](tests/tools/test_v15_patch_backup.py) | 新备份材料/回执/单次保护与失败日志 | 离线，无SSH |
 | [tests/tools/test_v15_patch_trial.py](tests/tools/test_v15_patch_trial.py) | CPU计划/备份门禁、原锁忙与失败日志 | 离线替身 |
 | [tests/tools/test_v15_patch_deploy.py](tests/tools/test_v15_patch_deploy.py) | 最终计划、未知结果、应用切换/回退与日志 | 临时替身，无线上变更 |
+| [tests/tools/test_v15_pending_review.py](tests/tools/test_v15_pending_review.py) | 原contract指纹、导出校验、阻塞与只读载荷 | 离线替身 |
+| [tests/tools/test_v15_new_task_window.py](tests/tools/test_v15_new_task_window.py) | 新窗口7/8份Compose、回执和原GPU门禁回归 | 离线，无真实启用 |
 
 </details>
 
@@ -544,7 +554,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（28份）</summary>
+<summary>docs：当前规范与指南（30份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -566,6 +576,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md](docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md) | 新备份、CPU试跑、应用部署/回滚材料 | 分阶段另行批准 |
 | [docs/ROOM8_V15_CPU_TRIAL_REVIEW.md](docs/ROOM8_V15_CPU_TRIAL_REVIEW.md) | 新备份绑定的CPU试跑范围/预算/失败处理 | 待单独批准 |
 | [docs/ROOM8_V15_PATCH_DEPLOY_REVIEW.md](docs/ROOM8_V15_PATCH_DEPLOY_REVIEW.md) | 实际镜像ID与新备份绑定的应用更新/回退最终审核 | 未执行，待单独批准 |
+| [docs/ROOM8_V15_PENDING_REVIEW.md](docs/ROOM8_V15_PENDING_REVIEW.md) | 网页预览修复及旧键导出、只读核对和任务阻塞 | 待原浏览器真实记录 |
+| [docs/ROOM8_V15_NEW_TASK_REVIEW.md](docs/ROOM8_V15_NEW_TASK_REVIEW.md) | 旧键不可用后的一个独立任务/新键与窗口审核 | 未授权/未渲染 |
 | [docs/ROOM8_V15_RELEASE_REVIEW.md](docs/ROOM8_V15_RELEASE_REVIEW.md) | 第7.1包、测试、部署前条件和回滚审核 | 中文，未批准部署 |
 | [docs/ROOM8_V15_BACKUP_REVIEW.md](docs/ROOM8_V15_BACKUP_REVIEW.md) | 本次仅备份批准范围、回执绑定和执行命令 | 备份已完成，不含部署 |
 | [docs/ROOM8_V15_DEPLOY_REVIEW.md](docs/ROOM8_V15_DEPLOY_REVIEW.md) | 执行器精确计划、维护锁、只读验收与回退范围 | 本地专项通过，待部署批准 |

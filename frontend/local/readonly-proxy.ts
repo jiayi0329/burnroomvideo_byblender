@@ -4,6 +4,7 @@ import { mkdir, appendFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import http from 'node:http'
+import { reserveSubmission } from './submission-reservation.ts'
 
 export function allowedApiPath(path: string) {
   return (
@@ -211,6 +212,18 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
           return fail(422, 'invalid_test_configuration')
         }
         if (!submissionAllowed(body, env)) return fail(403, 'submission_not_approved')
+        if (body.style_preset === 'v15' && env.ROOM_V15_REVIEW_ID !== undefined) {
+          try {
+            await reserveSubmission(
+              resolve('..', 'data', 'v15-submission-reservations'),
+              env.ROOM_V15_REVIEW_ID,
+              key,
+              body,
+            )
+          } catch {
+            return fail(409, 'v15_review_submission_blocked')
+          }
+        }
         const upstream = await fetch(new URL('/api/room-jobs', target), {
           method: 'POST',
           headers: {

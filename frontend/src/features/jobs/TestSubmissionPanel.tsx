@@ -10,6 +10,8 @@ import {
   type PendingSubmission,
 } from './submission'
 import { Button } from '@/components/ui/button'
+import { pendingDiagnostic } from './pendingDiagnostic'
+import { recorder } from '@/lib/telemetry/operations'
 export function TestSubmissionPanel() {
   const r = useResources(),
     navigate = useNavigate()
@@ -20,6 +22,33 @@ export function TestSubmissionPanel() {
     [pending, setPending] = useState<PendingSubmission | undefined>(restoreSubmission),
     [error, setError] = useState<SubmissionError>()
   const lock = useRef(false)
+  const [diagnosticMessage, setDiagnosticMessage] = useState('')
+  async function exportDiagnostic() {
+    try {
+      const record = await pendingDiagnostic()
+      recorder.record('pending_export', () => {
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(record, null, 2)], { type: 'application/json' }),
+        )
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'room8-pending-submission.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      })
+      setDiagnosticMessage(
+        record.record_state === 'valid'
+          ? '已只读导出旧提交核对文件，未创建或重试任务，原键仍保留。'
+          : record.record_state === 'missing'
+            ? '诊断已导出：当前浏览器没有旧键记录，请核对原浏览器和原网址，勿新建任务。'
+            : record.record_state === 'invalid_format'
+              ? '诊断已导出：发现记录但格式无法识别，原数据已保留，请勿清除。'
+              : '诊断已导出：浏览器限制了存储读取，请保留原数据。',
+      )
+    } catch {
+      setDiagnosticMessage('旧提交记录无法导出，请保留浏览器原数据，不要清除或换键重发。')
+    }
+  }
   const uncertain = pending && !pending.job_id ? pending : undefined
   const effectiveCamera = uncertain?.payload.camera_mode ?? camera
   const effectiveProfile = uncertain?.payload.style_preset ?? profile
@@ -38,6 +67,7 @@ export function TestSubmissionPanel() {
       uncertain.payload.asset_version === r.source?.asset_version &&
       uncertain.payload.layout_version_id === r.source?.layout_version_id)
   const allowed =
+    !(effectiveProfile === 'v15' && pending?.job_id) &&
     sameSource &&
     r.status === 'connected' &&
     !r.stale &&
@@ -85,6 +115,25 @@ export function TestSubmissionPanel() {
         <span className="badge">固定预设 · 不覆盖历史成果</span>
       </div>
       <div className="parameter-body">
+        <details>
+          <summary>旧提交记录只读核对</summary>
+          <p className="tiny muted">
+            仅导出当前浏览器保存的原键SHA和配置，不包含原键，不会创建、重试或清除任务。
+          </p>
+          <Button variant="outline" disabled={busy} onClick={exportDiagnostic}>
+            导出旧提交核对文件
+          </Button>
+          {!pending && (
+            <p className="tiny muted">
+              当前浏览器未检测到有效旧提交记录，仍可导出诊断区分记录缺失或格式异常；这不代表服务器没有任务，请保留原数据。
+            </p>
+          )}
+          {diagnosticMessage && (
+            <p role="status" className="tiny muted">
+              {diagnosticMessage}
+            </p>
+          )}
+        </details>
         <label className="field">
           渲染方案
           <select
@@ -156,6 +205,11 @@ export function TestSubmissionPanel() {
         {!allowed && (
           <p role="status" className="tiny muted">
             真实提交未获批准或服务未就绪。需部署窗口和单次GPU验收分别批准后启用。
+          </p>
+        )}
+        {effectiveProfile === 'v15' && pending?.job_id && (
+          <p role="status">
+            本浏览器已有V15任务记录：{pending.job_id}。请查看原任务，本轮不再创建第二个任务。
           </p>
         )}
         {pending && !pending.job_id && (
