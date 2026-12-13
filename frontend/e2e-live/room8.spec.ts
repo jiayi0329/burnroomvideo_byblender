@@ -1,5 +1,142 @@
 import { test, expect } from '@playwright/test'
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+
+test('真实新V15成片：432帧报告、18秒播放暂停拖动、Range与对应MP4下载', async ({ page, request }) => {
+  const errors: string[] = [], writes: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/') && !['GET', 'HEAD'].includes(r.method())) writes.push(r.method())
+  })
+  const jobId = process.env.ROOM_V15_ACCEPTANCE_JOB ?? '20261213T144225Z_06ab5751'
+  const local = await (await request.get('/local-service/status')).json()
+  expect(local.read_only).toBe(true)
+  const options = await (await request.get('/api/room-jobs/options')).json()
+  expect(options.render_enabled).toBe(false)
+  expect(options.profiles.v15.enabled).toBe(false)
+  const { sources } = await (await request.get('/api/room-jobs/sources')).json()
+  const source = sources.find((s: { room_id: string }) => s.room_id === 'Room8')
+  const prefix = `/api/room-jobs/${jobId}`, query = `?scene_code=${source.scene_code}&room_id=Room8`
+  const detail = await (await request.get(prefix + query)).json()
+  const reportResponse = await request.get(prefix + '/report' + query)
+  expect(reportResponse.ok()).toBe(true)
+  const report = await reportResponse.json()
+  expect(detail.runtime_state).toBe('awaiting_visual_review')
+  expect(detail.style_preset).toBe('v15')
+  expect(detail.completed_frames).toBe(432)
+  expect(detail.total_frames).toBe(432)
+  expect(detail.duration_seconds).toBe(18)
+  expect(detail.resolution).toEqual([1280, 720])
+  expect(detail.fps).toBe(24)
+  expect(report.identity.job_id).toBe(jobId)
+  expect(report.configuration.configuration_sha256).toBe(detail.configuration_sha256)
+  expect(report.technical.status).toBe('passed')
+  expect(Object.values(report.technical.checks)).not.toContain('failed')
+  expect(report.failure).toBeNull()
+  expect(report.video.status).toBe('verified')
+  expect(report.video.url).toBe(detail.video_url)
+  expect(report.human_review.status).toBe('not_recorded')
+  const head = await request.head(detail.video_url)
+  expect(head.status()).toBe(200)
+  expect(Number(head.headers()['content-length'])).toBe(report.video.bytes)
+  const full = await request.get(detail.video_url)
+  const body = await full.body()
+  expect(body.length).toBe(report.video.bytes)
+  expect(createHash('sha256').update(body).digest('hex')).toBe(report.video.sha256)
+  for (const [lo, hi] of [[0, 0], [1024, 2047]]) {
+    const partial = await request.get(detail.video_url, { headers: { Range: `bytes=${lo}-${hi}` } })
+    expect(partial.status()).toBe(206)
+    expect(await partial.body()).toEqual(body.subarray(lo, hi + 1))
+  }
+  await page.goto(`/results?scene=${source.scene_code}&job=${jobId}`)
+  const video = page.getByLabel('归档任务视频')
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), { timeout: 20000 }).toBeGreaterThanOrEqual(2)
+  await expect(video).toHaveAttribute('src', detail.video_url)
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([1280, 720])
+  expect(await video.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(18, 1)
+  await expect(page.locator('.job-report')).toContainText(report.video.sha256)
+  await video.evaluate(async (v: HTMLVideoElement) => { v.muted = true; await v.play() })
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0)
+  await video.evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 9 })
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Math.abs(v.currentTime - 9) < .25 && !v.seeking)).toBe(true)
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('new-v15-9s.png'), fullPage: true })
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('link', { name: '下载已有视频', exact: true }).click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toBe(jobId + '.mp4')
+  const saved = test.info().outputPath(jobId + '.mp4')
+  await download.saveAs(saved)
+  expect(createHash('sha256').update(await readFile(saved)).digest('hex')).toBe(report.video.sha256)
+  await page.reload()
+  await expect(page.getByLabel('归档任务视频')).toHaveAttribute('src', detail.video_url)
+  await page.getByLabel('归档任务视频').evaluate(async (v: HTMLVideoElement) => { v.muted = true; v.currentTime = 0; await v.play() })
+  await expect.poll(() => page.getByLabel('归档任务视频').evaluate((v: HTMLVideoElement) => v.ended), { timeout: 30000, intervals: [500] }).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('new-v15-ended.png'), fullPage: true })
+  expect(errors).toEqual([])
+  expect(writes).toEqual([])
+  await test.info().attach('new-v15-acceptance.json', { contentType: 'application/json',
+    body: Buffer.from(JSON.stringify({ job_id: jobId, frames: 432, duration_seconds: 18, video_sha256: report.video.sha256,
+      human_review: report.human_review.status, writes, errors }, null, 2)) })
+})
+
+test('真实V15失败任务与报告只读恢复，不借用V1视频或重新提交', async ({ page, request }) => {
+  const errors: string[] = [], writes: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/') && !['GET', 'HEAD'].includes(r.method()))
+      writes.push(r.method())
+  })
+  const local = await (await request.get('/local-service/status')).json()
+  expect(local.read_only).toBe(true)
+  expect(local.v15_submit_enabled).toBe(false)
+  const options = await (await request.get('/api/room-jobs/options')).json()
+  expect(options.render_enabled).toBe(false)
+  expect(options.profiles.v15.enabled).toBe(false)
+  const { sources } = await (await request.get('/api/room-jobs/sources')).json()
+  const source = sources.find((s: { room_id: string }) => s.room_id === 'Room8')
+  expect(source).toBeTruthy()
+  const { jobs } = await (await request.get(`/api/room-jobs?scene_code=${source.scene_code}&limit=100`)).json()
+  const failed = jobs.filter((j: { style_preset: string; runtime_state: string }) =>
+    j.style_preset === 'v15' && j.runtime_state === 'failed',
+  ).sort((a: { job_id: string }, b: { job_id: string }) => b.job_id.localeCompare(a.job_id))[0]
+  expect(failed).toBeTruthy()
+  const prefix = `/api/room-jobs/${failed.job_id}`
+  const query = `?scene_code=${source.scene_code}&room_id=Room8`
+  const detail = await (await request.get(prefix + query)).json()
+  const reportResponse = await request.get(prefix + '/report' + query)
+  expect(reportResponse.ok()).toBe(true)
+  const report = await reportResponse.json()
+  expect(report.identity.job_id).toBe(detail.job_id)
+  expect(report.runtime.state).toBe('failed')
+  expect(report.runtime.completed_frames).toBe(detail.completed_frames)
+  expect(report.failure.code).toBe(detail.error_code)
+  expect(detail.video_available).toBe(false)
+  expect(report.video.status).not.toBe('verified')
+  await page.goto(`/results?scene=${source.scene_code}&job=${detail.job_id}`)
+  await expect(page.locator('.connection-notice')).toContainText(detail.job_id)
+  await expect(page.locator('.job-report')).toContainText(detail.error_code, { timeout: 20000 })
+  await expect(page.getByText('当前任务无可用视频', { exact: true })).toBeVisible()
+  await expect(page.locator('video')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '下载已有视频', exact: true })).toHaveCount(0)
+  const refreshed = page.waitForResponse((r) => r.url().includes(prefix + '/report?'))
+  await page.getByRole('button', { name: '重新读取报告', exact: true }).click()
+  expect((await refreshed).status()).toBe(200)
+  await page.reload()
+  await expect(page.locator('.job-report')).toContainText(detail.error_code, { timeout: 20000 })
+  await page.screenshot({ path: test.info().outputPath('v15-failed-readonly.png'), fullPage: true })
+  expect(writes).toEqual([])
+  expect(errors).toEqual([])
+  await test.info().attach('readonly-v15-report.json', {
+    body: Buffer.from(JSON.stringify({ job_id: detail.job_id, runtime_state: detail.runtime_state,
+      completed_frames: detail.completed_frames, error_code: detail.error_code, video_available: false,
+      request_id: reportResponse.headers()['x-request-id'], local_read_only: true,
+      server_render_enabled: false, writes, errors }, null, 2)),
+    contentType: 'application/json',
+  })
+})
 
 test('真实空间摘要：11顶点、13内部点、门口32、历史22、刷新重取及响应式', async ({
   page,
@@ -159,7 +296,7 @@ test('真实已有V1任务恢复、播放拖动Range与下载（不依赖MinIO�
   expect(errors).toEqual([])
   expect(writes).toEqual([])
 })
-test('真实Room8 GLB、点位、检查图与原V1视频只读验收', async ({ page, request }) => {
+test('真实Room8 GLB、点位、检查图与当前可用成果只读验收', async ({ page, request }) => {
   const errors: string[] = []
   const writes: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -248,7 +385,18 @@ test('真实Room8 GLB、点位、检查图与原V1视频只读验收', async ({ 
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState))
     .toBeGreaterThanOrEqual(2)
-  expect(await video.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(24, 0)
+  const history = await request.get(`/api/room-jobs?scene_code=${source.scene_code}&limit=100`)
+  const { jobs } = await history.json()
+  const complete = jobs.filter((j: { technical_complete: boolean; video_available: boolean; asset_version: string }) =>
+    j.technical_complete && j.video_available && j.asset_version === source.asset_version,
+  )
+  const current = complete.filter((j: { style_preset: string }) => j.style_preset === 'v15')
+    .sort((a: { job_id: string }, b: { job_id: string }) => b.job_id.localeCompare(a.job_id))[0]
+    ?? complete.filter((j: { preset: string }) => j.preset === 'final')
+      .sort((a: { job_id: string }, b: { job_id: string }) => b.job_id.localeCompare(a.job_id))[0]
+  expect(current).toBeTruthy()
+  await expect(video).toHaveAttribute('src', current.video_url)
+  expect(await video.evaluate((v: HTMLVideoElement) => v.duration)).toBeCloseTo(current.duration_seconds, 0)
   await video.evaluate((v: HTMLVideoElement) => {
     v.currentTime = 12
   })
@@ -257,20 +405,18 @@ test('真实Room8 GLB、点位、检查图与原V1视频只读验收', async ({ 
       video.evaluate((v: HTMLVideoElement) => Math.abs(v.currentTime - 12) < 0.5 && !v.seeking),
     )
     .toBe(true)
-  const history = await request.get(`/api/room-jobs?scene_code=${source.scene_code}`)
-  const { jobs } = await history.json()
-  const v1 = jobs.find((j: { job_id: string }) => j.job_id === '20261105T040552Z_91f5fb7d')
-  expect(v1).toBeTruthy()
-  const range = await request.get(v1.video_url, { headers: { Range: 'bytes=0-0' } })
+  const range = await request.get(current.video_url, { headers: { Range: 'bytes=0-0' } })
   expect(range.status()).toBe(206)
   expect((await range.body()).length).toBe(1)
-  const download = await request.get(v1.video_url)
+  const download = await request.get(current.video_url)
   expect(download.status()).toBe(200)
+  const currentReport = await (await request.get(`/api/room-jobs/${current.job_id}/report?scene_code=${source.scene_code}`)).json()
+  expect(currentReport.video.status).toBe('verified')
   expect(
     createHash('sha256')
       .update(await download.body())
       .digest('hex'),
-  ).toBe('c339c91d12709797b43989c680474286e5b2641a64de160d3fde7902267404dd')
+  ).toBe(currentReport.video.sha256)
   await video.evaluate(async (v: HTMLVideoElement) => {
     v.muted = true
     v.currentTime = 0
@@ -282,7 +428,7 @@ test('真实Room8 GLB、点位、检查图与原V1视频只读验收', async ({ 
       intervals: [500],
     })
     .toBe(true)
-  await page.screenshot({ path: 'test-results/真实Room8-V1播放.png', fullPage: true })
+  await page.screenshot({ path: 'test-results/真实Room8-当前成果播放.png', fullPage: true })
   const downloadEvent = page.waitForEvent('download')
   await page.getByRole('link', { name: '下载视频', exact: true }).click()
   expect(await (await downloadEvent).failure()).toBeNull()

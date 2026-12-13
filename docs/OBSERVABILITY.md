@@ -1,5 +1,9 @@
 # 操作日志与执行追踪
 
+第7.1C㉕：browser_task复用room.v15.browser_task的GET/准备/获批环境阶段JSONL、trace及单次标记，默认仅准备。旧reservation仅读取SHA，无原键；窗口不包含任务POST。新增11项离线测试覆盖成功/失败日志、旧记录不变、九/十份Compose与未知结果不重试。实际前端可信持久上报仍未接入，不把新审核工具当作已实现全链路监控。
+
+第7.1C㉒：execution_deploy沿用既有应用更新载荷，复用room.v15.execution_deploy阶段JSONL及trace，单次标记、实际部署/回退回执与未知结果分开保存；本地额外核验更新后Compose精确为原八份加新镜像覆盖。新增8项离线测试含成功/失败日志，不代表真实部署或回退已执行。
+
 第7.1C⑲：execution_trial复用room.v15.execution_trial阶段JSONL/trace，固定新备份本地和服务器原字节两份SHA；准备计划与单次请求/未知结果分开保存，远端沿用阶段及build/CPU日志。7项新离线测试覆盖默认不SSH、门禁、漂移、未知结果和成功/失败日志。未执行真实候选试跑。
 
 第7.1C⑱：execution_backup复用room.v15.execution_backup的validate_materials/approved_backup_ssh及trace，保存单次请求、真实备份回执或outcome-unknown，失败不重试、不打印原始stderr。6项新增离线测试覆盖成功/失败关联日志及门禁；本地核验不冒充已执行备份。

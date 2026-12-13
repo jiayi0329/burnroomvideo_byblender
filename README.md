@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **393** 个文件。
+清单共 **397** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -230,7 +230,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [frontend/src/features/resources/SpatialPanel.tsx](frontend/src/features/resources/SpatialPanel.tsx) | 核对版本/GLB/点位后显示归档边界、真实成员及历史起火点 | 本地只读前端，真实接口已验收 |
 | [frontend/src/features/resources/SpatialPanel.test.tsx](frontend/src/features/resources/SpatialPanel.test.tsx) | 摘要门禁、GLB不匹配拒绝及换版本清图回归 | 离线测试 |
 | [frontend/playwright.live.config.ts](frontend/playwright.live.config.ts) | 显式真实资源浏览器验收配置 | 本机Edge/已连接隧道 |
-| [frontend/e2e-live/room8.spec.ts](frontend/e2e-live/room8.spec.ts) | 真实GLB、点位、三图、V1播放/Range/下载及响应式验收 | 显式只读联网测试 |
+| [frontend/e2e-live/room8.spec.ts](frontend/e2e-live/room8.spec.ts) | GLB/点位/三图、V1历史、新V15成片/失败报告及响应式 | 显式只读联网测试，不提交任务 |
 | [frontend/src/features/resources/ResourceProvider.tsx](frontend/src/features/resources/ResourceProvider.tsx) | 真实来源、资产、点位、历史读取及刷新 | 本地前端 |
 | [frontend/src/features/resources/ResourceProvider.test.tsx](frontend/src/features/resources/ResourceProvider.test.tsx) | 断线保留、恢复身份与缺少配置回归 | 离线测试 |
 | [frontend/src/features/resources/context.ts](frontend/src/features/resources/context.ts) | 跨页资源与连接状态上下文 | 本地前端 |
@@ -403,7 +403,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（37份）</summary>
+<summary>tools：诊断与手工集成（39份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -437,6 +437,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/room8_v15_execution_review.py](tools/integration/room8_v15_execution_review.py) | 目录适配补丁候选、阻塞审核材料及实际窗口只读核验 | 默认本地；无构建/部署/渲染动作 |
 | [tools/integration/room8_v15_execution_backup.py](tools/integration/room8_v15_execution_backup.py) | 实际八份Compose下获批新备份的单次执行器 | 默认仅核验，显式批准/暂停参数才SSH |
 | [tools/integration/room8_v15_execution_trial.py](tools/integration/room8_v15_execution_trial.py) | 绑定新备份的目录适配候选构建/CPU试跑审核 | 默认本地计划，不切换生产或使用GPU |
+| [tools/integration/room8_v15_execution_deploy.py](tools/integration/room8_v15_execution_deploy.py) | 绑定实际候选ID及八份Compose的最终应用更新审核 | 默认本地，独立批准后仅app更新及受控回退 |
+| [tools/integration/room8_v15_browser_task.py](tools/integration/room8_v15_browser_task.py) | 九份Compose下独立网页任务审核与获批窗口操作 | 默认只读准备，不POST/生成任务键/启动GPU |
 | [tools/integration/v15_execution_cpu.py](tools/integration/v15_execution_cpu.py) | 目录适配候选的真实输入冻结引擎CPU准备载荷 | 惰性，独立容器试跑须另审，不运行Blender |
 | [tools/integration/v15_patch_deploy_payload.py](tools/integration/v15_patch_deploy_payload.py) | 仅应用切换、只读验收及门禁回退 | 惰性，不构建/恢复DB |
 | [tools/integration/v15_patch_trial_payload.py](tools/integration/v15_patch_trial_payload.py) | CPU构建/隔离试跑、原锁与生产不变检查 | 惰性，无GPU |
@@ -448,7 +450,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（90份）</summary>
+<summary>tests：测试（92份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -542,6 +544,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_v15_execution_review.py](tests/tools/test_v15_execution_review.py) | 目录补丁确定性、CPU隔离、只读窗口核验及失败日志 | 离线替身，无真实SSH/Docker |
 | [tests/tools/test_v15_execution_backup.py](tests/tools/test_v15_execution_backup.py) | 八份Compose备份、29文件、单次保护及关联日志 | 离线替身，无真实备份 |
 | [tests/tools/test_v15_execution_trial.py](tests/tools/test_v15_execution_trial.py) | 目录候选CPU载荷、原锁/资源门禁、计划与备份漂移 | 离线替身，无构建/CPU容器执行 |
+| [tests/tools/test_v15_execution_deploy.py](tests/tools/test_v15_execution_deploy.py) | 实际候选/CPU门禁、八份Compose、单次执行及回退 | 离线替身，无真实应用更新 |
+| [tests/tools/test_v15_browser_task.py](tests/tools/test_v15_browser_task.py) | 九/十份Compose、旧键保留、单次窗口及阶段日志 | 离线替身，无真实窗口/GPU任务 |
 
 </details>
 

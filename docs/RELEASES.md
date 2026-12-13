@@ -1,5 +1,23 @@
 # 阶段性发布与基线记录
 
+## 2026-12-14 首次网页V15真实任务技术闭环完成（7.1C㉘）
+
+用户从专用持久浏览器确认提交20261213T144225Z_06ab5751，新版/api/room-jobs异步返回任务并展示真实进度，最终432/432帧、18秒、24fps、1280×720；耗时4783.826秒。状态awaiting_visual_review，7项技术校验passed，新MP4 SHA17f5b18019d78fe9121c22f6f74ca66ae37a6b0bf9dc95bbe1c8fe4835e396ee、2,278,923字节。新视频的真实Edge完整播放/暂停/拖动、刷新恢复、Range206及API/浏览器下载SHA通过，无写请求或控制台错误；55单元、5离线浏览器、类型/Lint/构建通过。
+
+终态后用户按既有批准安全关闭环境窗口，本地及服务器提交均关闭；关闭回执SHA20d5368ec0846f7ed69d267034da1f803923e63f8b087ef6a17f76cfd450e0b5，同029a04c9镜像、10份Compose保留。旧键、失败记录及V1/R3/原实验归档未覆盖，无追加GPU任务。人工视觉审核尚未记录，技术闭环不是导师效果认可，也不是任意模型/自由参数功能验收。
+
+本地证据data/test-reports/v15-completed-237eb15d1a34461fa3f9c26ccdc58302/acceptance.json，SHA7920225b4ea4c52192b7cf886eb6b9c6df0fd46a2b7eae4f18c9c17a129de817，包含新MP4、报告、两张独立截图及浏览器下载副本。未提交Git、未公网部署。本轮不重复模型资源验收，沿用㉔证据；新MP4播放/下载无需MinIO本地隧道。
+
+## 2026-12-13 目录适配补丁后的网页只读验收（7.1C㉔）
+
+用户恢复MinIO本地隧道后，4项真实Edge测试全部通过；新增失败V15任务/错误报告只读恢复及无媒体误用/无隐式重试检查。空间摘要、真实GLB及操作、14点、3张检查图、历史V1完整播放/Range/下载和1440/390布局通过，无业务写请求及控制台错误。55项单元、5项离线浏览器、类型/Lint/生产构建通过。证据data/test-reports/room8-web-post-deploy-db3f25fdd855488389b1c34bcbb3ddb6/acceptance.json，SHA5efe00e6d747161196a1cd349ebc2e5884b04ac0775f7aa9ae77d836d1205e25，7张截图已独立存档。未启用提交或创建任务，没有新V15成片；V1历史媒体验收不能代替新V15 GPU闭环。完整状态见PROJECT_STATUS/ROOM8_V15_WEB。
+
+## 2026-12-13 V15源场景外执行目录适配补丁上线（7.1C㉓）
+
+用户明确批准后仅更新app-server，镜像burnroom-app:v15-output-fix-31e5dd1fe86e，实际ID sha256:029a04c9b486eff245a411aecff9355a98c119e6a446e874d7fe40fb465e9ee1。原八份Compose按序保留并追加独立镜像覆盖，共九份；渲染/V15提交保持关闭。完整回执execution-fix-deployment-fbcc170acd0b4c049ef17907b85f2914/deployment-receipt.json，SHA 29a296e2cde21c6edca83e74d2d9005cc6f5c40bc69530a2ef522c076c2499a4；服务器20项只读HTTP检查通过（历史V1视频HEAD/Range、空间摘要、报告、GLB与3张检查图SHA等），未触发回退，输入未变，无GPU、数据库修改或公网部署。
+
+修复此前网页V15任务在engine_preparation阶段因输出位于源场景内而被拒绝的问题：独立持久执行区、校验采集真实帧及成果，保留冻结75份视觉源码和原安全门禁。前置新备份29文件/八份Compose已核验，候选真实CPU准备14.42秒通过。该发布不是新GPU渲染验收；没有新V15视频，旧失败任务仍保留，后续网页只读复验和单独GPU授权待办。
+
 ## 2026-12-11 应用补丁后的网页只读复验（7.1C⑪）
 
 真实浏览器三项测试通过：空间边界/点位、V1媒体完整播放/Range/下载、GLB/模型操作/检查图及桌面手机响应式。无业务写请求或控制台错误，提交开关保持关闭。证据data/test-reports/room8-web-readonly-7addf11ad49448a895126fe4748cf476/acceptance.json及4张截图，SHA44c399a814a7f8e86e54915c2683a58f947e8412f0cc5cbe43c44d8de86e222f。GLB偏暗仍未解决，包围盒检查不等于完整点位几何校验；视频是历史V1，V15新任务尚未完成，不宣称真实新GPU网页闭环通过。详见ROOM8_V15_WEB。
