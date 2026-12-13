@@ -1,5 +1,15 @@
 # 测试入口与验收口径
 
+2026-12-13第7.1C⑲：test_v15_execution_trial新增7项，验证保留原维护锁及资源门禁的候选载荷、默认仅本地计划、显式批准/暂停前置、描述符绑定、备份漂移、未知结果与重复执行拒绝及失败日志；与新备份/审核和旧trial共37项通过。没有Docker构建、CPU容器执行或生产切换。
+
+2026-12-13第7.1C⑱：test_v15_execution_backup新增6项，覆盖默认不SSH/暂停提交门禁、材料漂移、单次执行及关联成功日志、超时未知结果保留/失败日志、八份Compose及29文件回执和远端失败回执保留。与execution_review和旧patch_backup共26项通过，均为离线替身，不是真实备份结果。
+
+2026-12-13第7.1C⑰：新增关闭回执三项回归，覆盖实际八份Compose保持、开关/回退/镜像漂移拒绝、Compose SHA/顺序漂移拒绝。execution_review共14项，与旧窗口/审核/材料合计40项通过；未以此替代真实备份或CPU试跑。
+
+2026-12-11第7.1C⑰：test_v15_execution_review新增11项候选归档确定性/单文件范围、CPU隔离及真实prepare载荷、默认不SSH、7/8份Compose开关分类、漂移/忙停止、未知结果不重试、成功/失败日志及材料指纹测试；与旧窗口/补丁审核/材料共37项通过。只读检查和CPU试跑均以替身测试，尚未取得新远端检查或CPU运行回执。新审核包默认不可执行，不能复用旧部署批准。
+
+2026-12-11第7.1C⑯：运行test_room_v15_jobs、test_room_jobs、test_room_job_report、test_story18和test_story18_baseline共112项通过。V15新增9项覆盖独立执行目录/重叠拒绝/不可重复/复制损坏与重定向、只采集完整SHA帧、记录回退拒绝、日志与终态发布；原协调器测试也更新为外部执行及回收链路，使用进程/GPU/SQL替身，不代表真实渲染。另以真实本地Room8副本直接运行冻结story18_prepare，验证旧场景内输出仍被拒绝、新外部输出CPU准备通过、75份冻结源码及源资产未变。私有证据data/test-reports/v15-external-cpu-65b5b5afbbab4d4bac2670501d4755d2/acceptance.json；没有Blender、SSH、SQL或远端部署。
+
 第7.1C⑬：test_v15_new_task_window新增7项7/8份Compose、missing证据、回执/计划漂移、默认不SSH、未知结果及单次标记回归，相关21项通过。前端submissionReservation.test.ts覆盖临时单键文件、并发和代理阻断/脱敏日志；55项单元、5项离线浏览器通过，无真实GPU提交。
 
 第7.1C⑫：test_v15_pending_review新增4项固定payload/原contract指纹、SHA导出及额外字段拒绝、默认阻塞不SSH、日志/嵌套只读载荷编译检查，相关16项通过。前端新增预览副本保护及导出不清键/不请求网络测试；真实用户旧键仍需导出后核查。

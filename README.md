@@ -137,7 +137,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **386** 个文件。
+清单共 **393** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -327,7 +327,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [backend/services/room_registration.py](backend/services/room_registration.py) | 只读构造Room8登记清单，验证基础资产、冻结R3、视频回执和历史签名 | 普通Python |
 | [backend/services/room_job_service.py](backend/services/room_job_service.py) | 文件任务查询/幂等预留、GPU冲突检查、进程交接及摘要同步；不直接调用Blender | 普通Python |
 | [backend/services/room_v15_service.py](backend/services/room_v15_service.py) | 固定V15契约、默认关闭、源码/资产预检、异步预留与视频证据适配 | 本地离线实现，未部署 |
-| [backend/services/room_v15_runtime.py](backend/services/room_v15_runtime.py) | 预留交接、冻结引擎调度、实际帧进度与成果发布 | 复用原锁/状态，未真实API渲染验收 |
+| [backend/services/room_v15_runtime.py](backend/services/room_v15_runtime.py) | 预留交接、场景外独立执行、校验采集实际帧及成果 | 冻结引擎/原锁保留；目录修复已离线验证，未新GPU验收 |
 | [backend/services/room_job_report.py](backend/services/room_job_report.py) | R3/V15只读报告、技术/人工区分、追踪与有限事件 | 无DB/GPU/审核写入，未部署 |
 | [backend/services/room_spatial_context.py](backend/services/room_spatial_context.py) | 历史任务空间摘要与数据指纹核验，未部署 | 普通Python/只读 |
 | [backend/services/room_video.py](backend/services/room_video.py) | 回执SHA核对缓存和单Range/HEAD MP4流式响应，拒绝证据不一致 | 普通Python |
@@ -403,7 +403,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tools：诊断与手工集成（33份）</summary>
+<summary>tools：诊断与手工集成（37份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -434,6 +434,10 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tools/integration/room8_v15_patch_deploy.py](tools/integration/room8_v15_patch_deploy.py) | 实际候选ID/新备份/CPU回执绑定的应用更新计划 | 默认不SSH，GPU关闭 |
 | [tools/integration/room8_v15_pending_review.py](tools/integration/room8_v15_pending_review.py) | SHA导出验证、七份Compose旧键只读核对及阻塞草稿 | 不提交/清键/写索引 |
 | [tools/integration/room8_v15_new_task_window.py](tools/integration/room8_v15_new_task_window.py) | 旧键缺失后新任务的七份Compose窗口审核 | 默认本地计划，不生成键/POST |
+| [tools/integration/room8_v15_execution_review.py](tools/integration/room8_v15_execution_review.py) | 目录适配补丁候选、阻塞审核材料及实际窗口只读核验 | 默认本地；无构建/部署/渲染动作 |
+| [tools/integration/room8_v15_execution_backup.py](tools/integration/room8_v15_execution_backup.py) | 实际八份Compose下获批新备份的单次执行器 | 默认仅核验，显式批准/暂停参数才SSH |
+| [tools/integration/room8_v15_execution_trial.py](tools/integration/room8_v15_execution_trial.py) | 绑定新备份的目录适配候选构建/CPU试跑审核 | 默认本地计划，不切换生产或使用GPU |
+| [tools/integration/v15_execution_cpu.py](tools/integration/v15_execution_cpu.py) | 目录适配候选的真实输入冻结引擎CPU准备载荷 | 惰性，独立容器试跑须另审，不运行Blender |
 | [tools/integration/v15_patch_deploy_payload.py](tools/integration/v15_patch_deploy_payload.py) | 仅应用切换、只读验收及门禁回退 | 惰性，不构建/恢复DB |
 | [tools/integration/v15_patch_trial_payload.py](tools/integration/v15_patch_trial_payload.py) | CPU构建/隔离试跑、原锁与生产不变检查 | 惰性，无GPU |
 | [tools/integration/v15_patch_cpu.py](tools/integration/v15_patch_cpu.py) | 候选隔离容器中真实输入打包诊断 | 惰性，无GPU执行 |
@@ -444,7 +448,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>tests：测试（87份）</summary>
+<summary>tests：测试（90份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -535,6 +539,9 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [tests/tools/test_v15_patch_deploy.py](tests/tools/test_v15_patch_deploy.py) | 最终计划、未知结果、应用切换/回退与日志 | 临时替身，无线上变更 |
 | [tests/tools/test_v15_pending_review.py](tests/tools/test_v15_pending_review.py) | 原contract指纹、导出校验、阻塞与只读载荷 | 离线替身 |
 | [tests/tools/test_v15_new_task_window.py](tests/tools/test_v15_new_task_window.py) | 新窗口7/8份Compose、回执和原GPU门禁回归 | 离线，无真实启用 |
+| [tests/tools/test_v15_execution_review.py](tests/tools/test_v15_execution_review.py) | 目录补丁确定性、CPU隔离、只读窗口核验及失败日志 | 离线替身，无真实SSH/Docker |
+| [tests/tools/test_v15_execution_backup.py](tests/tools/test_v15_execution_backup.py) | 八份Compose备份、29文件、单次保护及关联日志 | 离线替身，无真实备份 |
+| [tests/tools/test_v15_execution_trial.py](tests/tools/test_v15_execution_trial.py) | 目录候选CPU载荷、原锁/资源门禁、计划与备份漂移 | 离线替身，无构建/CPU容器执行 |
 
 </details>
 

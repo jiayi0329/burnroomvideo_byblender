@@ -5,7 +5,7 @@ they are NOT Blender output, a media decode test, or a real service response.
 """
 from contextlib import contextmanager
 from copy import deepcopy
-import io,json,os,struct
+import io,json,os,struct,shutil
 from pathlib import Path
 from unittest.mock import patch,MagicMock
 from tests.backend.test_room_jobs import JobsFixture
@@ -285,16 +285,121 @@ class V15Jobs(JobsFixture):
             job,spec,_=self.reserve();out,records=self.engine_fixture(job,spec)
             record=jobs.read_document(job,'api_request.json');record['snapshot_signature']=spec['signature'];self.write(job/'api_request.json',record)
             self.write(job/'api_launch.json',{'pid':os.getpid()})
+            code=job/spec['v15']['package_code']
+            with patch('experiments.story18_contract.validate'):
+                execution=runtime.prepare_execution(job,spec,code)
+            external=execution.parent/'movie-output'/out.name
+            external.parent.mkdir();shutil.move(str(out),str(external))
             process=MagicMock(returncode=0);process.poll.side_effect=[None,0]
             with patch('sys.stdin',io.StringIO('go\n')),patch.object(runtime,'package_code',return_value=job/spec['v15']['package_code']),\
+                 patch.object(runtime,'prepare_execution',return_value=execution),\
                  patch.object(runtime.subprocess,'Popen',return_value=process) as popen,patch.object(runtime.time,'sleep'),\
                  patch.object(runtime.contract,'check_guards') as guards:
                 jobs.run_reserved(job)
             self.assertIn('experiments.story18_runner',popen.call_args.args[0]);self.assertNotIn('blender',popen.call_args.args[0])
             self.assertIn('--execute-approved-story18',popen.call_args.args[0]);self.assertGreaterEqual(guards.call_count,3)
+            self.assertEqual(popen.call_args.kwargs['cwd'],execution)
+            self.assertFalse(execution.is_relative_to(self.scene))
             self.assertEqual(jobs.read_document(job,'status.json')['state'],'awaiting_visual_review')
             self.assertTrue(jobs.get_job(self.scene.name,job.name)['video_available'])
         self.assertTrue(stub.sync.called)
+
+    def test_external_execution_is_fresh_bound_and_byte_identical(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        code=job/spec['v15']['package_code'];before=(code/'movie-control.json').read_bytes()
+        with patch('experiments.story18_contract.validate') as validate:
+            execution=runtime.prepare_execution(job,spec,code)
+        self.assertTrue(execution.is_relative_to(self.root/'v15-executions'))
+        self.assertFalse(execution.is_relative_to(self.scene))
+        self.assertEqual((execution/'movie-control.json').read_bytes(),before)
+        self.assertEqual((code/'movie-control.json').read_bytes(),before)
+        validate.assert_called_once_with(contract.read_json(execution/'movie-control.json'),execution)
+        receipt=contract.read_json(job/'v15_execution.json')
+        self.assertEqual(receipt['snapshot_signature'],spec['signature'])
+        self.assertEqual(receipt['workspace'],str(execution.parent))
+        with self.assertRaises(FileExistsError):runtime.prepare_execution(job,spec,code)
+        self.assertTrue(any(e.get('stage')=='prepare_external_execution' and e.get('event')=='success' for e in self.events()))
+        self.assertTrue(any(e.get('stage')=='prepare_external_execution' and e.get('event')=='failure' for e in self.events()))
+
+    def test_external_execution_rejects_overlap_before_copy_or_launch(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        # Source scene at DATA_ROOT: no child output can satisfy separation.
+        spec=deepcopy(spec);spec['inputs']['points']=str(self.root/'points.json')
+        with patch.object(runtime.shutil,'copytree') as copy:
+            with self.assertRaisesRegex(ValueError,'overlaps'):runtime.prepare_execution(job,spec,job/spec['v15']['package_code'])
+        copy.assert_not_called();self.assertFalse((job/'v15_execution.json').exists())
+
+    def test_external_execution_rejects_redirected_package_entry(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        code=job/spec['v15']['package_code']
+        with patch.object(Path,'is_symlink',return_value=True),patch.object(runtime.shutil,'copytree') as copy:
+            with self.assertRaisesRegex(ValueError,'Redirected'):runtime.prepare_execution(job,spec,code)
+        copy.assert_not_called()
+
+    def test_external_execution_rejects_copy_corruption(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        code=job/spec['v15']['package_code'];copytree=shutil.copytree
+        def corrupt(source,target):
+            copytree(source,target);(target/'movie-control.json').write_bytes(b'changed')
+        with patch.object(runtime.shutil,'copytree',side_effect=corrupt):
+            with self.assertRaisesRegex(ValueError,'copy differs'):runtime.prepare_execution(job,spec,code)
+
+    def external_fixture(self):
+        with self.v15_stubs():job,spec,_=self.reserve()
+        out,records=self.engine_fixture(job,spec);code=job/spec['v15']['package_code']
+        with patch('experiments.story18_contract.validate'):
+            execution=runtime.prepare_execution(job,spec,code)
+        external=execution.parent/'movie-output'/out.name
+        external.parent.mkdir();shutil.move(str(out),str(external))
+        return job,spec,code,execution,external,records
+
+    def test_external_progress_copies_only_committed_verified_frames(self):
+        job,spec,code,execution,external,records=self.external_fixture()
+        (external/'frames.jsonl').write_text(json.dumps(records[0])+'\n'+json.dumps(records[1])[:20],encoding='utf-8')
+        out=runtime.collect_execution(job,execution,code)
+        self.assertTrue(out.is_relative_to(job))
+        self.assertEqual(len(runtime.progress(job,spec,out)),1)
+        self.assertTrue((out/'frames/frame_000001.png').is_file())
+        self.assertFalse((out/'frames/frame_000002.png').exists())
+        with patch.object(runtime.contract,'digest',wraps=contract.digest) as digest:
+            self.assertEqual(runtime.collect_execution(job,execution,code),out)
+            digest.assert_not_called()  # No rehashing every old PNG each poll.
+        self.assertTrue(any(e.get('stage')=='collect_engine_evidence' and e.get('event')=='success' for e in self.events()))
+
+    def test_external_collection_rejects_corrupt_frame_without_publishing_record(self):
+        job,spec,code,execution,external,records=self.external_fixture()
+        (external/'frames/frame_000001.png').write_bytes(b'corrupted')
+        with self.assertRaisesRegex(ValueError,'frame changed'):runtime.collect_execution(job,execution,code)
+        self.assertFalse((code.parent/'movie-output'/external.name/'frames.jsonl').exists())
+        self.assertTrue(any(e.get('stage')=='collect_engine_evidence' and e.get('event')=='failure' for e in self.events()))
+
+    def test_external_collection_rejects_record_rewind(self):
+        job,spec,code,execution,external,records=self.external_fixture()
+        runtime.collect_execution(job,execution,code)
+        (external/'frames.jsonl').write_text('',encoding='utf-8')
+        with self.assertRaisesRegex(ValueError,'regressed'):runtime.collect_execution(job,execution,code)
+
+    def test_external_final_collection_preserves_logs_and_original_video(self):
+        job,spec,code,execution,external,records=self.external_fixture()
+        (external/'blender.log').write_bytes(b'test only: no Blender process')
+        before=(external/'room8_story18.mp4').read_bytes()
+        out=runtime.collect_execution(job,execution,code,complete=True)
+        with patch.object(runtime.contract,'check_guards'):
+            runtime.finish(job,spec,out,2)
+        self.assertEqual((job/'room8_story18.mp4').read_bytes(),before)
+        self.assertEqual((external/'room8_story18.mp4').read_bytes(),before)
+        self.assertEqual((out/'blender.log').read_bytes(),b'test only: no Blender process')
+        self.assertEqual(jobs.read_document(job,'status.json')['state'],'awaiting_visual_review')
+
+    def test_external_preparation_failure_never_starts_engine(self):
+        with self.v15_stubs() as stub:
+            job,spec,_=self.reserve();self.write(job/'api_launch.json',{'pid':os.getpid()})
+            with patch('sys.stdin',io.StringIO('go\n')),patch.object(runtime,'package_code'),\
+                 patch.object(runtime,'prepare_execution',side_effect=ValueError('unsafe workspace')),\
+                 patch.object(runtime.contract,'check_guards'),patch.object(runtime.subprocess,'Popen') as process:
+                with self.assertRaisesRegex(ValueError,'unsafe workspace'):jobs.run_reserved(job)
+            process.assert_not_called()
+        self.assertEqual(jobs.read_document(job,'api_failure.json')['phase'],'input_verification')
 
     def test_package_control_hash_and_source_binding_cannot_be_changed(self):
         with self.v15_stubs():

@@ -4,7 +4,7 @@ Adapts actual engine records to the existing job state/manifest contract. No
 alternate GPU path, resume, database schema or synthetic progress is introduced.
 """
 from __future__ import annotations
-import json,os,signal,subprocess,sys,time
+import json,os,signal,subprocess,sys,time,shutil,tempfile
 from pathlib import Path
 from backend.paths import project_root
 from backend.services.room_registration import inside
@@ -31,6 +31,107 @@ def engine_output(job,code):
     children=list(root.iterdir())
     if len(children)!=1 or not children[0].is_dir() or children[0].is_symlink():raise ValueError('Unexpected engine outputs')
     return directory(job,children[0])
+
+
+@traced('room.api.v15','prepare_external_execution')
+def prepare_execution(job,spec,code):
+    """Persistent, fresh engine workspace outside every source scene.
+
+    Frozen runner bytes and its sibling-output requirement stay unchanged.
+    Keep failed workspaces for diagnosis; never resume or reuse them.
+    """
+    from backend.services import room_job_service as jobs
+    data=jobs.DATA_ROOT.resolve(strict=True)
+    root=directory(data,data/'v15-executions',required=False)
+    for source in (Path(spec['inputs']['asset']).parent,Path(spec['inputs']['points']).parent):
+        source=source.resolve(strict=True)
+        if root.is_relative_to(source) or source.is_relative_to(root):
+            raise ValueError('Execution root overlaps source scene data')
+    if not job.resolve().is_relative_to(data):raise ValueError('Job outside data root')
+    # The exclusive receipt also prevents an interrupted preparation being reused.
+    with (job/'v15_execution.json').open('x',encoding='utf-8') as receipt:
+        root.mkdir(mode=0o700,exist_ok=True)
+        workspace=Path(tempfile.mkdtemp(prefix='execution-',dir=root))
+        json.dump({'schema_version':1,'job_id':job.name,'snapshot_signature':spec['signature'],
+            'workspace':str(workspace),'control_sha256':spec['v15']['control_sha256'],
+            'trace_id':current_context().get('trace_id')},receipt)
+    target=workspace/'code'
+    for path in code.rglob('*'):
+        if path.is_symlink() or (not path.is_file() and not path.is_dir()):
+            raise ValueError('Redirected or special package input')
+    shutil.copytree(code,target)
+    for path in code.rglob('*'):
+        if path.is_file() and contract.digest(path)!=contract.digest(target/path.relative_to(code)):
+            raise ValueError('Execution package copy differs')
+    if contract.digest(target/'movie-control.json')!=spec['v15']['control_sha256']:
+        raise ValueError('Execution control changed')
+    from experiments.story18_contract import validate
+    validate(contract.read_json(target/'movie-control.json'),target)
+    return target
+
+
+@traced('room.api.v15','collect_engine_evidence')
+def collect_execution(job,execution_code,publication_code,*,complete=False):
+    """Copy committed frame records into the job before publishing progress.
+
+    Running logs may contain a partial last line. Only complete, hash-checked
+    frames are exposed. Terminal collection retains all engine logs/evidence.
+    No links or external file paths become public task artifacts.
+    """
+    source=engine_output(execution_code.parent,execution_code)
+    if source is None:return None
+    root=directory(job,publication_code.parent/'movie-output',required=False)
+    root.mkdir(exist_ok=True)
+    target=directory(job,root/source.name,required=False)
+    target.mkdir(exist_ok=True)
+
+    def copy_file(path):
+        relative=path.relative_to(source)
+        resolved=inside(source,path)
+        if resolved!=path or path.is_symlink():raise ValueError('Redirected engine evidence')
+        dest=target/relative
+        directory(job,dest.parent,required=False).mkdir(parents=True,exist_ok=True)
+        if dest.exists() or dest.is_symlink():
+            if inside(job,dest)!=dest or contract.digest(dest)!=contract.digest(path):
+                raise ValueError('Previously collected engine evidence changed')
+        else:
+            with path.open('rb') as incoming,dest.open('xb') as outgoing:
+                shutil.copyfileobj(incoming,outgoing,1024*1024)
+
+    log=source/'frames.jsonl'
+    if log.exists():
+        text=inside(source,log).read_text(encoding='utf-8')
+        lines=text.splitlines(keepends=True);committed=[]
+        published=target/'frames.jsonl'
+        previous=''
+        if published.exists():
+            if inside(job,published)!=published:raise ValueError('Redirected collected frame records')
+            previous=published.read_text(encoding='utf-8')
+        if not text.startswith(previous):raise ValueError('Engine frame records regressed')
+        retained=len(previous.splitlines())
+        from experiments.story18_contract import requests
+        schedule=requests()
+        for line in lines:
+            if not line.endswith('\n'):break
+            row=json.loads(line);i=len(committed)
+            if i>=432 or row['request']!=schedule[i] or row['file']!=f'frames/frame_{i+1:06d}.png':
+                raise ValueError('Collected engine frame clock/path differs')
+            if i>=retained:
+                path=inside(source,source/row['file'])
+                if contract.digest(path)!=row['sha256']:raise ValueError('Collected engine frame changed')
+                copy_file(path)
+            committed.append(line)
+        value=''.join(committed)
+        if not published.exists() or value!=previous:
+            temporary=target/'frames.jsonl.pending'
+            with temporary.open('x',encoding='utf-8',newline='\n') as stream:stream.write(value)
+            os.replace(temporary,published)
+    if complete:
+        for path in source.rglob('*'):
+            if path.is_symlink():raise ValueError('Redirected engine output')
+            if path.is_file() and path!=log:copy_file(path)
+            elif not path.is_dir() and path!=log:raise ValueError('Special engine output')
+    return engine_output(job,publication_code)
 
 
 @traced('room.api.v15','read_real_frame_progress')
@@ -131,18 +232,19 @@ def _run_reserved(job,scene_code,record,spec):
         if spec['v15']['manifest_sha256']!=contract.digest(service.runtime_source_root()/service.MANIFEST):raise ValueError('V15 baseline code changed')
         contract.check_guards(spec['inputs'])
         code=package_code(job,spec)
-        env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(code);env['PYTHONDONTWRITEBYTECODE']='1'
-        command=[sys.executable,'-B','-m','experiments.story18_runner','--control',str(code/'movie-control.json'),
-            '--output-root',str(code.parent/'movie-output'),'--execute-approved-story18']
+        execution_code=prepare_execution(job,spec,code)
+        env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(execution_code);env['PYTHONDONTWRITEBYTECODE']='1'
+        command=[sys.executable,'-B','-m','experiments.story18_runner','--control',str(execution_code/'movie-control.json'),
+            '--output-root',str(execution_code.parent/'movie-output'),'--execute-approved-story18']
         phase='engine_launch'
         contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})
         with stage('room.api.v15','guarded_engine_process'),(job/'v15_engine.log').open('xb') as log:
-            process=subprocess.Popen(command,cwd=code,env=env,stdin=subprocess.DEVNULL,stdout=log,
+            process=subprocess.Popen(command,cwd=execution_code,env=env,stdin=subprocess.DEVNULL,stdout=log,
                 stderr=subprocess.STDOUT,start_new_session=True,close_fds=True)
             previous=-1
             while process.poll() is None:
                 if time.monotonic()-started>10920:raise V15Failure('v15_timeout')
-                out=engine_output(job,code);rows=progress(job,spec,out)
+                out=collect_execution(job,execution_code,code);rows=progress(job,spec,out)
                 publish_progress(job,spec,rows,time.monotonic()-started)
                 phase='video_encoding' if len(rows)==432 else 'frame_rendering' if rows else 'engine_preparation'
                 if len(rows)!=previous:
@@ -152,7 +254,8 @@ def _run_reserved(job,scene_code,record,spec):
         phase='result_verification'
         contract.write_json(job/'status.json',{'state':'encoding','phase':phase,'run_id':job.name})
         contract.check_guards(spec['inputs']);package_code(job,spec)
-        finish(job,spec,engine_output(job,code),time.monotonic()-started)
+        out=collect_execution(job,execution_code,code,complete=True)
+        finish(job,spec,out,time.monotonic()-started)
     except BaseException as exc:
         if process is not None:
             try:jobs.launcher.stop_child(process)

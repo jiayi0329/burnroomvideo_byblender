@@ -1,5 +1,15 @@
 # 操作日志与执行追踪
 
+第7.1C⑲：execution_trial复用room.v15.execution_trial阶段JSONL/trace，固定新备份本地和服务器原字节两份SHA；准备计划与单次请求/未知结果分开保存，远端沿用阶段及build/CPU日志。7项新离线测试覆盖默认不SSH、门禁、漂移、未知结果和成功/失败日志。未执行真实候选试跑。
+
+第7.1C⑱：execution_backup复用room.v15.execution_backup的validate_materials/approved_backup_ssh及trace，保存单次请求、真实备份回执或outcome-unknown，失败不重试、不打印原始stderr。6项新增离线测试覆盖成功/失败关联日志及门禁；本地核验不冒充已执行备份。
+
+2026-12-13第7.1C⑰：execution_review新增显式关闭回执/SHA的本地绑定，沿用原validate_or_prepare阶段与trace日志；生成仅审核的备份请求和载荷，复用既有备份日志机制。实际关闭窗口回执已核验，本轮未执行新备份或CPU试跑。
+
+第7.1C⑰：execution_review默认仅本地材料，显式--inspect-runtime才执行只读SSH；复用room.v15.execution_review阶段JSONL及trace，保存独立runtime.json或inspection-unknown.json。远端只返回白名单开关状态、镜像/Compose及SHA，不输出完整环境、私有正文或原异常文本；失败不自动重试。独立CPU载荷复用冻结prepare及原日志，尚未真实执行。
+
+第7.1C⑯：V15运行适配层新增prepare_external_execution与collect_engine_evidence阶段，复用room.api.v15的trace/request/job上下文及JSONL，记录成功、失败和耗时。独占工作区回执仅留私有任务目录，公开API不输出工作区路径；仅在真实完整帧记录和SHA校验后更新原有进度，无额外状态机。离线回归覆盖阶段成功/失败及目录、复制、记录回退失败，不代表新远端日志验收。
+
 第7.1C⑬：new_window复用trace/阶段/JSONL，原窗口远端回执不变。本机单键保留不是任务状态机，代理拒绝第二键时沿用frontend.test_submit失败JSONL；集成测试确认不请求上游及日志不含原键。窗口7项/相关21项、前端55项单元和5项离线浏览器通过，不代表真实新GPU链路已验收。
 
 第7.1C⑫：pending_export复用浏览器recorder，可信持久上报仍未接入；pending_review复用JSONL关联trace/阶段，并向只读GET传递trace。导出不包含原幂等键、不写localStorage，不生成任务；CLI仅在显式--inspect-key时SSH，默认阻塞草稿。新增前端/工具回归不代表原浏览器或服务器索引已核验。
