@@ -1,4 +1,4 @@
-"""Versioned asset upload/validation/preview; never launches room processing."""
+"""Uploaded assets and isolated CPU processing; never starts fire rendering."""
 from __future__ import annotations
 import mimetypes
 from typing import Literal,Annotated
@@ -37,6 +37,41 @@ class SpatialContext(BaseModel):
     roof_z_m:float=Field(strict=True,allow_inf_nan=False,ge=-1e6,le=1e6)
     boundary_tolerance_m:float=Field(strict=True,allow_inf_nan=False,ge=.001,le=.1)
     ignition_point_id:str=Field(min_length=1,max_length=128)
+
+class SceneBuild(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    version:str=Field(pattern=r'^spatial-[a-f0-9]{32}$')
+    review_id:str=Field(pattern=r'^review-[a-f0-9]{32}$')
+    confirmed:bool=Field(strict=True)
+
+@router.get('/{asset_id}/scene-builds')
+def scene_builds(asset_id:str):
+    from backend.services.model_build import listing
+    return call(listing,asset_id)
+
+@router.post('/{asset_id}/scene-builds',status_code=202)
+def submit_scene_build(asset_id:str,body:SceneBuild,idempotency_key:str=Header(alias='Idempotency-Key')):
+    from backend.services.model_build import submit
+    return call(submit,asset_id,body.model_dump(),idempotency_key)
+
+@router.get('/{asset_id}/scene-builds/{job_id}')
+def scene_build_task(asset_id:str,job_id:str):
+    from backend.services.model_build import get
+    return call(get,asset_id,job_id)
+
+@router.get('/{asset_id}/scene-builds/{job_id}/report')
+def scene_build_report(asset_id:str,job_id:str):
+    from backend.services.model_build import report
+    return call(report,asset_id,job_id)
+
+@router.get('/{asset_id}/scene-builds/{job_id}/files/{name}')
+@router.head('/{asset_id}/scene-builds/{job_id}/files/{name}',include_in_schema=False)
+def scene_build_file(asset_id:str,job_id:str,name:str):
+    from backend.services.model_build import report,directory
+    result=call(report,asset_id,job_id)
+    if name not in [item['file'] for item in result['outputs']]:raise HTTPException(404,detail={'code':'scene_build_file_not_found'})
+    return FileResponse(directory(asset_id,job_id)/'output'/name,media_type='model/gltf-binary' if name=='scene.glb' else 'application/octet-stream',filename=name,
+                        headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 @router.get('/{asset_id}/spatial-points')
 def spatial_points(asset_id:str):
@@ -91,7 +126,9 @@ def call(function,*args):
     except (OSError,ValueError,KeyError,TypeError):raise HTTPException(409,detail={'code':'asset_storage_or_record_invalid'}) from None
 
 @router.get('/options')
-def options():return assets.options()
+def options():
+    from backend.services.model_build import options as build_options
+    return {**assets.options(),'scene_build':build_options()}
 
 @router.get('')
 def listing():return call(assets.listing)

@@ -1,0 +1,233 @@
+import { useState, useEffect } from 'react'
+import { Button } from '@/components/ui/button'
+import { RoomPreview } from '@/features/room-preview/RoomPreview'
+import { assetRequest, AssetRequestError } from './modelAssets'
+
+export type BuildCapability = {
+  api_available?: boolean
+  submission_enabled?: boolean
+  budget?: {
+    threads: number
+    timeout_seconds: number
+    memory_limit_bytes: number
+    output_limit_bytes: number
+  }
+}
+type BuildJob = {
+  job_id: string
+  version: string
+  review_id: string
+  state: string
+  phase?: string
+  error_code?: string
+  technical_complete: boolean
+  elapsed_seconds?: number
+  trace_id?: string
+  request_id?: string
+  outputs: { file: string; sha256: string; size_bytes: number }[]
+}
+const states: Record<string, string> = {
+  created: '已登记，等待CPU构建',
+  preparing: 'CPU构建中',
+  awaiting_visual_review: '技术构建完成，待人工视觉审核',
+  failed: '构建失败',
+  interrupted: '构建中断',
+}
+const phases: Record<string, string> = {
+  reserved: '任务登记',
+  copy_verified_inputs: '复制并核对输入',
+  blender_cpu_build: 'Blender CPU构建与导出',
+  technical_complete: '产物技术校验完成',
+  launch: '启动监督器',
+  stopped: '停止执行',
+}
+const errors: Record<string, string> = {
+  scene_build_submission_disabled: 'CPU构建提交窗口尚未启用。',
+  scene_build_active: '该资产已有活动CPU构建任务，请查询已有任务。',
+  scene_build_input_budget_exceeded: '资产超出首轮CPU构建预算，需另行审核。',
+  scene_build_resource_busy: '原互斥锁或计算资源被占用，任务已停止，不会自动重试。',
+  scene_build_permission_denied: '构建目录或原锁权限不足，需核查服务权限。',
+  scene_build_timeout: 'CPU构建超时，已停止。',
+  scene_build_blender_failed: 'Blender构建失败，请凭任务编号检查私有构建日志。',
+  scene_build_output_changed: '产物SHA或大小不符，禁止预览和下载。',
+  room_render_active: '存在活动渲染任务，本次CPU构建已停止。',
+}
+
+export function SceneBuild({
+  assetId,
+  version,
+  reviewId,
+  capability,
+}: {
+  assetId: string
+  version: string
+  reviewId: string
+  capability: BuildCapability
+}) {
+  const base = `/api/model-assets/${assetId}/scene-builds`
+  const slot = `burnscape.scene.build.${assetId}.${version}.${reviewId}`
+  const [job, setJob] = useState<BuildJob>(),
+    [confirmed, setConfirmed] = useState(false),
+    [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(''),
+    [polling, setPolling] = useState(false),
+    [preview, setPreview] = useState(false)
+  const active = Boolean(job && ['created', 'preparing'].includes(job.state))
+  const jobId = job?.job_id
+  function failure(e: unknown) {
+    setMessage(
+      e instanceof AssetRequestError
+        ? `${errors[e.code] ?? '构建请求未确认，请查询原任务，不要换键重发。'}（${e.code}）追踪 ${e.traceId ?? '未提供'}；请求 ${e.requestId ?? '未提供'}`
+        : '连接中断，已停止轮询。请查询原任务，不会自动重试构建。',
+    )
+  }
+  useEffect(() => {
+    if (!polling || !active || !jobId) return
+    let live = true
+    const timer = window.setInterval(() => {
+      void assetRequest<BuildJob>(`${base}/${jobId}`)
+        .then((result) => {
+          if (live) setJob(result)
+        })
+        .catch((e) => {
+          if (live) {
+            setPolling(false)
+            failure(e)
+          }
+        })
+    }, 4000)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
+  }, [polling, active, jobId, base])
+  async function refresh() {
+    setBusy(true)
+    setPreview(false)
+    try {
+      const result = await assetRequest<{ jobs: BuildJob[] }>(base)
+      const matching = result.jobs.filter((j) => j.version === version && j.review_id === reviewId)
+      const pending = JSON.parse(localStorage.getItem(slot) ?? 'null')
+      setJob(matching.find((j) => j.job_id === pending?.job_id) ?? matching[0])
+      setPolling(true)
+      setMessage(matching.length ? '已读取后端实际CPU构建任务。' : '当前核验记录尚无CPU构建任务。')
+    } catch (e) {
+      setJob(undefined)
+      setPolling(false)
+      failure(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function submit() {
+    if (!confirmed || busy || !capability.submission_enabled) return
+    setBusy(true)
+    setPreview(false)
+    try {
+      const body = JSON.stringify({ version, review_id: reviewId, confirmed: true })
+      const old = JSON.parse(localStorage.getItem(slot) ?? 'null')
+      if (old && old.body !== body) throw Error('pending_changed')
+      const pending = old ?? { key: crypto.randomUUID(), body }
+      localStorage.setItem(slot, JSON.stringify(pending))
+      const result = await assetRequest<BuildJob>(base, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': pending.key },
+        body,
+      })
+      localStorage.setItem(slot, JSON.stringify({ ...pending, job_id: result.job_id }))
+      setJob(result)
+      setPolling(true)
+      setConfirmed(false)
+      setMessage('CPU构建请求已受理；这不是火灾渲染任务。')
+    } catch (e) {
+      setPolling(false)
+      failure(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const budget = capability.budget
+  return (
+    <section className="scene-build">
+      <h4>独立CPU场景构建（BLEND／GLB）</h4>
+      <p>
+        仅复制核验输入、保留扫描几何/UV/材质、打包纹理并导出模型。不生成火烟、不渲染图片或视频。
+      </p>
+      {budget && (
+        <p>
+          预算：最多{budget.threads}线程、{Math.round(budget.memory_limit_bytes / 1024 ** 3)}
+          GiB地址空间、{budget.timeout_seconds}秒、
+          {Math.round(budget.output_limit_bytes / 1024 ** 3)}
+          GiB任务目录。实际效果尚待Blender构建验收。
+        </p>
+      )}
+      <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
+        查询CPU构建任务
+      </Button>
+      <label className="confirmation">
+        <input
+          type="checkbox"
+          checked={confirmed}
+          disabled={busy || Boolean(active) || !capability.submission_enabled}
+          onChange={(e) => setConfirmed(e.target.checked)}
+        />
+        确认仅为此空间版本与核验记录构建独立BLEND／GLB，不开放火灾渲染
+      </label>
+      <Button
+        variant="outline"
+        disabled={busy || !confirmed || Boolean(active) || !capability.submission_enabled}
+        onClick={() => void submit()}
+      >
+        确认并提交CPU场景构建
+      </Button>
+      {!capability.submission_enabled && (
+        <p>CPU构建提交窗口未启用或监督器未就绪；仅可查询已有任务。</p>
+      )}
+      {message && <p role="status">{message}</p>}
+      {job && (
+        <div>
+          <p>
+            任务 <code>{job.job_id}</code> · {states[job.state] ?? '未知状态，请核查'} ·{' '}
+            {phases[job.phase ?? ''] ?? job.phase}
+          </p>
+          {job.elapsed_seconds !== undefined && <p>实际耗时 {job.elapsed_seconds.toFixed(2)} 秒</p>}
+          <p>
+            追踪 {job.trace_id ?? '未提供'}；请求 {job.request_id ?? '未提供'}
+          </p>
+          {job.error_code && (
+            <p role="alert">
+              {errors[job.error_code] ?? '构建失败，请检查任务报告与私有日志。'}（{job.error_code}）
+            </p>
+          )}
+          {job.technical_complete && job.state === 'awaiting_visual_review' && (
+            <>
+              <p>技术校验通过；人工视觉审核未记录，新资产仍不可提交火灾渲染。</p>
+              <a href={`${base}/${job.job_id}/report`} download={`${job.job_id}-report.json`}>
+                下载CPU构建报告
+              </a>
+              {job.outputs.map((output) => (
+                <p key={output.file}>
+                  <a href={`${base}/${job.job_id}/files/${output.file}`} download>
+                    {output.file}
+                  </a>{' '}
+                  · {output.size_bytes}字节 · <code>{output.sha256}</code>
+                </p>
+              ))}
+              <Button variant="outline" onClick={() => setPreview(!preview)}>
+                查看派生GLB预览
+              </Button>
+              {preview && (
+                <RoomPreview
+                  modelOnly
+                  modelUrl={`${base}/${job.job_id}/files/scene.glb`}
+                  correctScanTransmission={false}
+                  failureHint="请查询CPU构建产物及SHA核验结果后重新获取。"
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

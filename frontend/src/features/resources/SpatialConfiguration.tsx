@@ -2,15 +2,18 @@ import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
 import { SpatialReview } from './SpatialReview'
+import type { BuildCapability } from './SceneBuild'
 const DerivedPreview = lazy(() => import('./ScanObjPreview'))
 export function SpatialConfiguration({
   assetId,
   processingEnabled = true,
   contextAvailable = false,
+  buildCapability,
 }: {
   assetId: string
   processingEnabled?: boolean
   contextAvailable?: boolean
+  buildCapability?: BuildCapability
 }) {
   const [versions, setVersions] = useState<
     {
@@ -175,7 +178,12 @@ export function SpatialConfiguration({
             <code>{v.version}</code>
             <p>派生三角形：{v.triangle_count} · 待空间审核 · 不可渲染</p>
             {contextAvailable ? (
-              <SpatialReview assetId={assetId} version={v.version} enabled={processingEnabled} />
+              <SpatialReview
+                assetId={assetId}
+                version={v.version}
+                enabled={processingEnabled}
+                buildCapability={buildCapability}
+              />
             ) : (
               <p>点位、层高与起火落点核验接口尚未就绪。</p>
             )}

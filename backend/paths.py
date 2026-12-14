@@ -5,6 +5,9 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'model_build': 'services',
+    'model_build_runtime': 'services',
+    'run_model_build': 'cli',
     'model_spatial': 'services',
     'model_spatial_review': 'services',
     'model_assets': 'services',
@@ -32,6 +35,7 @@ MODULE_LOCATIONS = {
     'run_room_job': 'cli',
 }
 PACKAGE_FILES = (
+    'backend/blender/model_asset_build.py', 'configs/processing/model_scene_build_v1.json',
     'backend/__init__.py', 'backend/paths.py',
     'backend/api/model_assets.py',
     *(f'backend/{group}/__init__.py' for group in

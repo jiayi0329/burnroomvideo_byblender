@@ -11,6 +11,7 @@ import {
   AssetRequestError,
 } from './modelAssets'
 import { SpatialConfiguration } from './SpatialConfiguration'
+import type { BuildCapability } from './SceneBuild'
 export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
   const configured = useResources().modelAssetsConfigured
   const [asset, setAsset] = useState<ModelAsset>(),
@@ -18,6 +19,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
   const [capability, setCapability] = useState<{
     spatial_api_available?: boolean
     spatial_context_api_available?: boolean
+    scene_build?: BuildCapability
     cpu_obj_processing_enabled?: boolean
   }>({})
   const load = useCallback(async () => {
@@ -30,6 +32,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
         assetRequest<{
           spatial_api_available?: boolean
           spatial_context_api_available?: boolean
+          scene_build?: BuildCapability
           cpu_obj_processing_enabled?: boolean
         }>('/api/model-assets/options'),
       ])
@@ -81,6 +84,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
                 assetId={assetId}
                 processingEnabled={capability.cpu_obj_processing_enabled === true}
                 contextAvailable={capability.spatial_context_api_available === true}
+                buildCapability={capability.scene_build}
               />
             ) : (
               <p>空间配置接口尚未部署，不能发起CPU处理。</p>

@@ -250,6 +250,10 @@ def delete(asset_id):
     with metadata_lock(folder):
         record=read(asset_id)
         if record['status'] in ('uploading','validating'):raise AssetError(409,'asset_operation_in_progress')
+        if (folder/'scene_builds').exists():
+            from backend.services.model_build import listing as build_history
+            if any(job['state'] in ('created','preparing') for job in build_history(asset_id)['jobs']):
+                raise AssetError(409,'asset_operation_in_progress')
         record.update(status='deleted',preview_url=None,retention='original_bytes_retained_pending_cleanup')
         save(folder,record)
     return public(record)

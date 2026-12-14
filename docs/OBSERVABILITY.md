@@ -1,5 +1,7 @@
 # 操作日志与执行追踪
 
+2026-12-15 CPU构建：复用model.build的submit_cpu_build/read_task/list_tasks/read_report/run_cpu_build及输入核查、Blender子进程、输出复核阶段，子进程继承trace/request/job上下文。代理新增frontend.scene_build并持久记录请求结果/耗时；私有launcher/blender日志保留，报告记录实际资源及SHA。测试验证成功/失败关联ID与原键/请求正文不入公共日志，未宣称真实构建/生产日志已验收，见[说明](MODEL_SCENE_BUILD.md)。
+
 2026-12-15空间上下文续批：沿用model.spatial增加read_uploaded_points/check_height_points_and_ignition/save_context_review/list_context_reviews/read_context_review阶段，真实上下文与耗时写入日志及报告；不记录点位/配置正文或原键。回归覆盖成功/失败关联ID，未进行生产日志验收，见[说明](MODEL_SPATIAL_CONTEXT.md)。
 
 2026-12-15空间处理：复用`model.spatial`的validate_and_preview/save_configuration_and_clip/list_versions/read_processing_report阶段及`frontend.spatial_operation`代理日志，关联请求编号、结果、耗时和失败。报告保存真实trace_id/request_id及源/配置/输出SHA，不记录原提交键和边界正文；离线回归验证成功/失败日志，未宣称生产日志验收。见[空间处理说明](MODEL_SPATIAL_PROCESSING.md)。

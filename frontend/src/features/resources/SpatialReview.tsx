@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
+import { SceneBuild, type BuildCapability } from './SceneBuild'
 
 type Point = { id: string; position: number[] }
 type Review = {
@@ -29,10 +30,12 @@ export function SpatialReview({
   assetId,
   version,
   enabled,
+  buildCapability,
 }: {
   assetId: string
   version: string
   enabled: boolean
+  buildCapability?: BuildCapability
 }) {
   const base = `/api/model-assets/${assetId}/spatial-versions/${version}/reviews`
   const slot = `burnscape.spatial.review.pending.${assetId}.${version}`
@@ -235,6 +238,16 @@ export function SpatialReview({
           <a href={`${base}/${r.review_id}`} download={`${r.review_id}.json`}>
             下载空间核验报告
           </a>
+          {buildCapability?.api_available ? (
+            <SceneBuild
+              assetId={assetId}
+              version={version}
+              reviewId={r.review_id}
+              capability={buildCapability}
+            />
+          ) : (
+            <p>BLEND／GLB场景构建接口尚未就绪。</p>
+          )}
         </div>
       ))}
     </section>

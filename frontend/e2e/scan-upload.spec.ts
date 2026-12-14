@@ -76,12 +76,32 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
     ),
     'mesh.mtl': Buffer.from('newmtl scan\nKd 1 1 1\nmap_Kd texture.png\n'),
     'texture.png': png(),
-    'points.json': Buffer.from('{"points":[{"id":"new-point","position":[0,0,0]}]}'),
+    'points.json': Buffer.from('{"points":[{"id":"synthetic-point","position":[0,0,5]}]}'),
   }
   const bytes = zip(files)
   let spatialSaved = false
   const spatial = { version: 'spatial-' + 'a'.repeat(32), triangle_count: 1, outputs: [] }
   let reviewSaved = false
+  let buildSubmits = 0
+  const build = {
+    job_id: 'build-' + 'c'.repeat(32),
+    version: spatial.version,
+    review_id: 'review-' + 'b'.repeat(32),
+    state: 'created',
+    phase: 'reserved',
+    technical_complete: false,
+    outputs: [],
+  }
+  const built = {
+    ...build,
+    state: 'awaiting_visual_review',
+    phase: 'technical_complete',
+    technical_complete: true,
+    outputs: [
+      { file: 'scene.blend', sha256: 'd'.repeat(64), size_bytes: 20 },
+      { file: 'scene.glb', sha256: 'e'.repeat(64), size_bytes: 30 },
+    ],
+  }
   const review = {
     review_id: 'review-' + 'b'.repeat(32),
     height_m: 2,
@@ -117,11 +137,36 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
           spatial_api_available: true,
           spatial_context_api_available: true,
           cpu_obj_processing_enabled: true,
+          scene_build: {
+            api_available: true,
+            submission_enabled: true,
+            budget: {
+              threads: 4,
+              timeout_seconds: 600,
+              memory_limit_bytes: 8 * 1024 ** 3,
+              output_limit_bytes: 2 * 1024 ** 3,
+            },
+          },
           delete_enabled: true,
           max_zip_bytes: 256 * 1024 ** 2,
           max_glb_bytes: 128 * 1024 ** 2,
         },
       })
+    if (path.endsWith('/scene-builds')) {
+      if (req.method() === 'POST') {
+        buildSubmits++
+        expect(req.postDataJSON()).toEqual({
+          version: spatial.version,
+          review_id: review.review_id,
+          confirmed: true,
+        })
+        return route.fulfill({ status: 202, json: build })
+      }
+      return route.fulfill({ json: { jobs: buildSubmits ? [built] : [] } })
+    }
+    if (path.endsWith('/scene-builds/' + build.job_id)) return route.fulfill({ json: built })
+    if (path.endsWith('/scene-builds/' + build.job_id + '/report'))
+      return route.fulfill({ json: { scope: 'synthetic_browser_contract_only', ...built } })
     if (path.endsWith('/spatial-points'))
       return route.fulfill({ json: { points: [{ id: 'synthetic-point', position: [0, 0, 5] }] } })
     if (path.endsWith('/reviews')) {
@@ -235,6 +280,22 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
   await expect(
     page.getByRole('checkbox', { name: /我已核对本资产坐标和工程假设/ }),
   ).not.toBeChecked()
+  await page.getByRole('checkbox', { name: /确认仅为此空间版本与核验记录构建独立/ }).check()
+  await page.getByRole('button', { name: '确认并提交CPU场景构建' }).click()
+  await expect(page.getByText(/CPU构建请求已受理/)).toBeVisible()
+  await expect(page.getByRole('button', { name: '确认并提交CPU场景构建' })).toBeDisabled()
+  await page.getByRole('button', { name: '查询CPU构建任务' }).click()
+  await expect(page.getByRole('link', { name: 'scene.blend', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'scene.glb', exact: true })).toHaveAttribute(
+    'href',
+    new RegExp('/scene-builds/' + build.job_id + '/files/scene.glb$'),
+  )
+  const buildReport = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: '下载CPU构建报告' }).click(),
+  ])
+  expect(buildReport[0].suggestedFilename()).toBe(build.job_id + '-report.json')
+  expect(buildSubmits).toBe(1)
   await page.setViewportSize({ width: 390, height: 900 })
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),

@@ -1,5 +1,7 @@
 # 系统架构：当前实现与目标边界
 
+2026-12-15独立CPU派生链路：model_build文件任务API→内部Python监督器→Blender专用构建脚本，仅输出BLEND/GLB；使用独立源资产目录与原互斥锁，不写DB/MinIO、不复用固定Room8渲染入口。当前仅离线契约验收，见[构建接口](MODEL_SCENE_BUILD.md)。
+
 2026-12-15新资产空间上下文使用独立不可变reviews记录，绑定父空间版本和源/点位/配置SHA；仅CPU几何核验，保持与RoomSource、固定V15任务隔离。接口、存储和限制见[空间上下文](MODEL_SPATIAL_CONTEXT.md)。
 
 2026-12-14接口批次：新增独立文件资产登记`/api/model-assets`，仅管理新上传ZIP/GLB，原字节及校验记录持久保存在既有数据挂载的uploaded_assets子目录，不连接数据库、不写MinIO、不调用Blender。ZIP待空间配置、GLB仅预览，原RoomSource及V15独立。路由、打包、代理、资源限制、日志及后续边界见[上传资产接口](MODEL_ASSET_IMPORT.md)。

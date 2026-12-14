@@ -1,5 +1,7 @@
 # Burnroom：单房间火灾演示系统
 
+新资产接口第4步（本地）：[独立CPU构建与BLEND／GLB派生](docs/MODEL_SCENE_BUILD.md)，默认提交关闭，真实Blender构建尚待验证。
+
 新资产接口第3步（本地）：[点位、工程层高与起火落点核验](docs/MODEL_SPATIAL_CONTEXT.md)，不自动开放渲染。
 
 2026-12-15本地接口进度：新扫描资产已支持独立空间配置版本、CPU裁切派生OBJ、配置与处理报告下载及网页预览；尚未部署或接入新模型渲染。范围、开关和验收边界见[空间处理说明](docs/MODEL_SPATIAL_PROCESSING.md)。

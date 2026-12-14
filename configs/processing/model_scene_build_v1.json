@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "blender_major_minor": [4, 2],
+  "threads": 4,
+  "timeout_seconds": 600,
+  "memory_limit_bytes": 8589934592,
+  "output_limit_bytes": 2147483648,
+  "minimum_free_bytes": 6442450944,
+  "maximum_triangles": 500000,
+  "maximum_input_bytes": 536870912,
+  "render_frames": 0,
+  "gpu_render_enabled": false
+}

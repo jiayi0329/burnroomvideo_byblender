@@ -14,6 +14,11 @@ it('新资产路由不接收旧Room8路径、任意URL、跨资产文件或渲�
   expect(assetRoute(`/api/model-assets/${id}/files/mesh.obj`, 'DELETE')).toBe(false)
   expect(assetRoute('/api/render', 'POST')).toBe(false)
   expect(assetRoute(`/api/model-assets/${id}/render`, 'POST')).toBe(false)
+  const build = `/api/model-assets/${id}/scene-builds/build-${'b'.repeat(32)}`
+  expect(assetRoute(`/api/model-assets/${id}/scene-builds`, 'POST')).toBe(true)
+  expect(assetRoute(`${build}/files/scene.glb`, 'HEAD')).toBe(true)
+  expect(assetRoute(`${build}/files/blender.log`, 'GET')).toBe(false)
+  expect(assetRoute(`${build}/files/scene.glb`, 'POST')).toBe(false)
 })
 it('未知上传结果保留原键和元数据，禁止换文件后新建请求', async () => {
   vi.stubGlobal('crypto', webcrypto)

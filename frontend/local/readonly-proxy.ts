@@ -27,7 +27,8 @@ export function requestLog(
     | 'frontend.asset_read'
     | 'frontend.asset_upload'
     | 'frontend.asset_delete'
-    | 'frontend.spatial_operation',
+    | 'frontend.spatial_operation'
+    | 'frontend.scene_build',
 ) {
   return {
     schema_version: 1,
@@ -44,13 +45,15 @@ export function requestLog(
     ...(!ok
       ? {
           error_code:
-            operation === 'frontend.spatial_operation'
-              ? 'spatial_operation_failed'
-              : operation?.startsWith('frontend.asset_')
-                ? 'asset_request_failed'
-                : method === 'POST'
-                  ? 'test_submit_failed'
-                  : 'read_proxy_failed',
+            operation === 'frontend.scene_build'
+              ? 'scene_build_failed'
+              : operation === 'frontend.spatial_operation'
+                ? 'spatial_operation_failed'
+                : operation?.startsWith('frontend.asset_')
+                  ? 'asset_request_failed'
+                  : method === 'POST'
+                    ? 'test_submit_failed'
+                    : 'read_proxy_failed',
         }
       : {}),
   }
