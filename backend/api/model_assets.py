@@ -22,6 +22,18 @@ class Deletion(BaseModel):
     model_config=ConfigDict(extra='forbid')
     confirm_delete:bool=Field(strict=True)
 
+class SpatialPreview(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    coordinate_basis:Literal['raw_obj_xy']
+    units:Literal['metres']
+    confirmed:bool=Field(strict=True)
+    polygon:list[list[float]]=Field(min_length=3,max_length=64)
+
+@router.post('/{asset_id}/spatial-preview')
+def spatial_preview(asset_id:str,body:SpatialPreview):
+    from backend.services.model_spatial import preview
+    return call(preview,asset_id,body.model_dump())
+
 def call(function,*args):
     try:return function(*args)
     except assets.AssetError as e:raise HTTPException(e.status,detail={'code':e.code}) from None

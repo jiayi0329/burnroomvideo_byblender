@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
 import { useResources } from './context'
+import { SpatialConfiguration } from './SpatialConfiguration'
 import {
   assetRequest,
   uploadReservation,
@@ -225,6 +226,7 @@ export function ModelAssetLibrary() {
         ))}
         {current && (
           <>
+            {current.kind==='scan_zip'&&current.status==='awaiting_spatial_configuration'&&<SpatialConfiguration key={current.asset_id} assetId={current.asset_id}/>}
             <dl className="data-list">
               <div>
                 <dt>SHA256</dt>
