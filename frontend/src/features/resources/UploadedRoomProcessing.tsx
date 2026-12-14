@@ -17,6 +17,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
     [error, setError] = useState('')
   const [capability, setCapability] = useState<{
     spatial_api_available?: boolean
+    spatial_context_api_available?: boolean
     cpu_obj_processing_enabled?: boolean
   }>({})
   const load = useCallback(async () => {
@@ -26,9 +27,11 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
       assetUrl(assetId)
       const [record, options] = await Promise.all([
         assetRequest(`/api/model-assets/${assetId}`),
-        assetRequest<{ spatial_api_available?: boolean; cpu_obj_processing_enabled?: boolean }>(
-          '/api/model-assets/options',
-        ),
+        assetRequest<{
+          spatial_api_available?: boolean
+          spatial_context_api_available?: boolean
+          cpu_obj_processing_enabled?: boolean
+        }>('/api/model-assets/options'),
       ])
       setAsset(modelAsset(record))
       setCapability(options)
@@ -77,6 +80,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
                 key={assetId}
                 assetId={assetId}
                 processingEnabled={capability.cpu_obj_processing_enabled === true}
+                contextAvailable={capability.spatial_context_api_available === true}
               />
             ) : (
               <p>空间配置接口尚未部署，不能发起CPU处理。</p>

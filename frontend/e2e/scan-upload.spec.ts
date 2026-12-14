@@ -81,6 +81,26 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
   const bytes = zip(files)
   let spatialSaved = false
   const spatial = { version: 'spatial-' + 'a'.repeat(32), triangle_count: 1, outputs: [] }
+  let reviewSaved = false
+  const review = {
+    review_id: 'review-' + 'b'.repeat(32),
+    height_m: 2,
+    configuration: { floor_z_m: 0, roof_z_m: 2 },
+    counts: { interior: 1, boundary: 0, outside: 0 },
+    points: [
+      {
+        id: 'synthetic-point',
+        position: [0, 0, 5],
+        xy_membership: 'interior',
+        within_configured_height: false,
+      },
+    ],
+    ignition: {
+      point_id: 'synthetic-point',
+      surface_position: [0, 0, 0],
+      root_position: [0, 0, 0.03],
+    },
+  }
   let asset: Record<string, unknown> | undefined,
     textureReads = 0,
     uploads = 0
@@ -95,12 +115,30 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
         json: {
           upload_enabled: true,
           spatial_api_available: true,
+          spatial_context_api_available: true,
           cpu_obj_processing_enabled: true,
           delete_enabled: true,
           max_zip_bytes: 256 * 1024 ** 2,
           max_glb_bytes: 128 * 1024 ** 2,
         },
       })
+    if (path.endsWith('/spatial-points'))
+      return route.fulfill({ json: { points: [{ id: 'synthetic-point', position: [0, 0, 5] }] } })
+    if (path.endsWith('/reviews')) {
+      if (req.method() === 'POST') {
+        expect(req.postDataJSON()).toMatchObject({
+          ignition_point_id: 'synthetic-point',
+          floor_z_m: 0,
+          roof_z_m: 2,
+          height_basis: 'engineering_assumption',
+        })
+        expect(req.headers()['idempotency-key']).toBeTruthy()
+        reviewSaved = true
+        return route.fulfill({ status: 201, json: review })
+      }
+      return route.fulfill({ json: { reviews: reviewSaved ? [review] : [] } })
+    }
+    if (path.endsWith('/' + review.review_id)) return route.fulfill({ json: review })
     if (path === '/api/model-assets' && req.method() === 'GET')
       return route.fulfill({ json: { assets: asset ? [asset] : [] } })
     if (path === '/api/model-assets' && req.method() === 'POST') {
@@ -178,6 +216,25 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
   await page.reload()
   await expect(page.getByText(spatial.version, { exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /我已核对该模型以米为单位/ })).not.toBeChecked()
+  await page.getByRole('button', { name: '读取点位与已保存核验' }).click()
+  await page.getByLabel('参考地面Z').fill('0')
+  await page.getByLabel('假设屋顶Z').fill('2')
+  await page.getByLabel('起火参考扫描点').selectOption('synthetic-point')
+  await page.getByRole('checkbox', { name: /我已核对本资产坐标和工程假设/ }).check()
+  await page.getByRole('button', { name: '核验并保存空间上下文（CPU）' }).click()
+  await expect(page.getByText(review.review_id, { exact: true })).toBeVisible()
+  await expect(page.getByText(/候选底座 XYZ 0, 0, 0.03/)).toBeVisible()
+  const contextDownload = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: '下载空间核验报告' }).click(),
+  ])
+  expect(contextDownload[0].suggestedFilename()).toBe(review.review_id + '.json')
+  await page.reload()
+  await page.getByRole('button', { name: '读取点位与已保存核验' }).click()
+  await expect(page.getByText(review.review_id, { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('checkbox', { name: /我已核对本资产坐标和工程假设/ }),
+  ).not.toBeChecked()
   await page.setViewportSize({ width: 390, height: 900 })
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),

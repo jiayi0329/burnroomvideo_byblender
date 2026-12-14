@@ -1,13 +1,16 @@
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
+import { SpatialReview } from './SpatialReview'
 const DerivedPreview = lazy(() => import('./ScanObjPreview'))
 export function SpatialConfiguration({
   assetId,
   processingEnabled = true,
+  contextAvailable = false,
 }: {
   assetId: string
   processingEnabled?: boolean
+  contextAvailable?: boolean
 }) {
   const [versions, setVersions] = useState<
     {
@@ -171,6 +174,11 @@ export function SpatialConfiguration({
           <div key={v.version}>
             <code>{v.version}</code>
             <p>派生三角形：{v.triangle_count} · 待空间审核 · 不可渲染</p>
+            {contextAvailable ? (
+              <SpatialReview assetId={assetId} version={v.version} enabled={processingEnabled} />
+            ) : (
+              <p>点位、层高与起火落点核验接口尚未就绪。</p>
+            )}
             {v.obj_path && v.mtl_path && (
               <>
                 <Button

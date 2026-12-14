@@ -24,7 +24,7 @@ def enabled():return os.getenv('MODEL_ASSET_UPLOAD_ENABLED')=='1'
 def options():
     return {'schema_version':1,'upload_enabled':enabled(),'delete_enabled':os.getenv('MODEL_ASSET_DELETE_ENABLED')=='1',
         'max_zip_bytes':MAX_UPLOAD,'max_glb_bytes':MAX_GLB,'scan_zip_required':['OBJ','MTL','texture','points.json'],
-        'glb_policy':'preview_only','room_processing_enabled':False,'spatial_api_available':True,'cpu_obj_processing_enabled':os.getenv('MODEL_SPATIAL_PROCESS_ENABLED')=='1','render_enabled':False,
+        'glb_policy':'preview_only','room_processing_enabled':False,'spatial_api_available':True,'spatial_context_api_available':True,'cpu_obj_processing_enabled':os.getenv('MODEL_SPATIAL_PROCESS_ENABLED')=='1','render_enabled':False,
         'persistence':'independent_file_registry','postgres_registered':False}
 
 def directory(asset_id):

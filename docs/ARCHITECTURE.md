@@ -1,5 +1,7 @@
 # 系统架构：当前实现与目标边界
 
+2026-12-15新资产空间上下文使用独立不可变reviews记录，绑定父空间版本和源/点位/配置SHA；仅CPU几何核验，保持与RoomSource、固定V15任务隔离。接口、存储和限制见[空间上下文](MODEL_SPATIAL_CONTEXT.md)。
+
 2026-12-14接口批次：新增独立文件资产登记`/api/model-assets`，仅管理新上传ZIP/GLB，原字节及校验记录持久保存在既有数据挂载的uploaded_assets子目录，不连接数据库、不写MinIO、不调用Blender。ZIP待空间配置、GLB仅预览，原RoomSource及V15独立。路由、打包、代理、资源限制、日志及后续边界见[上传资产接口](MODEL_ASSET_IMPORT.md)。
 
 2026-12-11第7.1C⑯本地修复：API任务目录仍位于场景render_jobs下，但冻结引擎的执行包与movie-output改由适配层放到DATA_ROOT/v15-executions/独立新工作区；不放宽run_visual的源场景/输出互斥规则。私有v15_execution.json绑定job_id、配置签名及控制文件SHA；代码逐文件比对、控制契约再次校验后才交给原冻结runner，继续使用原GPU锁与NVIDIA检查。采集器仅复制完整记录且SHA正确的帧到原任务目录，再发布原进度；结束后采集日志/报告/视频并沿用原432帧和解码证据校验。失败工作区保留、不自动续跑/清理，工作区和任务副本需计入双份存储预算。仅本地CPU实测及112项相关离线回归通过，未部署或真实GPU验收。

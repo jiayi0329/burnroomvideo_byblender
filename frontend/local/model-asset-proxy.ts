@@ -8,6 +8,14 @@ import { requestLog } from './readonly-proxy.ts'
 export function assetRoute(path: string, method: string) {
   if (path === '/api/model-assets') return ['GET', 'POST'].includes(method)
   if (path === '/api/model-assets/options') return method === 'GET'
+  if (/^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-points$/.test(path))
+    return method === 'GET'
+  if (
+    /^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-versions\/spatial-[a-f0-9]{32}\/reviews(?:\/review-[a-f0-9]{32})?$/.test(
+      path,
+    )
+  )
+    return method === 'GET' || (method === 'POST' && path.endsWith('/reviews'))
   if (
     /^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-versions(?:\/spatial-[a-f0-9]{32}(?:\/files\/[A-Za-z0-9%_.\-/]+)?)?$/.test(
       path,

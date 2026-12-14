@@ -29,6 +29,35 @@ class SpatialPreview(BaseModel):
     confirmed:bool=Field(strict=True)
     polygon:list[list[Annotated[float,Field(strict=True,allow_inf_nan=False)]]]=Field(min_length=3,max_length=64)
 
+class SpatialContext(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    confirmed:bool=Field(strict=True)
+    height_basis:Literal['engineering_assumption']
+    floor_z_m:float=Field(strict=True,allow_inf_nan=False,ge=-1e6,le=1e6)
+    roof_z_m:float=Field(strict=True,allow_inf_nan=False,ge=-1e6,le=1e6)
+    boundary_tolerance_m:float=Field(strict=True,allow_inf_nan=False,ge=.001,le=.1)
+    ignition_point_id:str=Field(min_length=1,max_length=128)
+
+@router.get('/{asset_id}/spatial-points')
+def spatial_points(asset_id:str):
+    from backend.services.model_spatial_review import points
+    return call(points,asset_id)
+
+@router.get('/{asset_id}/spatial-versions/{version}/reviews')
+def spatial_reviews(asset_id:str,version:str):
+    from backend.services.model_spatial_review import list_reviews
+    return call(list_reviews,asset_id,version)
+
+@router.post('/{asset_id}/spatial-versions/{version}/reviews',status_code=201)
+def save_spatial_review(asset_id:str,version:str,body:SpatialContext,idempotency_key:str=Header(alias='Idempotency-Key')):
+    from backend.services.model_spatial_review import save_review
+    return call(save_review,asset_id,version,body.model_dump(),idempotency_key)
+
+@router.get('/{asset_id}/spatial-versions/{version}/reviews/{review_id}')
+def spatial_review_report(asset_id:str,version:str,review_id:str):
+    from backend.services.model_spatial_review import read_review
+    return call(read_review,asset_id,version,review_id)
+
 @router.post('/{asset_id}/spatial-preview')
 def spatial_preview(asset_id:str,body:SpatialPreview):
     from backend.services.model_spatial import preview

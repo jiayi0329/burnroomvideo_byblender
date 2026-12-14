@@ -1,5 +1,7 @@
 # Burnroom：单房间火灾演示系统
 
+新资产接口第3步（本地）：[点位、工程层高与起火落点核验](docs/MODEL_SPATIAL_CONTEXT.md)，不自动开放渲染。
+
 2026-12-15本地接口进度：新扫描资产已支持独立空间配置版本、CPU裁切派生OBJ、配置与处理报告下载及网页预览；尚未部署或接入新模型渲染。范围、开关和验收边界见[空间处理说明](docs/MODEL_SPATIAL_PROCESSING.md)。
 
 更新：2026-11-13。工程基线已进入main；源码已结束兼容期，只保留backend、render_engine、tools、deploy、tests等正式路径，没有app/release源码或test旧包。Room8 V1已阶段性出片，暂不重渲染；新路径与操作日志在3be7124完成服务器最小验收，本场景真实数据库导入及关系/API核对也已通过。

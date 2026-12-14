@@ -6,6 +6,7 @@ BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c908
 
 MODULE_LOCATIONS = {
     'model_spatial': 'services',
+    'model_spatial_review': 'services',
     'model_assets': 'services',
     'main': 'api',
     'room_api': 'api',
