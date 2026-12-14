@@ -59,6 +59,19 @@ export function JobReportPanel({
               <dt>确认基线</dt>
               <dd>{report.configuration.baseline_id ?? '非V15任务或未记录'}</dd>
             </div>
+            {report.configuration.controlled_parameters && (
+              <div>
+                <dt>实际受控参数</dt>
+                <dd>
+                  黑烟倍率{' '}
+                  {report.configuration.controlled_parameters.parameters.smoke_density_scale}
+                  ；曝光补偿 {
+                    report.configuration.controlled_parameters.parameters.exposure_ev
+                  }{' '}
+                  EV；参数指纹 <code>{report.configuration.controlled_parameters.sha256}</code>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>技术校验（报告）</dt>
               <dd>{report.technical.status === 'passed' ? '通过' : '未完成或未通过'}</dd>

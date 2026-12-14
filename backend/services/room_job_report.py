@@ -151,6 +151,7 @@ def read_report(scene_code,job_id):
     config={k:summary[k] for k in ('style_preset','preset','camera_mode','fps','resolution','duration_seconds') if k in summary}
     config.update(configuration_sha256=spec['signature'],total_frames=summary['total_frames'])
     if spec.get('engine')=='room8_v15':config['baseline_id']=spec['v15']['baseline_id']
+    if 'controlled_parameters' in spec.get('v15',{}):config['controlled_parameters']=spec['v15']['controlled_parameters']
     camera_check=spec['animation']['stage']=='camera_check'
     media={'status':'not_applicable' if camera_check else 'pending' if summary['runtime_state'] in jobs.ACTIVE else 'not_ready','url':None}
     if summary['technical_complete'] and spec['animation']['stage']!='camera_check':

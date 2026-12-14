@@ -10,6 +10,8 @@ export interface Resources {
   spatialEnabled: boolean
   renderEnabled: boolean
   v15Enabled?: boolean
+  controlledAvailable?: boolean
+  controlledEnabled?: boolean
   allowedCameras: ('overview' | 'closeup')[]
   sources: Source[]
   source?: Source

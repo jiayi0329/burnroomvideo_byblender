@@ -11,6 +11,7 @@ import {
   submissionSlot,
 } from './submission'
 import { validV15Profile, baselineId } from './v15'
+import { controlledPayload } from './submission'
 import { validateTestBody, submissionAllowed, requestLog } from '../../../local/readonly-proxy'
 
 it('没有旧记录或未开放渲染时仍允许只读导出诊断', () => {
@@ -210,6 +211,63 @@ const source = {
   asset_version: 'fixture-version',
   layout_version_id: 1,
 }
+it('受控参数必须核对配置，修改后撤销确认，配置核对不创建任务', async () => {
+  const fetcher = vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        JSON.stringify({
+          scope: 'configuration_only_not_asset_or_gpu_preflight',
+          creates_task: false,
+          parameter_snapshot: { parameters: { smoke_density_scale: 1, exposure_ev: 0 } },
+        }),
+      ),
+  )
+  vi.stubGlobal('fetch', fetcher)
+  render(
+    <MemoryRouter>
+      <Context.Provider
+        value={{
+          ...empty,
+          source,
+          status: 'connected',
+          controlledAvailable: true,
+          controlledEnabled: true,
+        }}
+      >
+        <TestSubmissionPanel />
+      </Context.Provider>
+    </MemoryRouter>,
+  )
+  fireEvent.change(screen.getByRole('combobox', { name: '渲染方案' }), {
+    target: { value: 'v15_controlled' },
+  })
+  expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: '核对实际配置（不渲染）' }))
+  await waitFor(() =>
+    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false),
+  )
+  expect(fetcher.mock.calls[0]?.[0]).toBe('/api/room-jobs/controlled-preflight')
+  expect(window.localStorage.getItem(submissionSlot)).toBe(null)
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.change(screen.getByRole('slider', { name: '黑烟密度倍率' }), {
+    target: { value: '1.2' },
+  })
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+  expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+})
+it('受控参数开关独立，代理日志带配置核对操作及请求编号', () => {
+  const body = controlledPayload(source, { smoke_density_scale: 1.2, exposure_ev: 0.1 })
+  expect(validateTestBody(body)).toEqual(body)
+  expect(submissionAllowed(body, { ROOM_V15_SUBMIT_ENABLED: '1' })).toBe(false)
+  expect(submissionAllowed(body, { ROOM_V15_CONTROLLED_SUBMIT_ENABLED: '1' })).toBe(true)
+  expect(
+    requestLog('trace', true, 1, 'POST', 'request', undefined, 'frontend.parameter_preflight'),
+  ).toMatchObject({
+    operation: 'frontend.parameter_preflight',
+    request_id: 'request',
+    event: 'success',
+  })
+})
 it('只构造test白名单，代理拒绝正式档与自由参数', () => {
   const payload = testPayload(source, 'overview')
   expect(validateTestBody(payload)).toEqual(payload)

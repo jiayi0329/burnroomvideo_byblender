@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { controlledDefaults, controlledParameters, validControlledProfile } from './controlled'
+import { controlledPayload } from './submission'
+
+describe('受控参数边界', () => {
+  it('默认值保持固定视觉参数，拒绝未知字段和非有限数', () => {
+    expect(controlledParameters(controlledDefaults)).toEqual({
+      smoke_density_scale: 1,
+      exposure_ev: 0,
+    })
+    for (const p of [
+      { ...controlledDefaults, extra: 1 },
+      { ...controlledDefaults, exposure_ev: NaN },
+      { ...controlledDefaults, smoke_density_scale: 1.01 },
+      { ...controlledDefaults, exposure_ev: 0.6 },
+    ]) {
+      expect(() => controlledParameters(p)).toThrow()
+    }
+  })
+  it('缺失真实后端能力时不能启用', () => {
+    expect(validControlledProfile(undefined)).toBe(false)
+    expect(validControlledProfile({ enabled: true })).toBe(false)
+  })
+  it('参数进入独立提交正文，保留18秒固定分镜', () => {
+    const p = controlledPayload(
+      { scene_code: 'test', room_id: 'Room8', asset_version: 'version', layout_version_id: 1 },
+      { smoke_density_scale: 1.2, exposure_ev: 0.2 },
+    )
+    expect(p.style_preset).toBe('v15_controlled')
+    expect(p.preset).toBe('story18')
+    expect(p.camera_mode).toBe('storyboard')
+    expect(p.parameters.smoke_density_scale).toBe(1.2)
+  })
+})

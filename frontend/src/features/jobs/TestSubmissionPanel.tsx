@@ -1,9 +1,11 @@
+import { controlledDefaults, type ControlledParameters } from './controlled'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useResources } from '@/features/resources/context'
 import {
   testPayload,
   v15Payload,
+  controlledPayload,
   restoreSubmission,
   submitTest,
   SubmissionError,
@@ -16,11 +18,14 @@ export function TestSubmissionPanel() {
   const r = useResources(),
     navigate = useNavigate()
   const [camera, setCamera] = useState('overview'),
-    [profile, setProfile] = useState<'r3' | 'v15'>('v15'),
+    [profile, setProfile] = useState<'r3' | 'v15' | 'v15_controlled'>('v15'),
     [confirmation, setConfirmation] = useState<string>(),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<PendingSubmission | undefined>(restoreSubmission),
     [error, setError] = useState<SubmissionError>()
+  const [parameters, setParameters] = useState<ControlledParameters>({ ...controlledDefaults })
+  const [checkedConfiguration, setCheckedConfiguration] = useState<string>()
+  const [preflightMessage, setPreflightMessage] = useState('')
   const lock = useRef(false)
   const [diagnosticMessage, setDiagnosticMessage] = useState('')
   async function exportDiagnostic() {
@@ -58,7 +63,12 @@ export function TestSubmissionPanel() {
     r.source?.asset_version,
     r.source?.layout_version_id,
     effectiveProfile,
-    effectiveProfile === 'v15' ? 'storyboard' : effectiveCamera,
+    effectiveProfile !== 'r3' ? 'storyboard' : effectiveCamera,
+    effectiveProfile === 'v15_controlled'
+      ? uncertain?.payload.style_preset === 'v15_controlled'
+        ? uncertain.payload.parameters
+        : parameters
+      : null,
   ])
   const confirmed = confirmation === confirmationKey
   const sameSource =
@@ -67,16 +77,59 @@ export function TestSubmissionPanel() {
       uncertain.payload.asset_version === r.source?.asset_version &&
       uncertain.payload.layout_version_id === r.source?.layout_version_id)
   const allowed =
-    !(effectiveProfile === 'v15' && pending?.job_id) &&
+    !(effectiveProfile !== 'r3' && pending?.job_id) &&
     sameSource &&
     r.status === 'connected' &&
     !r.stale &&
-    (effectiveProfile === 'v15'
-      ? r.v15Enabled === true
-      : r.submitEnabled &&
-        r.renderEnabled &&
-        r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup')) &&
+    (effectiveProfile === 'v15_controlled'
+      ? r.controlledEnabled === true && checkedConfiguration === confirmationKey
+      : effectiveProfile === 'v15'
+        ? r.v15Enabled === true
+        : r.submitEnabled &&
+          r.renderEnabled &&
+          r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup')) &&
     r.source?.room_id === 'Room8'
+  async function checkConfiguration() {
+    if (!r.source || lock.current || !r.controlledAvailable) return
+    lock.current = true
+    setBusy(true)
+    setCheckedConfiguration(undefined)
+    const key = confirmationKey
+    const requestedParameters =
+      uncertain?.payload.style_preset === 'v15_controlled'
+        ? uncertain.payload.parameters
+        : parameters
+    try {
+      const response = await fetch('/api/room-jobs/controlled-preflight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...controlledPayload(r.source, requestedParameters),
+          confirm_render: false,
+        }),
+        signal: AbortSignal.timeout(10000),
+      })
+      const result = await response.json()
+      if (
+        !response.ok ||
+        result.scope !== 'configuration_only_not_asset_or_gpu_preflight' ||
+        result.creates_task !== false ||
+        result.parameter_snapshot?.parameters?.smoke_density_scale !==
+          requestedParameters.smoke_density_scale ||
+        result.parameter_snapshot?.parameters?.exposure_ev !== requestedParameters.exposure_ev
+      )
+        throw Error('配置核对失败，未创建任务')
+      setCheckedConfiguration(key)
+      setPreflightMessage(
+        `配置已核对：黑烟倍率 ${requestedParameters.smoke_density_scale}，曝光 ${requestedParameters.exposure_ev} EV。尚未检查GPU和实际资产，提交仍需独立授权。`,
+      )
+    } catch {
+      setPreflightMessage('配置核对失败或连接中断；未创建任务，请手动重新核对。')
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
   async function submit() {
     if (lock.current || !allowed || !confirmed || !r.source) return
     lock.current = true
@@ -89,7 +142,11 @@ export function TestSubmissionPanel() {
           : {
               key: crypto.randomUUID(),
               payload:
-                effectiveProfile === 'v15' ? v15Payload(r.source) : testPayload(r.source, camera),
+                effectiveProfile === 'v15_controlled'
+                  ? controlledPayload(r.source, parameters)
+                  : effectiveProfile === 'v15'
+                    ? v15Payload(r.source)
+                    : testPayload(r.source, camera),
             }
       setPending(request)
       const result = await submitTest(request)
@@ -141,20 +198,23 @@ export function TestSubmissionPanel() {
             value={effectiveProfile}
             disabled={busy || Boolean(uncertain)}
             onChange={(e) => {
-              setProfile(e.target.value as 'r3' | 'v15')
+              setProfile(e.target.value as 'r3' | 'v15' | 'v15_controlled')
               setConfirmation(undefined)
             }}
           >
             <option value="r3">R3 · 4秒测试档</option>
+            <option value="v15_controlled">V15 · 受控黑烟与曝光</option>
             <option value="v15">V15 · 已确认18秒分镜</option>
           </select>
         </label>
         <p className="tiny muted">
-          {effectiveProfile === 'v15'
-            ? '18秒 · 1280×720 · 24帧/秒 · 432帧。固定分镜：5秒切换至总览；不接受自由参数。'
-            : '4秒 · 960×540 · 12帧/秒 · 48帧。起火点沿用冻结配置，不使用0–100演示滑块。'}
+          {effectiveProfile === 'v15_controlled'
+            ? '18秒 · 1280×720 · 24帧/秒 · 432帧。固定分镜，仅接受下方受控参数。'
+            : effectiveProfile !== 'r3'
+              ? '18秒 · 1280×720 · 24帧/秒 · 432帧。固定分镜：5秒切换至总览；不接受自由参数。'
+              : '4秒 · 960×540 · 12帧/秒 · 48帧。起火点沿用冻结配置，不使用0–100演示滑块。'}
         </p>
-        {effectiveProfile === 'v15' && (
+        {effectiveProfile !== 'r3' && (
           <>
             <p className="tiny muted">
               0–2秒初期烟雾 → 2–5秒局部火焰 → 5–12秒连续蔓延 → 12–18秒持续大火。
@@ -188,6 +248,73 @@ export function TestSubmissionPanel() {
             </select>
           </label>
         )}
+        {effectiveProfile === 'v15_controlled' && (
+          <fieldset disabled={busy || !r.controlledAvailable}>
+            <legend>受控参数（独立实验，不改变固定V15）</legend>
+            <p className="tiny muted">
+              18秒、432帧；仅控制烟雾光学密度与曝光，不改变传播时间和火焰几何。核对配置不会创建任务。
+            </p>
+            {(
+              [
+                ['smoke_density_scale', '黑烟密度倍率', 0.75, 1.25, 0.05],
+                ['exposure_ev', '曝光补偿 EV', -0.5, 0.5, 0.1],
+              ] as const
+            ).map(([name, label, min, max, step]) => (
+              <label className="field" key={name}>
+                {label}：
+                {uncertain?.payload.style_preset === 'v15_controlled'
+                  ? uncertain.payload.parameters[name]
+                  : parameters[name]}
+                <input
+                  aria-label={label}
+                  type="range"
+                  min={min}
+                  max={max}
+                  step={step}
+                  disabled={Boolean(uncertain)}
+                  value={
+                    uncertain?.payload.style_preset === 'v15_controlled'
+                      ? uncertain.payload.parameters[name]
+                      : parameters[name]
+                  }
+                  onChange={(e) =>
+                    recorder.record('draft_change', () => {
+                      setParameters((p) => ({ ...p, [name]: Number(e.target.value) }))
+                      setConfirmation(undefined)
+                      setCheckedConfiguration(undefined)
+                    })
+                  }
+                />
+              </label>
+            ))}
+            <Button
+              variant="outline"
+              disabled={Boolean(uncertain)}
+              onClick={() =>
+                recorder.record('draft_reset', () => {
+                  setParameters({ ...controlledDefaults })
+                  setConfirmation(undefined)
+                  setCheckedConfiguration(undefined)
+                })
+              }
+            >
+              重置受控参数
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!r.source || r.stale || r.status !== 'connected'}
+              onClick={() => void checkConfiguration()}
+            >
+              核对实际配置（不渲染）
+            </Button>
+          </fieldset>
+        )}
+        {effectiveProfile === 'v15_controlled' && !r.controlledAvailable && (
+          <p role="status">受控参数接口待部署；不会提交或模拟渲染结果。</p>
+        )}
+        {effectiveProfile === 'v15_controlled' && preflightMessage && (
+          <p role="status">{preflightMessage}</p>
+        )}
         <dl className="data-list">
           <div>
             <dt>场景/房间</dt>
@@ -207,7 +334,7 @@ export function TestSubmissionPanel() {
             真实提交未获批准或服务未就绪。需部署窗口和单次GPU验收分别批准后启用。
           </p>
         )}
-        {effectiveProfile === 'v15' && pending?.job_id && (
+        {effectiveProfile !== 'r3' && pending?.job_id && (
           <p role="status">
             本浏览器已有V15任务记录：{pending.job_id}。请查看原任务，本轮不再创建第二个任务。
           </p>
@@ -225,16 +352,18 @@ export function TestSubmissionPanel() {
             onChange={(e) => setConfirmation(e.target.checked ? confirmationKey : undefined)}
           />
           我已核对以上配置，确认提交一个独立
-          {effectiveProfile === 'v15' ? 'V15（18秒、432帧）' : '测试'}任务（原V1不覆盖）。
+          {effectiveProfile !== 'r3' ? 'V15（18秒、432帧）' : '测试'}任务（原V1不覆盖）。
         </label>
         <Button disabled={!allowed || !confirmed || busy} onClick={() => void submit()}>
           {busy
             ? '正在等待任务受理…'
             : pending && !pending.job_id
               ? '确认复用原键核对提交'
-              : effectiveProfile === 'v15'
-                ? '确认并提交V15渲染'
-                : '确认并提交测试渲染'}
+              : effectiveProfile === 'v15_controlled'
+                ? '确认并提交受控参数V15渲染'
+                : effectiveProfile === 'v15'
+                  ? '确认并提交V15渲染'
+                  : '确认并提交测试渲染'}
         </Button>
         {error && (
           <div role="alert">

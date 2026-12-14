@@ -19,7 +19,9 @@ export function preferredVideoJob(jobs: Job[], assetVersion?: string): Job | und
 export function videoVersionLabel(job?: Job) {
   return !job
     ? '尚无可用成果'
-    : job.style_preset === 'v15'
-      ? 'V15 · 新任务成果'
-      : 'V1/R3 · 历史对照'
+    : job.style_preset === 'v15_controlled'
+      ? 'V15 · 受控参数实验成果'
+      : job.style_preset === 'v15'
+        ? 'V15 · 新任务成果'
+        : 'V1/R3 · 历史对照'
 }

@@ -32,14 +32,14 @@ class JobError(Exception):
 
 
 def options() -> dict:
-    from backend.services.room_v15_service import capability
+    from backend.services.room_v15_service import capability,controlled_capability
     v15 = capability()
     return {'render_enabled': os.getenv('ROOM_JOB_RENDER_ENABLED') == '1',
             'direct_final_enabled': os.getenv('ROOM_JOB_DIRECT_FINAL_ENABLED') == '1',
-            'room_ids': ['Room8'], 'style_presets': ['r3', 'v15'], 'camera_modes': ['overview', 'closeup'],
+            'room_ids': ['Room8'], 'style_presets': ['r3', 'v15','v15_controlled'], 'camera_modes': ['overview', 'closeup'],
             'presets': {'test': {'stage': 'short', 'duration_seconds': 4, 'fps': 12, 'resolution': [960, 540]},
                         'final': {'stage': 'final', 'duration_seconds': 24, 'fps': 24, 'resolution': [1280, 720]}},
-            'profiles': {'v15': v15},
+            'profiles': {'v15': v15,'v15_controlled':controlled_capability()},
             'requires_confirmation': True, 'requires_idempotency_key': True}
 
 
@@ -250,7 +250,7 @@ def start_reaper(process) -> None:
 
 @traced('room.api', 'submit')
 def submit(payload: dict, key: str) -> dict:
-    if payload.get('style_preset') == 'v15':
+    if payload.get('style_preset') in ('v15','v15_controlled'):
         from backend.services.room_v15_service import submit as submit_v15
         return submit_v15(payload, key)
     request_hash = contract.fingerprint(payload)

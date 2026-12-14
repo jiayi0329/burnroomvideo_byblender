@@ -1,6 +1,11 @@
+import { controlledParameters, controlledProfile, type ControlledParameters } from './controlled'
 export interface JobReport {
   identity: { scene_code: string; room_id: 'Room8'; job_id: string; asset_version: string }
-  configuration: { configuration_sha256: string; baseline_id?: string }
+  configuration: {
+    configuration_sha256: string
+    baseline_id?: string
+    controlled_parameters?: { profile_id: string; parameters: ControlledParameters; sha256: string }
+  }
   runtime: {
     state: string
     phase?: string
@@ -60,6 +65,18 @@ const sha = (v: unknown) => {
   const s = text(v, 64)
   if (!/^[a-f0-9]{64}$/.test(s)) throw Error('报告指纹无效')
   return s
+}
+function parseControlled(value: unknown) {
+  const p = object(value)
+  if (p.profile_id !== controlledProfile || p.schema_version !== 1) throw Error('受控参数版本无效')
+  const units = object(p.units)
+  if (units.smoke_density_scale !== 'multiplier' || units.exposure_ev !== 'EV')
+    throw Error('参数单位无效')
+  return {
+    profile_id: controlledProfile,
+    parameters: controlledParameters(p.parameters),
+    sha256: sha(p.sha256),
+  }
 }
 export const checkNames: Record<string, string> = {
   snapshot_signature: '配置快照指纹',
@@ -150,6 +167,9 @@ export function parseReport(value: unknown, scene: string, job: string): JobRepo
     },
     configuration: {
       configuration_sha256: sha(configuration.configuration_sha256),
+      ...(configuration.controlled_parameters !== undefined
+        ? { controlled_parameters: parseControlled(configuration.controlled_parameters) }
+        : {}),
       ...(configuration.baseline_id !== undefined
         ? { baseline_id: token(configuration.baseline_id) }
         : {}),

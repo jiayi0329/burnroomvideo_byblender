@@ -113,11 +113,13 @@ export function ResultsPage() {
             <div className="panel-heading">
               <h2>已有视频成果</h2>
               <span className="badge">
-                {job?.style_preset === 'v15'
-                  ? 'V15 · 18秒分镜'
-                  : job?.preset === 'final'
-                    ? '正式档归档'
-                    : '历史任务'}
+                {job?.style_preset === 'v15_controlled'
+                  ? 'V15 · 受控参数实验'
+                  : job?.style_preset === 'v15'
+                    ? 'V15 · 18秒分镜'
+                    : job?.preset === 'final'
+                      ? '正式档归档'
+                      : '历史任务'}
               </span>
             </div>
             {job && videoUrl && !mediaError ? (

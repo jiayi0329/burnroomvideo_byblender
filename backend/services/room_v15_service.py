@@ -39,17 +39,54 @@ def capability():
         'requires_confirmation':True,'requires_idempotency_key':True}
 
 
+def controlled_capability():
+    from render_engine.controlled_v15.contract import PROFILE,SCHEMA
+    base=capability()
+    available=all((project_root()/'render_engine/controlled_v15'/n).is_file() for n in
+        ('__init__.py','contract.py','materials.py','runner.py','worker.py'))
+    return {**base,'enabled':os.getenv('ROOM_JOB_RENDER_ENABLED')=='1' and os.getenv('ROOM_JOB_V15_CONTROLLED_ENABLED')=='1'
+        and base['private_inputs_configured'] and base['code_available'] and available,
+        'code_available':base['code_available'] and available,'profile_id':PROFILE,'parameters_schema':SCHEMA,
+        'custom_parameters_enabled':True,'independent_from_fixed_v15':True}
+
+
+def policy_for_spec(spec):
+    return controlled_capability() if spec['animation'].get('style_preset')=='v15_controlled' else capability()
+
+
+@traced('room.api.v15_controlled','configuration_preflight')
+def controlled_preflight(payload):
+    from render_engine.controlled_v15.contract import snapshot
+    validate_payload({**payload,'confirm_render':True})
+    return {'schema_version':1,'scope':'configuration_only_not_asset_or_gpu_preflight',
+        'parameter_snapshot':snapshot(payload['parameters']),'output':{**ANIMATION,'style_preset':'v15_controlled'},
+        'submission_enabled':controlled_capability()['enabled'],'creates_task':False,
+        'historical_elapsed_seconds':4696.622229332104,'required_free_bytes':12*1024**3,
+        'note':'Actual asset, GPU, lock and approval checks still run at submission.'}
+
+
 def validate_payload(payload):
     if payload.get('confirm_render') is not True:raise ValueError('Explicit confirmation required')
-    if (payload.get('style_preset'),payload.get('preset'),payload.get('camera_mode'),payload.get('baseline_id'),
-        payload.get('room_id'),payload.get('confirm_render'))!=('v15','story18','storyboard',BASELINE,'Room8',True):
+    style=payload.get('style_preset')
+    if style not in ('v15','v15_controlled') or (payload.get('preset'),payload.get('camera_mode'),payload.get('baseline_id'),
+        payload.get('room_id'),payload.get('confirm_render'))!=('story18','storyboard',BASELINE,'Room8',True):
         raise ValueError('Invalid V15 fixed profile')
     if payload.get('approval_job_id') is not None:raise ValueError('R3 approval cannot authorize V15')
+    if style=='v15_controlled':
+        from render_engine.controlled_v15.contract import parameters
+        parameters(payload.get('parameters'))
+    elif 'parameters' in payload:raise ValueError('Fixed V15 cannot accept parameters')
 
 
 def validate_spec(spec):
-    if spec.get('engine')!='room8_v15' or spec['animation']!=ANIMATION or spec['v15']['baseline_id']!=BASELINE:
+    controlled=spec['animation'].get('style_preset')=='v15_controlled'
+    expected={**ANIMATION,'style_preset':'v15_controlled'} if controlled else ANIMATION
+    if spec.get('engine')!='room8_v15' or spec['animation']!=expected or spec['v15']['baseline_id']!=BASELINE:
         raise ValueError('Invalid signed V15 profile')
+    if controlled:
+        from render_engine.controlled_v15.contract import validate_snapshot
+        validate_snapshot(spec['v15']['controlled_parameters'])
+    elif 'controlled_parameters' in spec['v15']:raise ValueError('Fixed V15 snapshot cannot accept controls')
 
 
 def directory(job,path,required=True):
@@ -87,7 +124,7 @@ def verify_inputs(source):
 
 
 @traced('room.api.v15','assemble_reserved_package')
-def assemble(source,job,inputs_root):
+def assemble(source,job,inputs_root,*,parameters=None):
     from experiments.story18_package import prepare
     from backend.services import room_job_service as jobs
     # The frozen packager forbids output beneath the scene containing points.
@@ -104,10 +141,20 @@ def assemble(source,job,inputs_root):
         result={**result,'code_root':str(target/'code')}
     code=directory(job,Path(result['code_root']));control_path=inside(job,code/'movie-control.json')
     control=contract.read_json(control_path)
-    if control.get('approved') is not False or not capability()['enabled']:raise jobs.JobError(503,'v15_submission_disabled')
+    policy=controlled_capability() if parameters is not None else capability()
+    if control.get('approved') is not False or not policy['enabled']:raise jobs.JobError(503,'v15_submission_disabled')
     # Only this server policy + fixed confirmed API request authorizes a NEW
     # package. Never edit historical snapshots or accept a client file path.
     control.update(approved=True,trace_id=current_context()['trace_id'])
+    if parameters is not None:
+        from render_engine.controlled_v15.contract import snapshot,validate_control
+        addon=project_root()/'render_engine/controlled_v15';target=code/'controlled_v15';target.mkdir(exist_ok=False)
+        for name in ('__init__.py','contract.py','materials.py','runner.py','worker.py'):
+            path=addon/name
+            if path.resolve()!=path:raise ValueError('Unsafe controlled source')
+            shutil.copyfile(path,target/name);control['files']['controlled_v15/'+name]=contract.digest(target/name)
+        control['controlled_parameters']=snapshot(parameters)
+        validate_control(control,code)
     contract.write_json(control_path,control)
     from experiments.story18_contract import validate
     validate(control,code)
@@ -121,7 +168,9 @@ def submit(payload,key):
     request_hash=contract.fingerprint(payload);index=jobs.index_path(key)
     old=jobs.existing_submission(index,payload,request_hash)
     if old:return old
-    if not capability()['enabled']:raise jobs.JobError(503,'v15_submission_disabled')
+    controlled=payload['style_preset']=='v15_controlled'
+    if not (controlled_capability() if controlled else capability())['enabled']:
+        raise jobs.JobError(503,'v15_controlled_submission_disabled' if controlled else 'v15_submission_disabled')
     job=process=None;released=False;spec=None
     try:
         with jobs.launcher.gpu_lock(jobs.DATA_ROOT):
@@ -139,6 +188,10 @@ def submit(payload,key):
                 project_root(),reference_manifest=source.reference,require_reference=True)
             spec={'schema_version':1,'engine':'room8_v15','inputs':inputs,'animation':dict(ANIMATION),
                   'v15':{'baseline_id':BASELINE,'manifest_sha256':contract.digest(runtime_source_root()/MANIFEST)}}
+            if controlled:
+                from render_engine.controlled_v15.contract import snapshot
+                spec['animation']['style_preset']='v15_controlled'
+                spec['v15']['controlled_parameters']=snapshot(payload['parameters'])
             spec['signature']=contract.fingerprint(spec)
             with bind_context(scene_code=source.scene.name,room_id='Room8',asset_version=source.asset_version),stage('room.api.v15','reserve_and_assemble'):
                 root=source.asset.parent.parent/'render_jobs'
@@ -155,7 +208,7 @@ def submit(payload,key):
                     contract.write_json(job/'api_request.json',record)
                     index.parent.mkdir(mode=0o700,exist_ok=True)
                     with index.open('x',encoding='utf-8') as output:json.dump(record,output)
-                    code,control_sha=assemble(source,job,inputs_root)
+                    code,control_sha=(assemble(source,job,inputs_root,parameters=payload['parameters']) if controlled else assemble(source,job,inputs_root))
                     spec.pop('signature');spec['v15'].update(package_code=code.relative_to(job).as_posix(),control_sha256=control_sha)
                     spec['signature']=contract.fingerprint(spec)
                     contract.write_json(job/'config_snapshot.json',spec)
@@ -205,11 +258,12 @@ def get_job(job,spec,scene_code,*,verify_media=True):
     error=jobs.read_document(job,'api_failure.json').get('error_code','render_failed') if state in ('failed','interrupted') and (job/'api_failure.json').exists() else ('render_failed' if state in ('failed','interrupted') else None)
     return {'scene_code':scene_code,'room_id':'Room8','job_id':job.name,
         'asset_version':Path(spec['inputs']['asset'].replace('\\','/')).parent.name,'runtime_state':state,
-        'technical_complete':technical,'human_acceptance':'not_recorded',**{k:ANIMATION[k] for k in ('preset','style_preset','camera_mode','fps','resolution','duration_seconds')},
+        'technical_complete':technical,'human_acceptance':'not_recorded',**{k:spec['animation'][k] for k in ('preset','style_preset','camera_mode','fps','resolution','duration_seconds')},
         'baseline_id':BASELINE,'configuration_sha256':spec['signature'],
         'total_frames':432,'completed_frames':completed,'progress_percent':round(100*completed/432,2),
         'total_seconds':seconds,'video_available':available,
-        'video_url':f'/api/room-jobs/{job.name}/video?scene_code={scene_code}&room_id=Room8' if available else None,'error_code':error}
+        'video_url':f'/api/room-jobs/{job.name}/video?scene_code={scene_code}&room_id=Room8' if available else None,'error_code':error,
+        **({'controlled_parameters':spec['v15']['controlled_parameters']} if 'controlled_parameters' in spec['v15'] else {})}
 
 
 def verified_video(job,spec):

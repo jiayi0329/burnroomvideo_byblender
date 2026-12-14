@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import http from 'node:http'
 import { reserveSubmission } from './submission-reservation.ts'
+import { controlledParameters } from '../src/features/jobs/controlled.ts'
 
 export function allowedApiPath(path: string) {
   return (
@@ -21,6 +22,7 @@ export function requestLog(
   method = 'GET',
   requestId?: string,
   jobId?: string,
+  operation?: 'frontend.parameter_preflight',
 ) {
   return {
     schema_version: 1,
@@ -30,7 +32,7 @@ export function requestLog(
     trace_id: trace,
     ...(requestId ? { request_id: requestId } : {}),
     ...(jobId ? { job_id: jobId } : {}),
-    operation: method === 'POST' ? 'frontend.test_submit' : 'frontend.read_proxy',
+    operation: operation ?? (method === 'POST' ? 'frontend.test_submit' : 'frontend.read_proxy'),
     stage: 'http',
     event: ok ? 'success' : 'failure',
     duration_ms: duration,
@@ -49,7 +51,8 @@ export function validateTestBody(value: unknown) {
       'preset',
       'camera_mode',
       'confirm_render',
-      ...(body.style_preset === 'v15' ? ['baseline_id'] : []),
+      ...(['v15', 'v15_controlled'].includes(String(body.style_preset)) ? ['baseline_id'] : []),
+      ...(body.style_preset === 'v15_controlled' ? ['parameters'] : []),
     ]
   if (
     Object.keys(body).sort().join(',') !== keys.sort().join(',') ||
@@ -58,7 +61,7 @@ export function validateTestBody(value: unknown) {
       (body.style_preset === 'r3' &&
         body.preset === 'test' &&
         ['overview', 'closeup'].includes(String(body.camera_mode))) ||
-      (body.style_preset === 'v15' &&
+      (['v15', 'v15_controlled'].includes(String(body.style_preset)) &&
         body.preset === 'story18' &&
         body.camera_mode === 'storyboard' &&
         body.baseline_id === 'room8-v15-18s-movie03')
@@ -71,13 +74,19 @@ export function validateTestBody(value: unknown) {
     )
   )
     throw Error('invalid')
+  if (body.style_preset === 'v15_controlled') controlledParameters(body.parameters)
   return body
 }
 export function submissionAllowed(value: unknown, env: Record<string, string>) {
   const body = validateTestBody(value)
   return (
-    env[body.style_preset === 'v15' ? 'ROOM_V15_SUBMIT_ENABLED' : 'ROOM_TEST_SUBMIT_ENABLED'] ===
-    '1'
+    env[
+      body.style_preset === 'v15_controlled'
+        ? 'ROOM_V15_CONTROLLED_SUBMIT_ENABLED'
+        : body.style_preset === 'v15'
+          ? 'ROOM_V15_SUBMIT_ENABLED'
+          : 'ROOM_TEST_SUBMIT_ENABLED'
+    ] === '1'
   )
 }
 function tunnelRead(signed: URL, tunnel: string): Promise<Buffer> {
@@ -157,6 +166,9 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
                 req.method,
                 upstreamRequestId,
                 acceptedJobId,
+                url.pathname === '/api/room-jobs/controlled-preflight'
+                  ? 'frontend.parameter_preflight'
+                  : undefined,
               ),
             ) + '\n',
           ),
@@ -169,7 +181,10 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
       res.end(JSON.stringify({ code: reason, trace_id: trace }))
     }
     const submission = req.method === 'POST' && url.pathname === '/api/room-jobs' && !url.search
-    if (!['GET', 'HEAD'].includes(req.method ?? '') && !submission) return fail(405, 'read_only')
+    const preflight =
+      req.method === 'POST' && url.pathname === '/api/room-jobs/controlled-preflight' && !url.search
+    if (!['GET', 'HEAD'].includes(req.method ?? '') && !submission && !preflight)
+      return fail(405, 'read_only')
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? ''))
       return fail(403, 'local_only')
     if (req.headers.origin && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(req.headers.origin))
@@ -181,17 +196,64 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
           configured: Boolean(target) && !disabled,
           read_only:
             disabled ||
-            (env.ROOM_TEST_SUBMIT_ENABLED !== '1' && env.ROOM_V15_SUBMIT_ENABLED !== '1'),
+            (env.ROOM_TEST_SUBMIT_ENABLED !== '1' &&
+              env.ROOM_V15_SUBMIT_ENABLED !== '1' &&
+              env.ROOM_V15_CONTROLLED_SUBMIT_ENABLED !== '1'),
           test_submit_enabled: env.ROOM_TEST_SUBMIT_ENABLED === '1' && !disabled,
           v15_submit_enabled: env.ROOM_V15_SUBMIT_ENABLED === '1' && !disabled,
+          v15_controlled_submit_enabled:
+            env.ROOM_V15_CONTROLLED_SUBMIT_ENABLED === '1' && !disabled,
+          controlled_preflight_enabled:
+            env.ROOM_V15_CONTROLLED_PREFLIGHT_ENABLED === '1' && !disabled,
           spatial_context_enabled: env.ROOM_SPATIAL_CONTEXT_ENABLED === '1' && !disabled,
         }),
       )
       return
     }
     if (!target || disabled) return fail(503, 'service_not_configured')
+    if (preflight) {
+      if (env.ROOM_V15_CONTROLLED_PREFLIGHT_ENABLED !== '1')
+        return fail(403, 'controlled_preflight_disabled')
+      if (req.headers.origin !== `http://${req.headers.host}`) return fail(403, 'origin_rejected')
+      try {
+        const chunks: Buffer[] = []
+        let length = 0
+        for await (const chunk of req) {
+          length += chunk.length
+          if (length > 4096) return fail(413, 'preflight_too_large')
+          chunks.push(Buffer.from(chunk))
+        }
+        const raw = JSON.parse(Buffer.concat(chunks).toString('utf-8'))
+        if (raw.confirm_render !== false || raw.style_preset !== 'v15_controlled')
+          return fail(422, 'invalid_preflight')
+        const body = validateTestBody({ ...raw, confirm_render: true })
+        const upstream = await fetch(new URL('/api/room-jobs/controlled-preflight', target), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Trace-ID': trace },
+          body: JSON.stringify({ ...body, confirm_render: false }),
+          signal: AbortSignal.timeout(10000),
+          redirect: 'error',
+        })
+        const requestId = upstream.headers.get('x-request-id')
+        if (requestId && /^[A-Za-z0-9_.:-]{1,96}$/.test(requestId)) {
+          upstreamRequestId = requestId
+          res.setHeader('X-Request-ID', requestId)
+        }
+        if (!upstream.ok) return fail(upstream.status, 'controlled_preflight_unavailable')
+        const response = await upstream.json()
+        res.setHeader('Content-Type', 'application/json')
+        ok = true
+        return res.end(JSON.stringify(response))
+      } catch {
+        return fail(422, 'controlled_preflight_failed')
+      }
+    }
     if (submission) {
-      if (env.ROOM_TEST_SUBMIT_ENABLED !== '1' && env.ROOM_V15_SUBMIT_ENABLED !== '1')
+      if (
+        env.ROOM_TEST_SUBMIT_ENABLED !== '1' &&
+        env.ROOM_V15_SUBMIT_ENABLED !== '1' &&
+        env.ROOM_V15_CONTROLLED_SUBMIT_ENABLED !== '1'
+      )
         return fail(403, 'submission_not_approved')
       if (req.headers.origin !== `http://${req.headers.host}`) return fail(403, 'origin_rejected')
       const key = req.headers['idempotency-key']
@@ -212,11 +274,20 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
           return fail(422, 'invalid_test_configuration')
         }
         if (!submissionAllowed(body, env)) return fail(403, 'submission_not_approved')
-        if (body.style_preset === 'v15' && env.ROOM_V15_REVIEW_ID !== undefined) {
+        const reviewId =
+          body.style_preset === 'v15_controlled'
+            ? env.ROOM_V15_CONTROLLED_REVIEW_ID
+            : env.ROOM_V15_REVIEW_ID
+        if (body.style_preset === 'v15_controlled' && !reviewId)
+          return fail(403, 'controlled_review_required')
+        if (
+          ['v15', 'v15_controlled'].includes(String(body.style_preset)) &&
+          reviewId !== undefined
+        ) {
           try {
             await reserveSubmission(
               resolve('..', 'data', 'v15-submission-reservations'),
-              env.ROOM_V15_REVIEW_ID,
+              reviewId,
               key,
               body,
             )

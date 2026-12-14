@@ -23,21 +23,26 @@ class CreateRoomJob(BaseModel):
     room_id: Literal['Room8'] = 'Room8'
     asset_version: Identifier
     layout_version_id: Annotated[int, Field(gt=0, strict=True)]
-    style_preset: Literal['r3', 'v15'] = 'r3'
+    style_preset: Literal['r3', 'v15', 'v15_controlled'] = 'r3'
     preset: Literal['test', 'final', 'story18'] = 'test'
     camera_mode: Literal['overview', 'closeup', 'storyboard'] = 'overview'
     confirm_render: Annotated[bool, Field(strict=True)]
     approval_job_id: Identifier | None = None
     baseline_id: Literal['room8-v15-18s-movie03'] | None = None
+    parameters: dict | None = None
 
     @model_validator(mode='after')
     def supported_profile(self):
-        if self.style_preset == 'v15':
+        if self.style_preset in ('v15','v15_controlled'):
             if (self.preset != 'story18' or self.camera_mode != 'storyboard'
                     or self.baseline_id != 'room8-v15-18s-movie03' or self.approval_job_id is not None):
                 raise ValueError('V15 requires its fixed baseline, story18 preset and storyboard camera')
         elif self.preset not in ('test', 'final') or self.camera_mode not in ('overview', 'closeup') or self.baseline_id is not None:
             raise ValueError('R3 profile does not accept V15 fields')
+        if self.style_preset=='v15_controlled':
+            from render_engine.controlled_v15.contract import parameters
+            self.parameters=parameters(self.parameters)
+        elif self.parameters is not None:raise ValueError('Fixed profiles reject controlled parameters')
         return self
 
 
@@ -80,9 +85,17 @@ def create_job(body: CreateRoomJob, idempotency_key: Annotated[str, Header(
         raise HTTPException(422, detail={'code': 'final_requires_overview'})
     # Preserve the original R3 request fingerprint; adding an optional field
     # must not invalidate historical idempotency keys.
-    payload = body.model_dump(exclude={'baseline_id'} if body.style_preset == 'r3' else set())
+    excluded=({'baseline_id'} if body.style_preset=='r3' else set())|({'parameters'} if body.style_preset!='v15_controlled' else set())
+    payload = body.model_dump(exclude=excluded)
     return call(jobs.submit, payload, idempotency_key,
                 _context={'scene_code': body.scene_code, 'room_id': body.room_id, 'asset_version': body.asset_version})
+
+
+@router.post('/controlled-preflight')
+def controlled_preflight(body: CreateRoomJob):
+    if body.style_preset!='v15_controlled':raise HTTPException(422,detail={'code':'controlled_profile_required'})
+    from backend.services.room_v15_service import controlled_preflight as preflight
+    return call(preflight,body.model_dump(),_context={'scene_code':body.scene_code,'room_id':body.room_id,'asset_version':body.asset_version})
 
 
 @router.get('')

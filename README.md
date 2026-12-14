@@ -6,6 +6,10 @@
 
 ## 先看这里
 
+2026-12-14批次1：新增独立V15受控黑烟密度和曝光参数，本地开发与离线验证；尚未部署或进行新参数Blender视觉验收。固定V15和75份冻结源码保持原指纹。参数、文件职责与下一批合并审核边界见[受控参数说明](docs/ROOM8_CONTROLLED_PARAMETERS.md)。
+
+2026-12-14当前交付：Room8 V15首次真实网页任务20261213T144225Z_06ab5751已完成432帧/18秒，真实进度、报告、播放/拖动/下载闭环通过，用户已认可新成片。本地和服务器提交均关闭。技术代码锚点为用户提交64dfb8df，用户认可另存本地交付档案，未冒充导师认可或服务器审核同步。PR及版本说明见[网页闭环交付记录](docs/ROOM8_V15_WEB_DELIVERY.md)。下文各日期为研发历史，不作为当前授权。
+
 2026-12-09后续：用户要求贴地蔓延朝后续火舌位置推进并同步时间。V14独立原型以单源四邻域引导场统一贴地/火舌时间，旧黑烟场保留，9秒主火体几何不变；34项相关离线测试通过，尚未新渲染，不能宣称斜坡视觉问题已解决。见PROJECT_STATUS。
 
 2026-12-09：用户指定的111111.png经SHA确认就是V08的9秒Combined原图，当前方向改为恢复该连片大火、保留V09侧缘黑烟。独立V13复用原大火构建与参数，早期保留V11火舌，停用V12幕墙；24项相关离线测试通过，尚未真实渲染。见PROJECT_STATUS。
@@ -137,7 +141,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 
 下面逐项列出本次整理后可提交的文件（含待提交文档），不包含Git内部目录、被忽略数据/缓存和本地工具环境。后续新增/删除文件应同步本表；归档原文只供追溯。目录README只维护专项边界，不重复本总表。
 
-清单共 **397** 个文件。
+清单共 **398** 个文件。
 
 <details>
 <summary>experiments：独立视觉实验（51份，不在生产R3保护清单/部署包）</summary>
@@ -565,7 +569,7 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 </details>
 
 <details>
-<summary>docs：当前规范与指南（30份）</summary>
+<summary>docs：当前规范与指南（31份）</summary>
 
 | 文件路径 | 用途 | 属性/运行环境 |
 | --- | --- | --- |
@@ -581,7 +585,8 @@ main合并、标签、部署和真实数据写入不自动执行。当前源码�
 | [docs/ROOM8_V15_BASELINE.md](docs/ROOM8_V15_BASELINE.md) | V15用户确认、私有归档、分支提交与可复现入口 | 区分原执行成功、迁移验证及待办 |
 | [docs/ROOM8_V15_API.md](docs/ROOM8_V15_API.md) | 第4项固定任务契约、开关、异步交接与验收边界 | 本地实现，非部署/真实GPU验收 |
 | [docs/ROOM_JOB_REPORT.md](docs/ROOM_JOB_REPORT.md) | 第5项报告、技术/人工审核边界及有限操作事件协议 | 只读、本地实现 |
-| [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | 第6项V15网页操作、提交保护与报告媒体验收边界 | 本地实现，未部署/真实GPU联调 |
+| [docs/ROOM8_V15_WEB.md](docs/ROOM8_V15_WEB.md) | V15网页操作、提交保护与报告媒体验收边界 | 固定V15真实闭环已验收，后续任务另批 |
+| [docs/ROOM8_V15_WEB_DELIVERY.md](docs/ROOM8_V15_WEB_DELIVERY.md) | 新任务用户认可、交付证据、PR及版本说明 | 本地认可不冒充服务器同步/导师认可 |
 | [docs/ROOM8_V15_TASK_REVIEW.md](docs/ROOM8_V15_TASK_REVIEW.md) | 第7.1C窗口、单次任务及安全关闭审核 | 待明确批准 |
 | [docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md](docs/ROOM8_V15_LAUNCH_FIX_REVIEW.md) | 启动失败补丁、六份Compose及新备份前提 | 本地准备，不是部署放行 |
 | [docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md](docs/ROOM8_V15_PATCH_EXECUTION_REVIEW.md) | 新备份、CPU试跑、应用部署/回滚材料 | 分阶段另行批准 |

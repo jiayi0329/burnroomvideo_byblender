@@ -4,6 +4,7 @@ import { ApiError, createApiClient } from '@/lib/api/client'
 import { assets, jobs, points, sources, type Source } from './contracts'
 import { recorder } from '@/lib/telemetry/operations'
 import { validV15Profile } from '@/features/jobs/v15'
+import { validControlledProfile } from '@/features/jobs/controlled'
 const read = createApiClient({ enabled: true })
 const identity = (s: Source) =>
   [s.scene_code, s.room_id, s.layout_version_id, s.asset_version].join('/')
@@ -33,6 +34,8 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
         configured?: boolean
         test_submit_enabled?: boolean
         v15_submit_enabled?: boolean
+        v15_controlled_submit_enabled?: boolean
+        controlled_preflight_enabled?: boolean
         spatial_context_enabled?: boolean
       }
       if (typeof config.configured !== 'boolean') throw Error('config')
@@ -42,7 +45,10 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
       }
       const options = await read.read<{
         render_enabled?: boolean
-        profiles?: { v15?: unknown }
+        profiles?: {
+          v15?: unknown
+          v15_controlled?: { enabled?: boolean; private_inputs_configured?: boolean }
+        }
         camera_modes?: string[]
         room_ids?: string[]
         style_presets?: string[]
@@ -87,6 +93,15 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
             options.style_presets?.includes('v15') === true &&
             validV15Profile(options.profiles?.v15),
           spatialEnabled: config.spatial_context_enabled === true,
+          controlledAvailable:
+            config.controlled_preflight_enabled === true &&
+            validControlledProfile(options.profiles?.v15_controlled),
+          controlledEnabled:
+            config.v15_controlled_submit_enabled === true &&
+            options.render_enabled === true &&
+            validControlledProfile(options.profiles?.v15_controlled) &&
+            options.profiles?.v15_controlled?.enabled === true &&
+            options.profiles.v15_controlled.private_inputs_configured === true,
           renderEnabled:
             options.render_enabled === true &&
             options.room_ids?.includes('Room8') === true &&

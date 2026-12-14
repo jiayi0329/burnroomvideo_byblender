@@ -21,6 +21,9 @@ def package_code(job,spec):
     value=contract.read_json(control)
     from experiments.story18_contract import validate
     validate(value,code)
+    if 'controlled_parameters' in spec['v15']:
+        from render_engine.controlled_v15.contract import validate_control
+        if validate_control(value,code)!=spec['v15']['controlled_parameters']:raise ValueError('Parameter control differs')
     if value['asset']!=spec['inputs']['asset'] or value['points']!=spec['inputs']['points']:raise ValueError('Package source binding differs')
     return code
 
@@ -143,6 +146,8 @@ def progress(job,spec,out):
     for line in raw.splitlines(keepends=True):
         if not line.endswith('\n'):break  # A writer may still be flushing its last line.
         row=json.loads(line);i=len(records)
+        if 'controlled_parameters' in spec['v15'] and row.get('story18_clock',{}).get('controlled_parameters')!=spec['v15']['controlled_parameters']:
+            raise ValueError('Rendered parameters differ from signed request')
         if i>=432 or row['request']!=schedule[i] or row['file']!=f'frames/frame_{i+1:06d}.png':raise ValueError('Engine progress clock/path differs')
         contract.verify_nvidia_renderer(row['renderer'])
         path=inside(job,out/row['file'])
@@ -224,7 +229,7 @@ def _run_reserved(job,scene_code,record,spec):
     try:
         if sys.stdin.readline()!='go\n':raise ValueError('Missing parent handoff')
         if jobs.read_document(job,'api_launch.json')['pid']!=os.getpid():raise ValueError('Launcher PID differs')
-        if not service.capability()['enabled']:raise V15Failure('v15_policy_withdrawn')
+        if not service.policy_for_spec(spec)['enabled']:raise V15Failure('v15_policy_withdrawn')
         phase='input_verification'
         contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})
         service.validate_spec(spec)
@@ -234,7 +239,8 @@ def _run_reserved(job,scene_code,record,spec):
         code=package_code(job,spec)
         execution_code=prepare_execution(job,spec,code)
         env=dict(os.environ);env.update(child_environment());env['PYTHONPATH']=str(execution_code);env['PYTHONDONTWRITEBYTECODE']='1'
-        command=[sys.executable,'-B','-m','experiments.story18_runner','--control',str(execution_code/'movie-control.json'),
+        entry='controlled_v15.runner' if 'controlled_parameters' in spec['v15'] else 'experiments.story18_runner'
+        command=[sys.executable,'-B','-m',entry,'--control',str(execution_code/'movie-control.json'),
             '--output-root',str(execution_code.parent/'movie-output'),'--execute-approved-story18']
         phase='engine_launch'
         contract.write_json(job/'status.json',{'state':'preparing','phase':phase,'run_id':job.name})

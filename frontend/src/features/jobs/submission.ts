@@ -1,5 +1,6 @@
 import type { Source } from '@/features/resources/contracts'
 import { baselineId } from './v15'
+import { controlledParameters, type ControlledParameters } from './controlled'
 export interface TestPayload {
   scene_code: string
   room_id: 'Room8'
@@ -12,7 +13,7 @@ export interface TestPayload {
 }
 export interface PendingSubmission {
   key: string
-  payload: TestPayload | V15Payload
+  payload: TestPayload | V15Payload | ControlledPayload
   job_id?: string
   trace_id?: string
   request_id?: string
@@ -35,10 +36,26 @@ export function v15Payload(
     baseline_id: baselineId,
   }
 }
+export type ControlledPayload = Omit<V15Payload, 'style_preset'> & {
+  style_preset: 'v15_controlled'
+  parameters: ControlledParameters
+}
+export function controlledPayload(
+  source: Pick<Source, 'scene_code' | 'room_id' | 'asset_version' | 'layout_version_id'>,
+  parameters: ControlledParameters,
+): ControlledPayload {
+  return {
+    ...v15Payload(source),
+    style_preset: 'v15_controlled',
+    parameters: controlledParameters(parameters),
+  }
+}
 function canonicalPayload(payload: PendingSubmission['payload']) {
-  return payload.style_preset === 'v15'
-    ? v15Payload(payload)
-    : testPayload(payload, payload.camera_mode)
+  return payload.style_preset === 'v15_controlled'
+    ? controlledPayload(payload, payload.parameters)
+    : payload.style_preset === 'v15'
+      ? v15Payload(payload)
+      : testPayload(payload, payload.camera_mode)
 }
 export const submissionSlot = 'burnscape.test-submission.v1'
 export function testPayload(
@@ -135,6 +152,7 @@ export async function submitTest(
       .catch(() => undefined)
     const messages: Record<string, string> = {
       v15_submission_disabled: '服务器尚未开放V15提交，请等待批准窗口。',
+      v15_controlled_submission_disabled: '服务器尚未批准受控参数渲染，未放行本次提交。',
       v15_review_submission_blocked:
         '本轮提交校验未通过。请保留原键并核查记录，禁止新建第二个任务。',
       v15_private_inputs_not_configured: 'V15私有输入尚未配置，提交被阻止。',

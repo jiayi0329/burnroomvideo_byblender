@@ -1,5 +1,7 @@
 # 操作日志与执行追踪
 
+2026-12-14受控参数批次1：配置核对API复用`room.api.v15_controlled/configuration_preflight`阶段日志，本机代理记录`frontend.parameter_preflight`并传递trace/request编号；不记录参数正文、签名URL或凭证。滑块/重置复用浏览器recorder，仍不宣称可信持久按钮上报。新增离线测试覆盖核对成功/失败事件、耗时、关联ID及不创建任务；真实服务日志尚未验收。
+
 第7.1C㉕：browser_task复用room.v15.browser_task的GET/准备/获批环境阶段JSONL、trace及单次标记，默认仅准备。旧reservation仅读取SHA，无原键；窗口不包含任务POST。新增11项离线测试覆盖成功/失败日志、旧记录不变、九/十份Compose与未知结果不重试。实际前端可信持久上报仍未接入，不把新审核工具当作已实现全链路监控。
 
 第7.1C㉒：execution_deploy沿用既有应用更新载荷，复用room.v15.execution_deploy阶段JSONL及trace，单次标记、实际部署/回退回执与未知结果分开保存；本地额外核验更新后Compose精确为原八份加新镜像覆盖。新增8项离线测试含成功/失败日志，不代表真实部署或回退已执行。
