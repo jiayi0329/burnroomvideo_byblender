@@ -176,7 +176,10 @@ def finish(job,spec,out,elapsed):
     if contract.fingerprint({k:v for k,v in snapshot.items() if k!='signature'})!=snapshot['signature']:raise ValueError('Engine snapshot changed')
     if snapshot['config']!=contract.read_json(inside(job,job/spec['v15']['package_code']/'approved-first3.json')):raise ValueError('Engine config differs')
     contract.check_guards(snapshot)
-    verify_frames(out,m['frames'],requests(),c['cameras'])
+    if 'controlled_parameters' in spec['v15']:
+        from render_engine.controlled_v15.effects import verify_frames as controlled_frames
+        controlled_frames(spec['v15']['controlled_parameters'],out,m['frames'],requests(),c['cameras'])
+    else:verify_frames(out,m['frames'],requests(),c['cameras'])
     verify_video(contract.read_json(inside(job,out/'ffprobe.json')))
     r=contract.read_json(inside(job,out/'video-receipt.json'))
     if any(r.get(k)!=v for k,v in {'scope':'room8_v15_18s_432frames','rendered':True,'full_decode_passed':True,

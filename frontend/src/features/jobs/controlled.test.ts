@@ -4,15 +4,15 @@ import { controlledPayload } from './submission'
 
 describe('受控参数边界', () => {
   it('默认值保持固定视觉参数，拒绝未知字段和非有限数', () => {
-    expect(controlledParameters(controlledDefaults)).toEqual({
-      smoke_density_scale: 1,
-      exposure_ev: 0,
-    })
+    expect(controlledParameters(controlledDefaults)).toEqual(controlledDefaults)
     for (const p of [
       { ...controlledDefaults, extra: 1 },
       { ...controlledDefaults, exposure_ev: NaN },
       { ...controlledDefaults, smoke_density_scale: 1.01 },
       { ...controlledDefaults, exposure_ev: 0.6 },
+      { ...controlledDefaults, flame_height_scale: 1.3 },
+      { ...controlledDefaults, fire_emission_scale: 0.55 },
+      { ...controlledDefaults, spread_duration_s: 9.5 },
     ]) {
       expect(() => controlledParameters(p)).toThrow()
     }

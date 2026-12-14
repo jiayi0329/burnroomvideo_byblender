@@ -11,6 +11,72 @@ from backend.services import room_job_service, room_v15_service
 
 
 class ControlledParameters(unittest.TestCase):
+    def test_progression_identity_inverse_and_shared_schedule(self):
+        from render_engine.controlled_v15.effects import progression
+        from experiments.story18_clock import interpolate
+        for frame in range(433):
+            t=frame/24
+            self.assertAlmostEqual(progression(t), interpolate(t))
+        for duration in (5,7,9):
+            values=[progression(i/24,duration) for i in range(433)]
+            self.assertEqual(values,sorted(values))
+            self.assertEqual(progression(5+duration,duration),8)
+            self.assertEqual(progression(18,duration),12)
+            for t in (0,1,3,5,8,12,18):
+                self.assertAlmostEqual(progression(progression(t,duration),duration,True),t)
+        with self.assertRaises(ValueError):progression(-1)
+
+    def test_rooted_height_preserves_each_component_and_xy(self):
+        from render_engine.controlled_v15.effects import rooted_vertices
+        vertices=[(0,0,-1),(0,0,1),(1,0,0),(2,0,-.5),(2,0,1.8),(3,0,0)]
+        faces=[[0,1,2],[3,4,5]]
+        self.assertEqual(rooted_vertices(vertices,faces,1,1.85),vertices)
+        result=rooted_vertices(vertices,faces,1.25,1.85)
+        self.assertEqual(result[0],vertices[0]);self.assertEqual(result[3],vertices[3])
+        self.assertEqual([p[:2] for p in result],[p[:2] for p in vertices])
+        self.assertLessEqual(result[1][2],1.7)
+        # Existing baseline vertices above the roof safety band are not moved
+        # higher; identity remains identity rather than rewriting old geometry.
+        self.assertEqual(result[4][2],vertices[4][2])
+
+    def test_worker_clock_restores_frozen_functions(self):
+        from render_engine.controlled_v15.effects import worker_clock
+        from experiments import story18_clock,blender_story18
+        original=story18_clock.interpolate;original2=blender_story18.interpolate
+        with worker_clock(snapshot({'smoke_density_scale':1,'exposure_ev':0,'spread_duration_s':5})):
+            self.assertEqual(story18_clock.interpolate(10),8)
+            self.assertEqual(blender_story18.interpolate(10),8)
+        self.assertIs(story18_clock.interpolate,original)
+        self.assertIs(blender_story18.interpolate,original2)
+
+    def test_controlled_verifier_keeps_records_and_rejects_wrong_clock(self):
+        from render_engine.controlled_v15.effects import verify_frames
+        settings=snapshot({'smoke_density_scale':1,'exposure_ev':0,'spread_duration_s':5})
+        record={'request':{'seconds':10},'story18_clock':{'progress_seconds':8,'controlled_parameters':settings}}
+        before=deepcopy(record)
+        with patch('experiments.story18_contract.verify_frames') as original:
+            verify_frames(settings,None,[record],[],{})
+            self.assertEqual(record,before)
+            self.assertNotEqual(original.call_args.args[1][0]['story18_clock']['progress_seconds'],8)
+            record['story18_clock']['progress_seconds']=7
+            with self.assertRaises(ValueError):verify_frames(settings,None,[record],[],{})
+            self.assertEqual(original.call_count,1)
+
+    def test_emission_multiplier_is_applied_and_does_not_accumulate(self):
+        from render_engine.controlled_v15.effects import FireControls
+        class Collection(dict):
+            def __iter__(self):return iter(self.values())
+        class Scene(dict): pass
+        scene=Scene();scene.objects=Collection({'A2_HypotheticalRoof':NS(type='MESH',hide_render=True,data=NS(vertices=[NS(co=NS(z=1.85))]))})
+        materials=Collection()
+        for name in ('A2_CF_body','A2_CF_body.001','A2_CF_flame','A2_R3_tongue'):
+            materials[name]=NS(name=name,node_tree=NS(nodes={'EmissionEnvelope':NS(outputs=[NS(default_value=2.)])}))
+        settings=snapshot({'smoke_density_scale':1,'exposure_ev':0,'fire_emission_scale':1.5})
+        controls=FireControls(scene,materials,settings)
+        controls.apply();controls.apply()
+        self.assertEqual([m.node_tree.nodes['EmissionEnvelope'].outputs[0].default_value for m in materials],[3.]*4)
+        self.assertEqual(json.loads(scene['controlled_fire_json'])['emission_materials'],4)
+
     def test_strict_bounds_steps_and_types(self):
         for patch in ({'smoke_density_scale': .74}, {'smoke_density_scale': 1.01},
                       {'exposure_ev': .6}, {'exposure_ev': True},

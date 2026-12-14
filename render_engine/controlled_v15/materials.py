@@ -36,6 +36,8 @@ class MaterialControls:
 def attach(scene,apply_effect,story,cameras,original_attach,materials,settings,handlers):
     apply,frame=original_attach(scene,apply_effect,story,cameras)
     controls=MaterialControls(scene,materials,settings)
+    from .effects import FireControls
+    fire=FireControls(scene,materials,settings)
     matches=[]
     for i,h in enumerate(handlers):
         if h.__module__!='experiments.blender_shortfilm' or h.__name__!='story_frame_change':continue
@@ -44,9 +46,9 @@ def attach(scene,apply_effect,story,cameras,original_attach,materials,settings,h
     original=handlers[matches[0]]
     def changed(current,*args):
         original(current,*args)
-        if current==scene:controls.apply()
+        if current==scene:fire.apply();controls.apply()
     handlers[matches[0]]=changed
-    def controlled_apply(t):apply(t);controls.apply()
-    def controlled_frame(index):result=frame(index);controls.apply();return result
-    controls.apply()
+    def controlled_apply(t):apply(t);fire.apply();controls.apply()
+    def controlled_frame(index):result=frame(index);fire.apply();controls.apply();return result
+    fire.apply();controls.apply()
     return controlled_apply,controlled_frame

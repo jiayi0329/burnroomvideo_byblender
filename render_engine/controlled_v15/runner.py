@@ -21,7 +21,11 @@ def main():
     validate_control(frozen.read(args.control),frozen.ROOT)
     def interrupted(signum,frame):raise RuntimeError('Controlled runner interrupted; no retry')
     signal.signal(signal.SIGTERM,interrupted)
-    out=derived_execute(frozen)(args)
+    settings=validate_control(frozen.read(args.control),frozen.ROOT)
+    from .effects import verify_frames
+    execute=derived_execute(frozen)
+    execute.__globals__['verify_frames']=lambda *a:verify_frames(settings,*a)
+    out=execute(args)
     print(json.dumps({'output':str(out),'rendered':True}),flush=True)
 
 if __name__=='__main__':main()

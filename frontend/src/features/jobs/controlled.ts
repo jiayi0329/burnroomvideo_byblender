@@ -1,19 +1,37 @@
-export const controlledProfile = 'room8-v15-controls-v1'
+export const controlledProfile = 'room8-v15-controls-v2'
 export interface ControlledParameters {
   smoke_density_scale: number
   exposure_ev: number
+  flame_height_scale?: number
+  fire_emission_scale?: number
+  spread_duration_s?: number
 }
-export const controlledDefaults: ControlledParameters = { smoke_density_scale: 1, exposure_ev: 0 }
+export const controlledDefaults: Required<ControlledParameters> = {
+  smoke_density_scale: 1,
+  exposure_ev: 0,
+  flame_height_scale: 1,
+  fire_emission_scale: 1,
+  spread_duration_s: 7,
+}
+export const controlledRules = [
+  ['smoke_density_scale', '黑烟密度倍率', 0.75, 1.25, 0.05],
+  ['exposure_ev', '曝光补偿 EV', -0.5, 0.5, 0.1],
+  ['flame_height_scale', '火舌高度倍率', 0.75, 1.25, 0.05],
+  ['fire_emission_scale', '火焰发光倍率', 0.5, 1.5, 0.1],
+  ['spread_duration_s', '主要蔓延时长（秒）', 5, 9, 0.5],
+] as const
 export function controlledParameters(value: unknown): ControlledParameters {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('参数格式无效')
   const p = value as Record<string, unknown>
-  if (Object.keys(p).sort().join(',') !== 'exposure_ev,smoke_density_scale')
+  if (
+    !('smoke_density_scale' in p) ||
+    !('exposure_ev' in p) ||
+    Object.keys(p).some((k) => !Object.hasOwn(controlledDefaults, k))
+  )
     throw Error('只允许黑烟密度与曝光参数')
-  for (const [key, min, max, step] of [
-    ['smoke_density_scale', 0.75, 1.25, 0.05],
-    ['exposure_ev', -0.5, 0.5, 0.1],
-  ] as const) {
-    const n = p[key]
+  const result = { ...controlledDefaults }
+  for (const [key, , min, max, step] of controlledRules) {
+    const n = Object.hasOwn(p, key) ? p[key] : controlledDefaults[key]
     if (
       typeof n !== 'number' ||
       !Number.isFinite(n) ||
@@ -22,8 +40,9 @@ export function controlledParameters(value: unknown): ControlledParameters {
       Math.abs((n - min) / step - Math.round((n - min) / step)) > 1e-7
     )
       throw Error('参数超出受控范围或步长')
+    result[key] = Number(n.toFixed(6))
   }
-  return { smoke_density_scale: Number(p.smoke_density_scale), exposure_ev: Number(p.exposure_ev) }
+  return result
 }
 export function validControlledProfile(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false
@@ -45,7 +64,17 @@ export function validControlledProfile(value: unknown): boolean {
     p.requires_confirmation === true &&
     p.requires_idempotency_key === true &&
     Boolean(schema) &&
-    Object.keys(schema!).sort().join(',') === 'exposure_ev,smoke_density_scale' &&
+    Object.keys(schema!).length === 5 &&
+    controlledRules.every(
+      ([key, , min, max, step]) =>
+        schema![key]?.min === min &&
+        schema![key]?.max === max &&
+        schema![key]?.step === step &&
+        schema![key]?.default === controlledDefaults[key],
+    ) &&
+    schema!.flame_height_scale?.unit === 'multiplier' &&
+    schema!.fire_emission_scale?.unit === 'multiplier' &&
+    schema!.spread_duration_s?.unit === 'seconds' &&
     schema!.smoke_density_scale?.min === 0.75 &&
     schema!.smoke_density_scale?.max === 1.25 &&
     schema!.smoke_density_scale?.step === 0.05 &&

@@ -1,4 +1,8 @@
-# Room8受控参数：批次1本地开发
+# Room8受控参数：批次1与批次2本地开发
+
+批次2扩展：保留两个原参数，加入火舌高度、火焰发光和主要蔓延时长，参数协议升至`room8-v15-controls-v2`。仍未部署或运行Blender/GPU。批次1尚未上线，因此未迁移或改写任何真实受控参数任务。
+
+批次2验证：105项后端回归、60项前端单元、6项离线浏览器测试及类型检查、Lint、生产构建通过，75份冻结源码指纹不变。浏览器实际操作了五个滑块，核对三项新增参数后显示返回值；无真实任务提交。没有真实Blender图片或CPU场景构建证据，不能宣称新参数已通过视觉验收。
 
 本批次在已确认V15之外新增 `v15_controlled`，不重新设计火焰，不修改冻结的75份源码。当前仅本地实现和离线验证，未部署、未启动Blender或GPU；参数的真实视觉影响仍需后续隔离Blender检查及获批样帧验证。
 
@@ -8,8 +12,21 @@
 | --- | --- | --- | --- |
 | `smoke_density_scale` | 1 | 0.75—1.25／0.05 | 同时乘到烟羽、屋顶连续烟层、侧缘烟的散射及吸收密度，共6个节点输入 |
 | `exposure_ev` | 0 EV | -0.5—0.5／0.1 | 在场景原曝光基础上增加补偿 |
+| `flame_height_scale` | 1 | 0.75—1.25／0.05 | 按每个连通火舌的最低点缩放Z；XY和落点不变，向上增高受假设屋顶安全带限制 |
+| `fire_emission_scale` | 1 | 0.5—1.5／0.1 | 调整早期火舌、连接面及后期火体实际EmissionEnvelope；不等于修改全局曝光或灯光功率 |
+| `spread_duration_s` | 7秒 | 5—9／0.5 | 第5秒至大火阶段的进程时长；主要扩展在第10—14秒完成，18秒结束不变 |
 
-`render_engine/controlled_v15/materials.py`校验 `A2_BillowSmoke`、`A2_CeilingContinuity`、`A2_EdgeSmoke` 的实际节点和常量输入；找不到或输入已连接时停止。每次从捕获的基准值计算，避免跳帧或重复求值造成倍率累积。当前不开放火焰尺寸、传播速度、起火点及相机自由调节。
+`render_engine/controlled_v15/materials.py`校验 `A2_BillowSmoke`、`A2_CeilingContinuity`、`A2_EdgeSmoke` 的实际节点和常量输入；找不到或输入已连接时停止。独立`effects.py`连接火焰参数，不改变火焰生成机制、起火点、水平边界或相机。屋顶Z=1.85m仍是工程假设；已有几何若超出安全带，不通过增加倍率把它推得更高，原始默认值保持恒等，不能据此声称全场碰撞已验证。
+
+## 批次2：时间与验证适配
+
+旧V15进程节点为`(0,0)、(2,1.5)、(5,4)、(12,8)、(18,12)`。新协议仅把第四个节点改为`(5+spread_duration_s,8)`，默认7秒逐帧等同原时钟；火舌、贴地火势和烟源启动使用同一进程映射，运动和烟团年龄仍使用视频绝对秒数。切镜仍在5秒，不重启火烟，不修改原扫描点。
+
+源码证据：`experiments/blender_story18.py::construct/apply`统一调用`interpolate`；`experiments/story18_clock.py::smoke_packets`使用逆映射计算烟源启动；`experiments/blender_visual.py`和`blender_r3_front_fire.py`生成实际火体/火舌网格并更新EmissionEnvelope；`blender_reference_fire.py::attach`在早晚期之间切换并使用独立连接面材质副本。新增适配也处理该副本，避免只调后期火体。
+
+`effects.py::worker_clock`只在独立worker进程内临时绑定两处时钟函数，并在退出时恢复。冻结源码文件和指纹不变。父进程与后端`finish`先严格校验每帧真实进程时钟和签名参数，再让冻结校验器对内存中的比较副本执行原格式/像素SHA/相机/NVIDIA/帧完整性等检查。比较副本只换回原校验器期望的进程字段；真实帧记录、图片、配置和历史文件均不修改，不能省略前置的新时钟校验。
+
+专项离线测试覆盖默认时钟433个采样点恒等、5/7/9秒时长的单调与逆映射、独立进程时钟绑定恢复、各连通火舌底座/XY保持、屋顶限制、重复发光求值不累积、错误时钟拒绝及原记录不变。仍需真实Blender CPU场景构建验证回调、节点及网格坐标兼容性。
 
 ## 网页与API流程
 
@@ -31,7 +48,7 @@
 ## 文件职责
 
 - `render_engine/controlled_v15/contract.py`：严格范围、步长、单位和参数SHA。
-- `materials.py`：节点和曝光绑定；`worker.py`：独立Blender入口；`runner.py`：保留冻结启动流程；`__init__.py`：包边界。
+- `materials.py`：节点和曝光绑定；`effects.py`：火舌几何、发光、共享进程时钟和真实帧时间校验；`worker.py`：独立Blender入口；`runner.py`：保留冻结启动流程；`__init__.py`：包边界。
 - `backend/api/room_jobs.py`、`room_v15_service.py`、`room_v15_runtime.py`：API、组装、签名及帧证据；`room_job_service.py`和`room_job_report.py`：能力与报告。
 - 前端 `controlled.ts`、`TestSubmissionPanel.tsx`、`submission.ts`、资源提供器和本机代理：能力门禁、控件、核对、提交及日志；报告和成果标签显示实际方案。
 - `tests/backend/test_controlled_v15.py`、前端参数／提交测试、`e2e/controlled-parameters.spec.ts`：离线契约、节点替身、操作日志及浏览器流程，不伪造真实运行证据。

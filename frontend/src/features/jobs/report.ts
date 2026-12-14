@@ -72,6 +72,12 @@ function parseControlled(value: unknown) {
   const units = object(p.units)
   if (units.smoke_density_scale !== 'multiplier' || units.exposure_ev !== 'EV')
     throw Error('参数单位无效')
+  if (
+    units.flame_height_scale !== 'multiplier' ||
+    units.fire_emission_scale !== 'multiplier' ||
+    units.spread_duration_s !== 'seconds'
+  )
+    throw Error('火焰参数单位无效')
   return {
     profile_id: controlledProfile,
     parameters: controlledParameters(p.parameters),

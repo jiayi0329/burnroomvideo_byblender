@@ -43,7 +43,7 @@ def controlled_capability():
     from render_engine.controlled_v15.contract import PROFILE,SCHEMA
     base=capability()
     available=all((project_root()/'render_engine/controlled_v15'/n).is_file() for n in
-        ('__init__.py','contract.py','materials.py','runner.py','worker.py'))
+        ('__init__.py','contract.py','materials.py','runner.py','worker.py','effects.py'))
     return {**base,'enabled':os.getenv('ROOM_JOB_RENDER_ENABLED')=='1' and os.getenv('ROOM_JOB_V15_CONTROLLED_ENABLED')=='1'
         and base['private_inputs_configured'] and base['code_available'] and available,
         'code_available':base['code_available'] and available,'profile_id':PROFILE,'parameters_schema':SCHEMA,
@@ -149,7 +149,7 @@ def assemble(source,job,inputs_root,*,parameters=None):
     if parameters is not None:
         from render_engine.controlled_v15.contract import snapshot,validate_control
         addon=project_root()/'render_engine/controlled_v15';target=code/'controlled_v15';target.mkdir(exist_ok=False)
-        for name in ('__init__.py','contract.py','materials.py','runner.py','worker.py'):
+        for name in ('__init__.py','contract.py','materials.py','runner.py','worker.py','effects.py'):
             path=addon/name
             if path.resolve()!=path:raise ValueError('Unsafe controlled source')
             shutil.copyfile(path,target/name);control['files']['controlled_v15/'+name]=contract.digest(target/name)

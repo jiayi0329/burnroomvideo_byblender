@@ -1,4 +1,9 @@
-import { controlledDefaults, type ControlledParameters } from './controlled'
+import {
+  controlledDefaults,
+  controlledRules,
+  controlledParameters,
+  type ControlledParameters,
+} from './controlled'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useResources } from '@/features/resources/context'
@@ -114,14 +119,13 @@ export function TestSubmissionPanel() {
         !response.ok ||
         result.scope !== 'configuration_only_not_asset_or_gpu_preflight' ||
         result.creates_task !== false ||
-        result.parameter_snapshot?.parameters?.smoke_density_scale !==
-          requestedParameters.smoke_density_scale ||
-        result.parameter_snapshot?.parameters?.exposure_ev !== requestedParameters.exposure_ev
+        JSON.stringify(controlledParameters(result.parameter_snapshot?.parameters)) !==
+          JSON.stringify(controlledParameters(requestedParameters))
       )
         throw Error('配置核对失败，未创建任务')
       setCheckedConfiguration(key)
       setPreflightMessage(
-        `配置已核对：黑烟倍率 ${requestedParameters.smoke_density_scale}，曝光 ${requestedParameters.exposure_ev} EV。尚未检查GPU和实际资产，提交仍需独立授权。`,
+        `配置已核对：黑烟倍率 ${requestedParameters.smoke_density_scale}，曝光 ${requestedParameters.exposure_ev} EV；火舌高度 ${requestedParameters.flame_height_scale ?? 1} 倍，火焰发光 ${requestedParameters.fire_emission_scale ?? 1} 倍，主要蔓延 ${requestedParameters.spread_duration_s ?? 7} 秒。尚未检查GPU和实际资产，提交仍需独立授权。`,
       )
     } catch {
       setPreflightMessage('配置核对失败或连接中断；未创建任务，请手动重新核对。')
@@ -203,7 +207,7 @@ export function TestSubmissionPanel() {
             }}
           >
             <option value="r3">R3 · 4秒测试档</option>
-            <option value="v15_controlled">V15 · 受控黑烟与曝光</option>
+            <option value="v15_controlled">V15 · 自定义火烟（受控）</option>
             <option value="v15">V15 · 已确认18秒分镜</option>
           </select>
         </label>
@@ -217,7 +221,9 @@ export function TestSubmissionPanel() {
         {effectiveProfile !== 'r3' && (
           <>
             <p className="tiny muted">
-              0–2秒初期烟雾 → 2–5秒局部火焰 → 5–12秒连续蔓延 → 12–18秒持续大火。
+              {effectiveProfile === 'v15_controlled'
+                ? `0–2秒初期烟雾 → 2–5秒局部火焰 → 5–${5 + (parameters.spread_duration_s ?? 7)}秒主要蔓延 → 后期持续大火。`
+                : '0–2秒初期烟雾 → 2–5秒局部火焰 → 5–12秒连续蔓延 → 12–18秒持续大火。'}
             </p>
             <p className="tiny muted">
               基线
@@ -252,14 +258,9 @@ export function TestSubmissionPanel() {
           <fieldset disabled={busy || !r.controlledAvailable}>
             <legend>受控参数（独立实验，不改变固定V15）</legend>
             <p className="tiny muted">
-              18秒、432帧；仅控制烟雾光学密度与曝光，不改变传播时间和火焰几何。核对配置不会创建任务。
+              主要蔓延时长指第5秒后推进至大火阶段的时间，默认7秒；火舌高度不改变落点和水平范围，并受假设屋顶限制。配置核对不会创建任务，真实效果仍待样帧验证。
             </p>
-            {(
-              [
-                ['smoke_density_scale', '黑烟密度倍率', 0.75, 1.25, 0.05],
-                ['exposure_ev', '曝光补偿 EV', -0.5, 0.5, 0.1],
-              ] as const
-            ).map(([name, label, min, max, step]) => (
+            {controlledRules.map(([name, label, min, max, step]) => (
               <label className="field" key={name}>
                 {label}：
                 {uncertain?.payload.style_preset === 'v15_controlled'

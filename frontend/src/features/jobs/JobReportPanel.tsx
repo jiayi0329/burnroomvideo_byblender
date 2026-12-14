@@ -68,7 +68,13 @@ export function JobReportPanel({
                   ；曝光补偿 {
                     report.configuration.controlled_parameters.parameters.exposure_ev
                   }{' '}
-                  EV；参数指纹 <code>{report.configuration.controlled_parameters.sha256}</code>
+                  EV；火舌高度{' '}
+                  {report.configuration.controlled_parameters.parameters.flame_height_scale ?? 1}{' '}
+                  倍；火焰发光{' '}
+                  {report.configuration.controlled_parameters.parameters.fire_emission_scale ?? 1}{' '}
+                  倍；主要蔓延{' '}
+                  {report.configuration.controlled_parameters.parameters.spread_duration_s ?? 7}{' '}
+                  秒；参数指纹 <code>{report.configuration.controlled_parameters.sha256}</code>
                 </dd>
               </div>
             )}
