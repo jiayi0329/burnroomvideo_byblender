@@ -183,16 +183,10 @@ export function ParameterPanel() {
             {notice}
           </p>
         )}
-        <Button variant="ghost" className="full-width" disabled>
-          保存为新预设 · 待接入
-        </Button>
+        <p className="tiny muted">该演示草稿不保存为渲染预设；真实参数请使用上方受控渲染配置。</p>
       </div>
       <div className="parameter-submit">
-        <Button className="full-width" disabled>
-          <LockKeyhole size={15} />
-          开始渲染 · 待接入
-        </Button>
-        <p>真实资源、参数校验及提交接口尚未连接</p>
+        <p>本区仅用于界面演示。真实任务使用上方受控配置与新版任务API，本轮不启动渲染。</p>
       </div>
     </aside>
   )

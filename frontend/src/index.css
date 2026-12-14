@@ -1940,3 +1940,13 @@ main {
     grid-template-columns: 1fr;
   }
 }
+.model-assets input[type='file'] {
+  min-width: 0;
+  max-width: 100%;
+}
+.model-assets .source-row > *,
+.model-assets code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

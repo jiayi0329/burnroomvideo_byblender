@@ -4,6 +4,8 @@ import { PageHeading } from '@/components/PageHeading'
 import { Button } from '@/components/ui/button'
 import { StatusPanel } from '@/components/StatusPanel'
 import { useResources } from '@/features/resources/context'
+import { ModelAssetLibrary } from '@/features/resources/ModelAssetLibrary'
+import { RegisteredDownloads } from '@/features/resources/RegisteredDownloads'
 export function SceneLibraryPage() {
   const r = useResources()
   return (
@@ -13,13 +15,17 @@ export function SceneLibraryPage() {
         title="场景资源库"
         description="组织扫描数据与房间资产，让每一步处理都有清晰的来源。"
       >
-        <Button variant="outline" disabled>
-          <Upload size={15} />
-          导入模型 · 待接入
+        <Button asChild variant="outline">
+          <a href="#model-import">
+            <Upload size={15} />
+            导入模型
+          </a>
         </Button>
-        <Button disabled>
-          <ArrowDownToLine size={15} />
-          下载场景 · 待接入
+        <Button asChild variant="outline">
+          <a href="#registered-downloads">
+            <ArrowDownToLine size={15} />
+            下载房间资产
+          </a>
         </Button>
       </PageHeading>
       <section className="info-note prototype-note" aria-label="项目说明">
@@ -87,15 +93,17 @@ export function SceneLibraryPage() {
           />
         )}
       </section>
+      <ModelAssetLibrary />
+      <RegisteredDownloads />
       <section className="entry-card">
         <div className="entry-number">下一步</div>
         <div>
-          <h3>探索房间处理流程</h3>
-          <p>查看所选房间的真实资产、点位及已归档核验信息；本轮不重新裁切。</p>
+          <h3>查看已登记房间</h3>
+          <p>此入口查看上方已登记房间。新上传ZIP须先独立配置空间，GLB仅供预览，不会自动沿用Room8。</p>
         </div>
         <Button asChild variant="outline">
           <Link to="/processing">
-            进入房间处理 <ArrowRight size={15} />
+            查看已登记房间 <ArrowRight size={15} />
           </Link>
         </Button>
       </section>

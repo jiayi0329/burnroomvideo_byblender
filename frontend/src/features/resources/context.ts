@@ -12,6 +12,7 @@ export interface Resources {
   v15Enabled?: boolean
   controlledAvailable?: boolean
   controlledEnabled?: boolean
+  modelAssetsConfigured?: boolean
   allowedCameras: ('overview' | 'closeup')[]
   sources: Source[]
   source?: Source

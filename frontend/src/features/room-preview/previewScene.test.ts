@@ -2,6 +2,18 @@ import { expect, it, vi } from 'vitest'
 import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, Texture } from 'three'
 import { previewScene } from './previewScene'
 
+it('普通上传GLB保留自身透射材质，不套用Room8扫描修正', () => {
+  const source = new Group(),
+    material = new MeshPhysicalMaterial({ transmission: 1 })
+  source.add(new Mesh(new BoxGeometry(), material))
+  const preview = previewScene(source, false)
+  expect(((preview.scene.children[0] as Mesh).material as MeshPhysicalMaterial).transmission).toBe(
+    1,
+  )
+  expect(preview.opaqueCorrections).toBe(0)
+  preview.dispose()
+})
+
 it('修正独立预览副本的扫描透射，保持缓存材质、纹理和几何不变', () => {
   const texture = new Texture()
   const material = new MeshPhysicalMaterial({ map: texture, transmission: 1, roughness: 0.9 })

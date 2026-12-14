@@ -35,6 +35,7 @@ function Model({
   onReady,
   onPointSelect,
   selectedPointId,
+  correctScanTransmission = true,
 }: {
   url: string
   points: PreviewPoint[]
@@ -42,9 +43,13 @@ function Model({
   onReady: (text: string) => void
   onPointSelect?: (id: string) => void
   selectedPointId?: string
+  correctScanTransmission?: boolean
 }) {
   const { scene } = useGLTF(url, false, false)
-  const preview = useMemo(() => previewScene(scene), [scene])
+  const preview = useMemo(
+    () => previewScene(scene, correctScanTransmission),
+    [scene, correctScanTransmission],
+  )
   const clone = preview.scene
   useEffect(() => () => preview.dispose(), [preview])
   const bounds = useBounds()
@@ -87,6 +92,7 @@ export default function ModelCanvas(props: {
   onReady: (text: string) => void
   onPointSelect?: (id: string) => void
   selectedPointId?: string
+  correctScanTransmission?: boolean
 }) {
   return (
     <Canvas

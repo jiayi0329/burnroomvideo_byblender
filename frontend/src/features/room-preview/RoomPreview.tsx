@@ -18,6 +18,9 @@ export interface RoomPreviewProps {
   onPointSelect?: (id: string) => void
   onResetView?: () => void
   onLoadState?: (state: 'loading' | 'success' | 'error') => void
+  correctScanTransmission?: boolean
+  failureHint?: string
+  modelOnly?: boolean
 }
 class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -47,6 +50,9 @@ export function RoomPreview({
   selectedPointId,
   onPointSelect,
   onResetView,
+  correctScanTransmission = true,
+  failureHint = '请检查 MinIO 隧道后重新获取。',
+  modelOnly = false,
 }: RoomPreviewProps) {
   const [view, setView] = useState('model')
   const [reset, setReset] = useState(0)
@@ -85,22 +91,24 @@ export function RoomPreview({
     <section className="preview" ref={root}>
       <div className="preview-toolbar">
         <div className="segmented" aria-label="预览内容">
-          {views.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              aria-pressed={view === id}
-              onClick={() =>
-                recorder.record('preview_tab', () => {
-                  if (view === id) return
-                  setView(id)
-                  setMediaError(false)
-                })
-              }
-            >
-              <Icon size={15} />
-              {label}
-            </button>
-          ))}
+          {views
+            .filter((v) => !modelOnly || v.id === 'model')
+            .map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                aria-pressed={view === id}
+                onClick={() =>
+                  recorder.record('preview_tab', () => {
+                    if (view === id) return
+                    setView(id)
+                    setMediaError(false)
+                  })
+                }
+              >
+                <Icon size={15} />
+                {label}
+              </button>
+            ))}
         </div>
         <Button
           variant="ghost"
@@ -135,7 +143,7 @@ export function RoomPreview({
         ) : modelStatus === 'error' ? (
           <div className="viewport-content" role="alert">
             <h2>资源读取失败</h2>
-            <p>请检查 MinIO 隧道后重新获取。</p>
+            <p>{failureHint}</p>
             {trace && <code>追踪编号：{trace}</code>}
           </div>
         ) : view === 'model' ? (
@@ -144,6 +152,7 @@ export function RoomPreview({
               <ModelCanvas
                 url={modelUrl!}
                 points={points}
+                correctScanTransmission={correctScanTransmission}
                 selectedPointId={selectedPointId}
                 reset={reset}
                 onReady={setAlignment}
@@ -198,8 +207,18 @@ export function RoomPreview({
           disabled={!url}
           onClick={() =>
             recorder.record('media_retry', () => {
-              setRetry((n) => n + 1)
-              setMediaError(false)
+              const refresh = () => {
+                setRetry((n) => n + 1)
+                setMediaError(false)
+              }
+              if (view === 'model' && modelUrl)
+                void import('./modelCache')
+                  .then((module) => {
+                    module.clearModelCache(modelUrl)
+                    refresh()
+                  })
+                  .catch(refresh)
+              else refresh()
             })
           }
         >

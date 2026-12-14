@@ -22,7 +22,11 @@ export function requestLog(
   method = 'GET',
   requestId?: string,
   jobId?: string,
-  operation?: 'frontend.parameter_preflight',
+  operation?:
+    | 'frontend.parameter_preflight'
+    | 'frontend.asset_read'
+    | 'frontend.asset_upload'
+    | 'frontend.asset_delete',
 ) {
   return {
     schema_version: 1,
@@ -36,7 +40,15 @@ export function requestLog(
     stage: 'http',
     event: ok ? 'success' : 'failure',
     duration_ms: duration,
-    ...(!ok ? { error_code: method === 'POST' ? 'test_submit_failed' : 'read_proxy_failed' } : {}),
+    ...(!ok
+      ? {
+          error_code: operation?.startsWith('frontend.asset_')
+            ? 'asset_request_failed'
+            : method === 'POST'
+              ? 'test_submit_failed'
+              : 'read_proxy_failed',
+        }
+      : {}),
   }
 }
 export function validateTestBody(value: unknown) {

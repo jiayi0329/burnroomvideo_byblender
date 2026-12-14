@@ -43,6 +43,8 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
         if (generation === version.current && !signal.aborted) setState(empty)
         return
       }
+      if (generation === version.current && !signal.aborted)
+        setState((old) => ({ ...old, modelAssetsConfigured: true }))
       const options = await read.read<{
         render_enabled?: boolean
         profiles?: {
@@ -64,6 +66,7 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
           setState({
             ...empty,
             status: 'connected',
+            modelAssetsConfigured: true,
             sources: all,
             lastUpdated: new Date().toISOString(),
           })
@@ -80,6 +83,7 @@ export function ResourceProvider({ children }: { children: ReactNode }) {
         setState({
           ...empty,
           status: 'connected',
+          modelAssetsConfigured: true,
           sources: all,
           source,
           assets: assets(a),

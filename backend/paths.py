@@ -5,6 +5,7 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'model_assets': 'services',
     'main': 'api',
     'room_api': 'api',
     'database': 'adapters/postgres',
@@ -30,6 +31,7 @@ MODULE_LOCATIONS = {
 }
 PACKAGE_FILES = (
     'backend/__init__.py', 'backend/paths.py',
+    'backend/api/model_assets.py',
     *(f'backend/{group}/__init__.py' for group in
       ('api', 'adapters', 'adapters/postgres', 'adapters/minio', 'cli', 'services')),
     *(f'backend/{group}/{name}.py' for name, group in MODULE_LOCATIONS.items()),

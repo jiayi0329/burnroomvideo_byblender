@@ -1,0 +1,165 @@
+import type { Plugin, Connect } from 'vite'
+import { Readable, Transform } from 'node:stream'
+import { randomUUID } from 'node:crypto'
+import { mkdir, appendFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { requestLog } from './readonly-proxy.ts'
+
+export function assetRoute(path: string, method: string) {
+  if (path === '/api/model-assets') return ['GET', 'POST'].includes(method)
+  if (path === '/api/model-assets/options') return method === 'GET'
+  return (
+    /^\/api\/model-assets\/asset-[a-f0-9]{32}(?:\/content|\/files\/[A-Za-z0-9%_.\-/]+)?$/.test(
+      path,
+    ) &&
+    (['GET', 'HEAD'].includes(method) ||
+      (method === 'DELETE' && !path.endsWith('/content') && !path.includes('/files/')) ||
+      (method === 'PUT' && path.endsWith('/content')))
+  )
+}
+export function modelAssetProxy(env: Record<string, string>): Plugin {
+  const middleware: Connect.NextHandleFunction = async (req, res, next) => {
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    if (!url.pathname.startsWith('/api/model-assets')) return next()
+    const trace = randomUUID(),
+      started = performance.now(),
+      method = req.method ?? 'GET'
+    let ok = false,
+      requestId: string | undefined
+    res.setHeader('X-Trace-ID', trace)
+    res.setHeader('Cache-Control', 'no-store')
+    res.on('finish', () => {
+      const operation =
+        method === 'DELETE'
+          ? 'frontend.asset_delete'
+          : ['POST', 'PUT'].includes(method)
+            ? 'frontend.asset_upload'
+            : 'frontend.asset_read'
+      const directory = resolve('..', 'data', 'logs', 'operations')
+      void mkdir(directory, { recursive: true })
+        .then(() =>
+          appendFile(
+            resolve(directory, `assets-${process.pid}.jsonl`),
+            JSON.stringify(
+              requestLog(
+                trace,
+                ok,
+                performance.now() - started,
+                method,
+                requestId,
+                undefined,
+                operation,
+              ),
+            ) + '\n',
+          ),
+        )
+        .catch(() => {})
+    })
+    const fail = (status: number, code: string) => {
+      res.statusCode = status
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify({ detail: { code }, trace_id: trace }))
+    }
+    if (process.env.ROOM_READONLY_DISABLED === '1' || !env.ROOM_API_TARGET)
+      return fail(503, 'asset_service_not_configured')
+    if (
+      !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '') ||
+      !assetRoute(url.pathname, method) ||
+      url.search ||
+      /%2f|%5c|%2e|\.\./i.test(url.pathname)
+    )
+      return fail(403, 'asset_route_rejected')
+    const writing = ['POST', 'PUT', 'DELETE'].includes(method)
+    if (writing && req.headers.origin !== `http://${req.headers.host}`)
+      return fail(403, 'origin_rejected')
+    if (
+      writing &&
+      env[method === 'DELETE' ? 'ROOM_ASSET_DELETE_ENABLED' : 'ROOM_ASSET_UPLOAD_ENABLED'] !== '1'
+    )
+      return fail(403, 'asset_write_not_enabled')
+    const headers: Record<string, string> = { 'X-Trace-ID': trace }
+    if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type']
+    if (typeof req.headers['idempotency-key'] === 'string')
+      headers['Idempotency-Key'] = req.headers['idempotency-key']
+    try {
+      let body: ReadableStream | undefined
+      if (writing) {
+        let bytes = 0
+        const maximum = method === 'PUT' ? 256 * 1024 ** 2 : 4096
+        const limiter = new Transform({
+          transform(chunk, _encoding, callback) {
+            bytes += chunk.length
+            callback(bytes > maximum ? Error('asset_payload_limit') : null, chunk)
+          },
+        })
+        body = Readable.toWeb(req.pipe(limiter)) as ReadableStream
+      }
+      const init: RequestInit & { duplex?: 'half' } = {
+        method,
+        headers,
+        redirect: 'error',
+        signal: AbortSignal.timeout(
+          writing || url.pathname.endsWith('/content') || url.pathname.includes('/files/')
+            ? 300000
+            : 15000,
+        ),
+        ...(body ? { body, duplex: 'half' as const } : {}),
+      }
+      const upstream = await fetch(new URL(url.pathname, env.ROOM_API_TARGET), init)
+      requestId = upstream.headers.get('x-request-id') ?? undefined
+      if (requestId && /^[A-Za-z0-9_.:-]{1,96}$/.test(requestId))
+        res.setHeader('X-Request-ID', requestId)
+      if (!upstream.ok) {
+        const error = (await upstream.json().catch(() => ({}))) as { detail?: { code?: string } }
+        return fail(
+          upstream.status,
+          /^[a-z_]{1,96}$/.test(error.detail?.code ?? '')
+            ? error.detail!.code!
+            : 'asset_request_failed',
+        )
+      }
+      if (url.pathname === '/api/model-assets/options') {
+        const options = (await upstream.json()) as Record<string, unknown>
+        res.setHeader('Content-Type', 'application/json')
+        ok = true
+        return res.end(
+          JSON.stringify({
+            ...options,
+            upload_enabled:
+              options.upload_enabled === true && env.ROOM_ASSET_UPLOAD_ENABLED === '1',
+            delete_enabled:
+              options.delete_enabled === true && env.ROOM_ASSET_DELETE_ENABLED === '1',
+          }),
+        )
+      }
+      res.statusCode = upstream.status
+      for (const name of [
+        'content-type',
+        'content-length',
+        'content-disposition',
+        'x-asset-sha256',
+        'x-content-type-options',
+      ]) {
+        const value = upstream.headers.get(name)
+        if (value) res.setHeader(name, value)
+      }
+      ok = true
+      if (method === 'HEAD' || !upstream.body) res.end()
+      else
+        Readable.fromWeb(upstream.body as never)
+          .on('error', () => res.destroy())
+          .pipe(res)
+    } catch {
+      fail(502, 'asset_connection_failed_check_original_id')
+    }
+  }
+  return {
+    name: 'burnscape-model-assets',
+    configureServer(server) {
+      server.middlewares.use(middleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(middleware)
+    },
+  }
+}

@@ -1,0 +1,80 @@
+"""Versioned asset upload/validation/preview; never launches room processing."""
+from __future__ import annotations
+import mimetypes
+from typing import Literal
+from fastapi import APIRouter,Header,HTTPException,Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel,ConfigDict,Field
+from starlette.concurrency import run_in_threadpool
+from backend.services import model_assets as assets
+from render_engine.jobs.operation_logging import traced,stage
+
+router=APIRouter(prefix='/api/model-assets',tags=['uploaded model assets'])
+
+class Reservation(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    filename:str=Field(min_length=1,max_length=160)
+    kind:Literal['scan_zip','preview_glb']
+    size_bytes:int=Field(gt=0,strict=True)
+    sha256:str=Field(pattern=r'^[a-f0-9]{64}$')
+
+class Deletion(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    confirm_delete:bool=Field(strict=True)
+
+def call(function,*args):
+    try:return function(*args)
+    except assets.AssetError as e:raise HTTPException(e.status,detail={'code':e.code}) from None
+    except (OSError,ValueError,KeyError,TypeError):raise HTTPException(409,detail={'code':'asset_storage_or_record_invalid'}) from None
+
+@router.get('/options')
+def options():return assets.options()
+
+@router.get('')
+def listing():return call(assets.listing)
+
+@router.post('',status_code=201)
+def reserve(body:Reservation,idempotency_key:str=Header(alias='Idempotency-Key')):
+    return call(assets.reserve,body.model_dump(),idempotency_key)
+
+@router.get('/{asset_id}')
+def detail(asset_id:str):return assets.public(call(assets.read,asset_id))
+
+@router.put('/{asset_id}/content')
+@traced('model.asset','receive_and_validate')
+async def upload(asset_id:str,request:Request):
+    if not assets.enabled():raise HTTPException(403,detail={'code':'asset_upload_disabled'})
+    record=call(assets.begin_upload,asset_id);folder=call(assets.directory,asset_id);count=0
+    try:
+        with stage('model.asset','stream_bytes'),(folder/'original.bin').open('xb') as stream:
+            async for chunk in request.stream():
+                count+=len(chunk)
+                if count>record['size_bytes']:raise assets.AssetError(413,'asset_upload_too_large')
+                stream.write(chunk)
+        if count!=record['size_bytes']:raise assets.AssetError(422,'asset_upload_incomplete')
+        record['status']='validating';assets.save(folder,record)
+        return await run_in_threadpool(assets.validate_received,asset_id)
+    except BaseException as e:
+        record.update(status='validation_failed',validation='failed',error_code=e.code if isinstance(e,assets.AssetError) else 'asset_validation_failed')
+        assets.save(folder,record)
+        if isinstance(e,assets.AssetError):raise HTTPException(e.status,detail={'code':e.code,'asset_id':asset_id}) from None
+        if isinstance(e,Exception):raise HTTPException(422,detail={'code':'asset_validation_failed','asset_id':asset_id}) from None
+        raise
+
+@router.get('/{asset_id}/content')
+@router.head('/{asset_id}/content',include_in_schema=False)
+def original(asset_id:str):
+    path,record=call(assets.file_for,asset_id)
+    media='model/gltf-binary' if record['kind']=='preview_glb' else 'application/zip'
+    return FileResponse(path,media_type=media,filename=record['filename'],content_disposition_type='inline' if record['kind']=='preview_glb' else 'attachment',headers={'X-Content-Type-Options':'nosniff','X-Asset-SHA256':record['sha256'],'Cache-Control':'no-store'})
+
+@router.get('/{asset_id}/files/{name:path}')
+@router.head('/{asset_id}/files/{name:path}',include_in_schema=False)
+def member(asset_id:str,name:str):
+    path,_=call(assets.file_for,asset_id,name)
+    return FileResponse(path,media_type=mimetypes.guess_type(name)[0] or 'application/octet-stream',headers={'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'})
+
+@router.delete('/{asset_id}')
+def delete(asset_id:str,body:Deletion):
+    if body.confirm_delete is not True:raise HTTPException(422,detail={'code':'asset_delete_confirmation_required'})
+    return call(assets.delete,asset_id)

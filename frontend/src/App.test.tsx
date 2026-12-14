@@ -27,7 +27,7 @@ describe('中文前端业务骨架', () => {
   })
   it('参数可修改、越界提示、重置；正式预设限制近景并禁用提交', () => {
     open('/simulation')
-    fireEvent.click(screen.getByText('仅本地演示草稿（不会提交）', {selector:'summary'}))
+    fireEvent.click(screen.getByText('仅本地演示草稿（不会提交）', { selector: 'summary' }))
     const value = screen.getByRole('spinbutton', { name: '火焰持续时间数值' }) as HTMLInputElement
     fireEvent.change(value, { target: { value: '75' } })
     expect(value.value).toBe('75')
@@ -43,9 +43,8 @@ describe('中文前端业务骨架', () => {
     fireEvent.click(screen.getByRole('button', { name: /重置演示草稿/ }))
     expect(value.value).toBe('50')
     expect(screen.queryByRole('alert')).toBeNull()
-    expect((screen.getByRole('button', { name: /开始渲染/ }) as HTMLButtonElement).disabled).toBe(
-      true,
-    )
+    expect(screen.queryByRole('button', { name: /开始渲染/ })).toBeNull()
+    expect(screen.getByText(/真实任务使用上方受控配置与新版任务API/)).toBeTruthy()
   })
   it('媒体切换不生成模型和视频；任务区不伪造进度', () => {
     open('/simulation')

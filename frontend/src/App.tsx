@@ -92,11 +92,13 @@ export function AppShell() {
               {
                 unconfigured: '真实服务未配置',
                 loading: '正在读取真实服务…',
-                connected: resources.v15Enabled
-                  ? '真实服务已连接 · V15受控入口已就绪'
-                  : resources.submitEnabled && resources.renderEnabled
-                    ? '真实服务已连接 · 受控test入口已开启'
-                    : '真实服务已连接 · 只读',
+                connected: resources.controlledEnabled
+                  ? '真实服务已连接 · 自定义火烟入口已就绪'
+                  : resources.v15Enabled
+                    ? '真实服务已连接 · V15受控入口已就绪'
+                    : resources.submitEnabled && resources.renderEnabled
+                      ? '真实服务已连接 · 受控test入口已开启'
+                      : '真实服务已连接 · 渲染提交关闭',
                 error: '真实服务读取失败',
               }[resources.status]
             }

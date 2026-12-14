@@ -1,7 +1,7 @@
 import { Material, Mesh, MeshPhysicalMaterial, type Object3D } from 'three'
 
 /** Display-only materials: never mutate the loader cache or dispose its assets. */
-export function previewScene(source: Object3D) {
+export function previewScene(source: Object3D, correctScanTransmission = true) {
   const scene = source.clone(true)
   const materials = new Map<Material, Material>()
   let opaqueCorrections = 0
@@ -12,7 +12,11 @@ export function previewScene(source: Object3D) {
       // Scan GLB exports have transmission=1 despite textured opaque walls.
       // Keep UV, maps, colours, roughness and geometry; only correct refraction
       // on the independent browser preview copy.
-      if (result instanceof MeshPhysicalMaterial && result.transmission > 0) {
+      if (
+        correctScanTransmission &&
+        result instanceof MeshPhysicalMaterial &&
+        result.transmission > 0
+      ) {
         result.transmission = 0
         opaqueCorrections++
       }

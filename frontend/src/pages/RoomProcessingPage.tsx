@@ -4,6 +4,7 @@ import { PageHeading } from '@/components/PageHeading'
 import { Button } from '@/components/ui/button'
 import { useResources } from '@/features/resources/context'
 import { SpatialPanel } from '@/features/resources/SpatialPanel'
+import { RegisteredDownloads } from '@/features/resources/RegisteredDownloads'
 export function RoomProcessingPage() {
   const r = useResources()
   return (
@@ -101,11 +102,12 @@ export function RoomProcessingPage() {
           </section>
         </div>
       </div>
+      <RegisteredDownloads />
       <section className="entry-card">
         <div className="entry-number">下一步</div>
         <div>
           <h3>进入火灾模拟工作台</h3>
-          <p>预览三维交互结构与参数草稿，保留原始房间及 R3 基线。</p>
+          <p>查看已登记且核验过的房间。新上传资产尚未接入此流程，不会自动复用Room8参数。</p>
         </div>
         <Button asChild variant="outline">
           <Link to="/simulation">
