@@ -1,7 +1,7 @@
 """Versioned asset upload/validation/preview; never launches room processing."""
 from __future__ import annotations
 import mimetypes
-from typing import Literal
+from typing import Literal,Annotated
 from fastapi import APIRouter,Header,HTTPException,Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel,ConfigDict,Field
@@ -27,12 +27,34 @@ class SpatialPreview(BaseModel):
     coordinate_basis:Literal['raw_obj_xy']
     units:Literal['metres']
     confirmed:bool=Field(strict=True)
-    polygon:list[list[float]]=Field(min_length=3,max_length=64)
+    polygon:list[list[Annotated[float,Field(strict=True,allow_inf_nan=False)]]]=Field(min_length=3,max_length=64)
 
 @router.post('/{asset_id}/spatial-preview')
 def spatial_preview(asset_id:str,body:SpatialPreview):
     from backend.services.model_spatial import preview
     return call(preview,asset_id,body.model_dump())
+
+@router.get('/{asset_id}/spatial-versions')
+def spatial_versions(asset_id:str):
+    from backend.services.model_spatial import versions
+    return call(versions,asset_id)
+
+@router.post('/{asset_id}/spatial-versions',status_code=201)
+def save_spatial(asset_id:str,body:SpatialPreview,idempotency_key:str=Header(alias='Idempotency-Key')):
+    from backend.services.model_spatial import process
+    return call(process,asset_id,body.model_dump(),idempotency_key)
+
+@router.get('/{asset_id}/spatial-versions/{version}')
+def spatial_report(asset_id:str,version:str):
+    from backend.services.model_spatial import report
+    return call(report,asset_id,version)
+
+@router.get('/{asset_id}/spatial-versions/{version}/files/{name:path}')
+def spatial_file(asset_id:str,version:str,name:str):
+    from backend.services.model_spatial import report,version_path
+    result=call(report,asset_id,version)
+    if name not in [entry['path'] for entry in result['outputs']]:raise HTTPException(404,detail={'code':'spatial_file_not_found'})
+    return FileResponse(version_path(asset_id,version)/name,media_type=mimetypes.guess_type(name)[0] or 'application/octet-stream',headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
 def call(function,*args):
     try:return function(*args)

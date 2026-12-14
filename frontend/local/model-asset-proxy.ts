@@ -8,7 +8,14 @@ import { requestLog } from './readonly-proxy.ts'
 export function assetRoute(path: string, method: string) {
   if (path === '/api/model-assets') return ['GET', 'POST'].includes(method)
   if (path === '/api/model-assets/options') return method === 'GET'
-  if(/^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-preview$/.test(path)) return method==='POST'
+  if (
+    /^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-versions(?:\/spatial-[a-f0-9]{32}(?:\/files\/[A-Za-z0-9%_.\-/]+)?)?$/.test(
+      path,
+    )
+  )
+    return method === 'GET' || (method === 'POST' && path.endsWith('/spatial-versions'))
+  if (/^\/api\/model-assets\/asset-[a-f0-9]{32}\/spatial-preview$/.test(path))
+    return method === 'POST'
   return (
     /^\/api\/model-assets\/asset-[a-f0-9]{32}(?:\/content|\/files\/[A-Za-z0-9%_.\-/]+)?$/.test(
       path,
@@ -30,8 +37,9 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
     res.setHeader('X-Trace-ID', trace)
     res.setHeader('Cache-Control', 'no-store')
     res.on('finish', () => {
-      const operation =
-        method === 'DELETE'
+      const operation = url.pathname.includes('/spatial-')
+        ? 'frontend.spatial_operation'
+        : method === 'DELETE'
           ? 'frontend.asset_delete'
           : ['POST', 'PUT'].includes(method)
             ? 'frontend.asset_upload'
@@ -75,7 +83,13 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
       return fail(403, 'origin_rejected')
     if (
       writing &&
-      env[method === 'DELETE' ? 'ROOM_ASSET_DELETE_ENABLED' : 'ROOM_ASSET_UPLOAD_ENABLED'] !== '1'
+      env[
+        url.pathname.includes('/spatial-')
+          ? 'ROOM_SPATIAL_PROCESS_ENABLED'
+          : method === 'DELETE'
+            ? 'ROOM_ASSET_DELETE_ENABLED'
+            : 'ROOM_ASSET_UPLOAD_ENABLED'
+      ] !== '1'
     )
       return fail(403, 'asset_write_not_enabled')
     const headers: Record<string, string> = { 'X-Trace-ID': trace }
@@ -126,6 +140,9 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
         return res.end(
           JSON.stringify({
             ...options,
+            cpu_obj_processing_enabled:
+              options.cpu_obj_processing_enabled === true &&
+              env.ROOM_SPATIAL_PROCESS_ENABLED === '1',
             upload_enabled:
               options.upload_enabled === true && env.ROOM_ASSET_UPLOAD_ENABLED === '1',
             delete_enabled:

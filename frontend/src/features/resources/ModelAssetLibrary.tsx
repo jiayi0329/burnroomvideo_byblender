@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
 import { useResources } from './context'
-import { SpatialConfiguration } from './SpatialConfiguration'
+import { Link } from 'react-router-dom'
 import {
   assetRequest,
   uploadReservation,
@@ -226,7 +226,11 @@ export function ModelAssetLibrary() {
         ))}
         {current && (
           <>
-            {current.kind==='scan_zip'&&current.status==='awaiting_spatial_configuration'&&<SpatialConfiguration key={current.asset_id} assetId={current.asset_id}/>}
+            {current.kind === 'scan_zip' && current.status === 'awaiting_spatial_configuration' && (
+              <Button asChild variant="outline">
+                <Link to={`/processing?asset=${current.asset_id}`}>进入该扫描资产空间配置</Link>
+              </Button>
+            )}
             <dl className="data-list">
               <div>
                 <dt>SHA256</dt>

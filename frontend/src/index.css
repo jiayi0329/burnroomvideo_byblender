@@ -1950,3 +1950,5 @@ main {
   overflow-wrap: anywhere;
   white-space: normal;
 }
+.uploaded-processing code, .spatial-configuration code { overflow-wrap: anywhere; }
+.spatial-configuration textarea { max-width: 100%; min-height: 8rem; }

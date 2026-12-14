@@ -79,6 +79,8 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
     'points.json': Buffer.from('{"points":[{"id":"new-point","position":[0,0,0]}]}'),
   }
   const bytes = zip(files)
+  let spatialSaved = false
+  const spatial = { version: 'spatial-' + 'a'.repeat(32), triangle_count: 1, outputs: [] }
   let asset: Record<string, unknown> | undefined,
     textureReads = 0,
     uploads = 0
@@ -92,6 +94,8 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
       return route.fulfill({
         json: {
           upload_enabled: true,
+          spatial_api_available: true,
+          cpu_obj_processing_enabled: true,
           delete_enabled: true,
           max_zip_bytes: 256 * 1024 ** 2,
           max_glb_bytes: 128 * 1024 ** 2,
@@ -135,6 +139,18 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
     }
     if (path.endsWith('/options')) return route.fulfill({ json: { render_enabled: false } })
     if (path.endsWith('/sources')) return route.fulfill({ json: { sources: [] } })
+    if (path.endsWith('/spatial-versions')) {
+      if (req.method() === 'POST') {
+        expect(req.postDataJSON().confirmed).toBe(true)
+        expect(req.headers()['idempotency-key']).toBeTruthy()
+        spatialSaved = true
+        return route.fulfill({ status: 201, json: spatial })
+      }
+      return route.fulfill({ json: { versions: spatialSaved ? [spatial] : [] } })
+    }
+    if (path.endsWith('/' + spatial.version)) return route.fulfill({ json: spatial })
+    if (asset && path === '/api/model-assets/' + asset.asset_id)
+      return route.fulfill({ json: asset })
     throw Error('Unexpected route: ' + path)
   })
   await page.goto('/scenes')
@@ -149,6 +165,23 @@ test('扫描ZIP浏览器契约：上传后从自身OBJ、MTL和纹理预览，�
   await expect(page.getByText('待空间配置', { exact: true })).toBeVisible()
   expect(textureReads).toBeGreaterThan(0)
   expect(uploads).toBe(1)
+  await page.getByRole('link', { name: '进入该扫描资产空间配置' }).click()
+  await page.getByLabel('新资产边界JSON').fill('[[-0.1,-0.1],[1.1,-0.1],[1.1,1.1],[-0.1,1.1]]')
+  await page.getByRole('checkbox', { name: /我已核对该模型以米为单位/ }).check()
+  await page.getByRole('button', { name: '保存新空间版本并生成派生OBJ（CPU）' }).click()
+  await expect(page.getByText(spatial.version, { exact: true })).toBeVisible()
+  const report = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: '下载处理报告' }).click(),
+  ])
+  expect(report[0].suggestedFilename()).toBe(spatial.version + '-report.json')
+  await page.reload()
+  await expect(page.getByText(spatial.version, { exact: true })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /我已核对该模型以米为单位/ })).not.toBeChecked()
+  await page.setViewportSize({ width: 390, height: 900 })
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
+  ).toBe(true)
   expect(errors).toEqual([])
   await page.screenshot({ path: testInfo.outputPath('synthetic-obj-preview.png'), fullPage: true })
 })

@@ -1,5 +1,7 @@
 # 操作日志与执行追踪
 
+2026-12-15空间处理：复用`model.spatial`的validate_and_preview/save_configuration_and_clip/list_versions/read_processing_report阶段及`frontend.spatial_operation`代理日志，关联请求编号、结果、耗时和失败。报告保存真实trace_id/request_id及源/配置/输出SHA，不记录原提交键和边界正文；离线回归验证成功/失败日志，未宣称生产日志验收。见[空间处理说明](MODEL_SPATIAL_PROCESSING.md)。
+
 2026-12-14上传资产第一批：后端复用`model.asset`的reserve_upload/begin_upload/stream_bytes/validate_received_file/list_registered/delete_registered_asset阶段，状态记录保留真实last_trace_id/last_request_id和更新时间。新代理复用requestLog结构，区分frontend.asset_upload/read/delete并只传递白名单头，记录成功/失败与耗时，不记录文件正文、原键、凭证或签名URL。资产生命周期独立于原渲染任务状态，不改GPU锁。新回归覆盖成功/失败日志、无SQL/GPU调用、上传删除互斥及未完成登记；没有宣称可信浏览器按钮上报或生产日志验收完成。
 
 2026-12-14受控参数批次1：配置核对API复用`room.api.v15_controlled/configuration_preflight`阶段日志，本机代理记录`frontend.parameter_preflight`并传递trace/request编号；不记录参数正文、签名URL或凭证。滑块/重置复用浏览器recorder，仍不宣称可信持久按钮上报。新增离线测试覆盖核对成功/失败事件、耗时、关联ID及不创建任务；真实服务日志尚未验收。

@@ -21,11 +21,13 @@ export class AssetRequestError extends Error {
   code: string
   traceId?: string
   requestId?: string
-  constructor(code: string, traceId?: string, requestId?: string) {
+  status?: number
+  constructor(code: string, traceId?: string, requestId?: string, status?: number) {
     super(code)
     this.code = code
     this.traceId = traceId
     this.requestId = requestId
+    this.status = status
   }
 }
 export const assetMessages: Record<string, string> = {
@@ -54,6 +56,7 @@ export async function assetRequest<T>(path: string, init: RequestInit = {}): Pro
         : (data.detail?.code ?? 'asset_request_failed'),
       response.headers.get('x-trace-id') ?? undefined,
       response.headers.get('x-request-id') ?? undefined,
+      response.status,
     )
   return data as T
 }

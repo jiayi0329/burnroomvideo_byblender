@@ -1,12 +1,21 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Scissors, Ruler, FileBox, Map } from 'lucide-react'
 import { PageHeading } from '@/components/PageHeading'
 import { Button } from '@/components/ui/button'
 import { useResources } from '@/features/resources/context'
 import { SpatialPanel } from '@/features/resources/SpatialPanel'
 import { RegisteredDownloads } from '@/features/resources/RegisteredDownloads'
+import { UploadedRoomProcessing } from '@/features/resources/UploadedRoomProcessing'
 export function RoomProcessingPage() {
   const r = useResources()
+  const [parameters] = useSearchParams()
+  if (parameters.has('asset'))
+    return (
+      <UploadedRoomProcessing
+        key={parameters.get('asset')}
+        assetId={parameters.get('asset') ?? ''}
+      />
+    )
   return (
     <>
       <PageHeading
