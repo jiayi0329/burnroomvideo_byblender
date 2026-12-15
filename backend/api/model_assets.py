@@ -44,13 +44,20 @@ class SceneBuild(BaseModel):
     review_id:str=Field(pattern=r'^review-[a-f0-9]{32}$')
     confirmed:bool=Field(strict=True)
 
+class StaticSceneBuild(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    mode:Literal['static_scan']
+    confirmed:bool=Field(strict=True)
+    units:Literal['metres']
+    units_confirmed:bool=Field(strict=True)
+
 @router.get('/{asset_id}/scene-builds')
 def scene_builds(asset_id:str):
     from backend.services.model_build import listing
     return call(listing,asset_id)
 
 @router.post('/{asset_id}/scene-builds',status_code=202)
-def submit_scene_build(asset_id:str,body:SceneBuild,idempotency_key:str=Header(alias='Idempotency-Key')):
+def submit_scene_build(asset_id:str,body:SceneBuild|StaticSceneBuild,idempotency_key:str=Header(alias='Idempotency-Key')):
     from backend.services.model_build import submit
     return call(submit,asset_id,body.model_dump(),idempotency_key)
 

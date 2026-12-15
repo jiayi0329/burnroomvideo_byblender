@@ -73,10 +73,11 @@ def supervise(process, job, budget):
 
 
 def copy_inputs(job, source, review, asset_id):
-    folder = spatial.version_path(asset_id, source['version'])
+    static=source.get('mode')=='static_scan'
+    folder = assets.directory(asset_id)/'files' if static else spatial.version_path(asset_id, source['version'])
     records = []
     for entry in source['outputs']:
-        if not entry['path'].startswith('assets/'):
+        if not static and not entry['path'].startswith('assets/'):
             continue
         original = folder/entry['path']
         target = job/'input'/entry['path']
@@ -89,6 +90,8 @@ def copy_inputs(job, source, review, asset_id):
                'triangle_count': source['triangle_count'], 'polygon': source['polygon'],
                'review': review, 'source_sha256': source['source_sha256'],
                'configuration_signature': builds.snapshot(job)['signature']}
+    request['mode']='static_scan' if static else 'room_derived'
+    if static:request['points']=source['points']
     write_json(job/'worker-request.json', request)
     return request
 
@@ -114,6 +117,7 @@ def validate_outputs(job, spec, metrics):
     result = {'schema_version': 1, 'job_id': job.name, 'scope':'cpu_scene_build_no_render',
               'configuration_signature': spec['signature'], 'source_sha256':spec['source_sha256'],
               'asset_id':spec['asset_id'], 'request':spec['request'],
+              'mode':spec['request'].get('mode','room_derived'),
               'parent_report_sha256':spec['parent_report_sha256'], 'review_sha256':spec['review_sha256'],
               'worker_request_sha256':assets.sha256(job/'worker-request.json'),
               'code_sha256':spec['code_sha256'], 'budget':spec['budget'], 'checks':checks,
@@ -123,7 +127,7 @@ def validate_outputs(job, spec, metrics):
               'spatial_approved':False, 'render_enabled':False, 'visual_review':'not_recorded',
               'gpu_render_used':False, 'rendered_frames':0,
               'coordinates':{'blend':'raw_xyz_metres', 'glb':'gltf_y_up; raw(x,y,z)->(x,z,-y)'},
-              'warnings':['engineering_height_not_measurement', 'derived_normals_recomputed',
+              'warnings':(['no_fire_or_roof_configuration'] if spec['request'].get('mode')=='static_scan' else ['engineering_height_not_measurement'])+['derived_normals_recomputed',
                           'not_a_render_ready_source', 'visual_material_review_required'],
               'outputs':[{'file':p.name, 'size_bytes':p.stat().st_size, 'sha256':assets.sha256(p)} for p in (blend, glb)]}
     write_json(job/'build-report.json', result)

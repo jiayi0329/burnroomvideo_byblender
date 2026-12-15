@@ -5,6 +5,7 @@ import { assetRequest, AssetRequestError } from './modelAssets'
 
 export type BuildCapability = {
   api_available?: boolean
+  static_scan_available?: boolean
   submission_enabled?: boolean
   budget?: {
     threads: number
@@ -17,6 +18,7 @@ type BuildJob = {
   job_id: string
   version: string
   review_id: string
+  mode?: string
   state: string
   phase?: string
   error_code?: string
@@ -55,17 +57,23 @@ const errors: Record<string, string> = {
 
 export function SceneBuild({
   assetId,
-  version,
-  reviewId,
+  version = '',
+  reviewId = '',
+  mode,
   capability,
 }: {
   assetId: string
-  version: string
-  reviewId: string
+  version?: string
+  reviewId?: string
+  mode?: 'static_scan'
   capability: BuildCapability
 }) {
   const base = `/api/model-assets/${assetId}/scene-builds`
-  const slot = `burnscape.scene.build.${assetId}.${version}.${reviewId}`
+  const slot =
+    mode === 'static_scan'
+      ? `burnscape.scene.build.${assetId}.static_scan`
+      : `burnscape.scene.build.${assetId}.${version}.${reviewId}`
+  const [unitsConfirmed, setUnitsConfirmed] = useState(false)
   const [job, setJob] = useState<BuildJob>(),
     [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false)
@@ -106,7 +114,11 @@ export function SceneBuild({
     setPreview(false)
     try {
       const result = await assetRequest<{ jobs: BuildJob[] }>(base)
-      const matching = result.jobs.filter((j) => j.version === version && j.review_id === reviewId)
+      const matching = result.jobs.filter((j) =>
+        mode === 'static_scan'
+          ? j.mode === 'static_scan'
+          : j.version === version && j.review_id === reviewId,
+      )
       const pending = JSON.parse(localStorage.getItem(slot) ?? 'null')
       setJob(matching.find((j) => j.job_id === pending?.job_id) ?? matching[0])
       setPolling(true)
@@ -121,10 +133,15 @@ export function SceneBuild({
   }
   async function submit() {
     if (!confirmed || busy || !capability.submission_enabled) return
+    if (mode === 'static_scan' && !unitsConfirmed) return
     setBusy(true)
     setPreview(false)
     try {
-      const body = JSON.stringify({ version, review_id: reviewId, confirmed: true })
+      const body = JSON.stringify(
+        mode === 'static_scan'
+          ? { mode, units: 'metres', units_confirmed: true, confirmed: true }
+          : { version, review_id: reviewId, confirmed: true },
+      )
       const old = JSON.parse(localStorage.getItem(slot) ?? 'null')
       if (old && old.body !== body) throw Error('pending_changed')
       const pending = old ?? { key: crypto.randomUUID(), body }
@@ -149,7 +166,26 @@ export function SceneBuild({
   const budget = capability.budget
   return (
     <section className="scene-build">
-      <h4>独立CPU场景构建（BLEND／GLB）</h4>
+      <h4>
+        {mode === 'static_scan' ? '纯静态扫描导入（BLEND／GLB）' : '独立CPU场景构建（BLEND／GLB）'}
+      </h4>
+      {mode === 'static_scan' && (
+        <>
+          <p>导入完整扫描，不裁切、不设置起火点、层高或屋顶。OBJ不声明真实单位，必须人工核对。</p>
+          <label className="confirmation">
+            <input
+              type="checkbox"
+              checked={unitsConfirmed}
+              disabled={busy || Boolean(active)}
+              onChange={(e) => {
+                setUnitsConfirmed(e.target.checked)
+                setConfirmed(false)
+              }}
+            />
+            我已核对本扫描单位为米；保持原始XYZ，不自动缩放
+          </label>
+        </>
+      )}
       <p>
         仅复制核验输入、保留扫描几何/UV/材质、打包纹理并导出模型。不生成火烟、不渲染图片或视频。
       </p>
@@ -171,11 +207,19 @@ export function SceneBuild({
           disabled={busy || Boolean(active) || !capability.submission_enabled}
           onChange={(e) => setConfirmed(e.target.checked)}
         />
-        确认仅为此空间版本与核验记录构建独立BLEND／GLB，不开放火灾渲染
+        {mode === 'static_scan'
+          ? '确认仅为此扫描构建独立静态BLEND／GLB，不设置火灾参数'
+          : '确认仅为此空间版本与核验记录构建独立BLEND／GLB，不开放火灾渲染'}
       </label>
       <Button
         variant="outline"
-        disabled={busy || !confirmed || Boolean(active) || !capability.submission_enabled}
+        disabled={
+          busy ||
+          !confirmed ||
+          Boolean(active) ||
+          !capability.submission_enabled ||
+          (mode === 'static_scan' && !unitsConfirmed)
+        }
         onClick={() => void submit()}
       >
         确认并提交CPU场景构建

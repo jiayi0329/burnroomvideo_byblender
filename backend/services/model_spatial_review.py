@@ -31,23 +31,8 @@ def points(asset_id):
         raise assets.AssetError(422, 'spatial_point_schema_unsupported')
     path, _ = assets.file_for(asset_id, names[0])
     data = json.loads(path.read_text(encoding='utf-8-sig'))
-    rows = data.get('points') if isinstance(data, dict) else data
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 10000:
-        raise assets.AssetError(422, 'spatial_point_schema_unsupported')
-    result = []
-    ids = set()
-    for row in rows:
-        if not isinstance(row, dict) or type(row.get('id')) not in (str, int):
-            raise assets.AssetError(422, 'spatial_point_schema_unsupported')
-        ident = str(row['id'])
-        position = row.get('position')
-        if not ident or len(ident) > 128 or not ident.isprintable() or ident in ids:
-            raise assets.AssetError(422, 'spatial_point_id_invalid_or_duplicate')
-        if not isinstance(position, list) or len(position) != 3 or not all(finite(v) for v in position):
-            raise assets.AssetError(422, 'spatial_point_position_invalid')
-        ids.add(ident)
-        result.append({'id': ident, 'position': position})
-    return {'points': result, 'points_sha256': assets.sha256(path), 'coordinate_basis': 'raw_obj_xyz'}
+    from backend.services.model_point_adapter import adapt
+    return {**adapt(data), 'points_sha256': assets.sha256(path), 'coordinate_basis': 'raw_obj_xyz'}
 
 
 def membership(xy, polygon, tolerance):
@@ -110,6 +95,8 @@ def evaluate(asset_id, version, payload):
     if z + .03 >= roof_z:
         raise assets.AssetError(422, 'ignition_above_configured_roof')
     return {'points': rows, 'points_sha256': uploaded['points_sha256'],
+            'point_source_schema':uploaded['source_schema'],'point_adapter_version':uploaded['adapter_version'],
+            'point_mapping':uploaded['mapping'],
             'source_sha256': parent['source_sha256'], 'coordinate_basis': 'raw_obj_xyz', 'units': 'metres',
             'counts': {name: sum(p['xy_membership'] == name for p in rows) for name in ('interior', 'boundary', 'outside')},
             'height_m': roof_z-floor_z, 'height_is_measured': False,

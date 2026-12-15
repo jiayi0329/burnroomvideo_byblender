@@ -36,6 +36,7 @@ function Model({
   onPointSelect,
   selectedPointId,
   correctScanTransmission = true,
+  fitDistanceScale = 1,
 }: {
   url: string
   points: PreviewPoint[]
@@ -44,6 +45,7 @@ function Model({
   onPointSelect?: (id: string) => void
   selectedPointId?: string
   correctScanTransmission?: boolean
+  fitDistanceScale?: number
 }) {
   const { scene } = useGLTF(url, false, false)
   const preview = useMemo(
@@ -56,13 +58,18 @@ function Model({
   useEffect(() => {
     bounds.refresh(clone).clip()
     const { center, distance } = bounds.getSize()
-    const position = center.clone().addScaledVector(new Vector3(1, 1, 1).normalize(), distance)
+    const position = center
+      .clone()
+      .addScaledVector(
+        new Vector3(1, 1, 1).normalize(),
+        distance * Math.max(1, Math.min(2, fitDistanceScale)),
+      )
     bounds.moveTo(position).lookAt({ target: center })
     const box = new Box3().setFromObject(clone).expandByScalar(0.05)
     onReady(
       `${points.filter((p) => box.containsPoint(new Vector3(...p.position))).length}/${points.length} 个点位在模型包围盒内（非墙面边界核验）${preview.opaqueCorrections ? ' · 网页扫描材质已校正，源资产不变' : ''}`,
     )
-  }, [clone, bounds, reset, points, onReady, preview.opaqueCorrections])
+  }, [clone, bounds, reset, points, onReady, preview.opaqueCorrections, fitDistanceScale])
   return (
     <>
       <primitive object={clone} />
@@ -93,6 +100,7 @@ export default function ModelCanvas(props: {
   onPointSelect?: (id: string) => void
   selectedPointId?: string
   correctScanTransmission?: boolean
+  fitDistanceScale?: number
 }) {
   return (
     <Canvas

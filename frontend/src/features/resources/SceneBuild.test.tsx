@@ -20,6 +20,39 @@ const task = {
   technical_complete: false,
   outputs: [],
 }
+it('纯静态模式独立确认米制，不提交房间/火源/屋顶字段', async () => {
+  storage()
+  let body: Record<string, unknown> | undefined
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+      body = JSON.parse(init?.body as string)
+      return new Response(
+        JSON.stringify({ ...task, mode: 'static_scan', version: null, review_id: null }),
+        { status: 202 },
+      )
+    }),
+  )
+  render(
+    <SceneBuild
+      assetId={ids.assetId}
+      mode="static_scan"
+      capability={{ api_available: true, static_scan_available: true, submission_enabled: true }}
+    />,
+  )
+  const submit = screen.getByRole('button', { name: '确认并提交CPU场景构建' }) as HTMLButtonElement
+  fireEvent.click(screen.getByRole('checkbox', { name: /我已核对本扫描单位/ }))
+  expect(submit.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: /确认仅为此扫描/ }))
+  fireEvent.click(submit)
+  await screen.findByText('CPU构建请求已受理；这不是火灾渲染任务。')
+  expect(body).toEqual({
+    mode: 'static_scan',
+    units: 'metres',
+    units_confirmed: true,
+    confirmed: true,
+  })
+})
 function storage() {
   const values = new Map<string, string>()
   Object.defineProperty(window, 'localStorage', {

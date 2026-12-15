@@ -14,7 +14,9 @@ type Review = {
 }
 const messages: Record<string, string> = {
   spatial_point_schema_unsupported:
-    '点位格式不支持：需要points数组，每项包含id和position[x,y,z]，请先核对源文件。',
+    '点位格式不支持：需要id+position[x,y,z]，或device+pose.translation。请核对源文件。',
+  spatial_point_schema_ambiguous: '点位存在混合或冲突格式，不能自动猜测编号或坐标。',
+  spatial_point_pose_invalid: '扫描点姿态无效；原始文件保留，不能继续核验。',
   spatial_point_position_invalid: '点位坐标无效，不能继续核验。',
   spatial_point_id_invalid_or_duplicate: '点位编号重复或无效，不能自动选择。',
   spatial_height_invalid: '屋顶必须高于参考地面0.2—20米，请核对原始Z坐标。',
@@ -62,11 +64,15 @@ export function SpatialReview({
     try {
       const result = await assetRequest<{ reviews: Review[] }>(base)
       setReviews(result.reviews)
-      const data = await assetRequest<{ points: Point[] }>(
+      const data = await assetRequest<{ points: Point[]; source_schema?: string }>(
         `/api/model-assets/${assetId}/spatial-points`,
       )
       setPoints(data.points)
-      setMessage('已读取上传点位和已保存核验记录；点位Z仅作扫描参考，不直接用作火源底座。')
+      setMessage(
+        data.source_schema === 'scanner_pose_device_v1'
+          ? '已按旧扫描格式读取device编号和pose坐标；原始编号、坐标与姿态保留，源文件未改。尚未选择起火点，扫描Z不作为底座。'
+          : '已读取上传点位和已保存核验记录；点位Z仅作扫描参考，不直接用作火源底座。',
+      )
     } catch (e) {
       setPoints([])
       failure(e)

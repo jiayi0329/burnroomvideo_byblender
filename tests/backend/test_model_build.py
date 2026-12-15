@@ -42,6 +42,33 @@ class ModelBuild(unittest.TestCase):
             dispatch.assert_called_once()
         return response.json()['job_id']
 
+    def test_static_mode_has_no_spatial_preconditions_or_invented_parameters(self):
+        asset,response=self.upload(fixtures.bundle(),'scan_zip',key='static-source-independent-upload')
+        self.assertEqual(response.status_code,200)
+        url=f'/api/model-assets/{asset}/scene-builds'
+        body={'mode':'static_scan','units':'metres','units_confirmed':True,'confirmed':True}
+        with patch.object(builds,'dispatch') as dispatch:
+            response=self.client.post(url,json=body,headers=self.headers)
+            self.assertEqual(response.status_code,202,response.text);dispatch.assert_called_once()
+            self.assertEqual(self.client.post(url,json=body,headers=self.headers).json()['job_id'],response.json()['job_id'])
+        job=builds.directory(asset,response.json()['job_id']);spec=builds.snapshot(job)
+        source,context=builds.verify_inputs(asset,spec)
+        request=runtime.copy_inputs(job,source,context,asset)
+        self.assertIsNone(request['review']);self.assertIsNone(request['polygon'])
+        self.assertEqual(request['mode'],'static_scan');self.assertEqual(request['triangle_count'],1)
+        self.assertIsNone(spec['parent_report_sha256']);self.assertIsNone(spec['review_sha256'])
+        self.assertTrue((job/'input/points.json').is_file())
+        self.assertFalse((model_assets.directory(asset)/'spatial_versions').exists())
+        (model_assets.directory(asset)/'files/mesh.obj').write_text('changed')
+        with self.assertRaises(model_assets.AssetError):builds.verify_inputs(asset,spec)
+
+    def test_static_mode_rejects_fire_parameters_and_unconfirmed_units(self):
+        body={'mode':'static_scan','units':'metres','units_confirmed':True,'confirmed':True}
+        for change in ({'units_confirmed':False},{'confirmed':False},{'units':'unknown'},{'roof_z_m':1.85},{'ignition_point_id':'22'},{'version':self.payload['version']}):
+            with self.subTest(change=change),patch.object(builds,'dispatch') as dispatch:
+                result=self.client.post(self.url,json={**body,**change},headers=self.headers)
+                self.assertEqual(result.status_code,422,result.text);dispatch.assert_not_called()
+
     def test_async_idempotency_active_conflict_and_closed_gate_reuse(self):
         with patch.object(builds,'dispatch') as dispatch:
             first = self.client.post(self.url,json=self.payload,headers=self.headers)

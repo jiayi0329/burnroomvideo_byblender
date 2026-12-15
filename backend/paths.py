@@ -5,6 +5,7 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'model_point_adapter': 'services',
     'model_build': 'services',
     'model_build_runtime': 'services',
     'run_model_build': 'cli',

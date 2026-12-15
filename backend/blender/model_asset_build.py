@@ -106,25 +106,26 @@ def main():
     bpy.context.scene.unit_settings.scale_length = 1
     bpy.context.scene.render.threads_mode = 'FIXED'
     bpy.context.scene.render.threads = 4
-    # Explicit engineering context stays separate; it does not replace scan geometry.
-    context = bpy.data.collections.new('EngineeringContext_NotMeasured')
-    bpy.context.scene.collection.children.link(context)
-    ignition = bpy.data.objects.new('AssumedIgnitionReference', None)
-    context.objects.link(ignition)
-    ignition.location = request['review']['ignition']['root_position']
-    ignition.empty_display_type = 'SPHERE'; ignition.empty_display_size = .05
-    ignition.hide_render = True
-    curve = bpy.data.curves.new('AssumedRoofOutline', 'CURVE'); curve.dimensions = '3D'
-    spline = curve.splines.new('POLY'); spline.points.add(len(request['polygon'])-1)
-    for point, xy in zip(spline.points, request['polygon']):
-        point.co = (*xy, request['review']['configuration']['roof_z_m'], 1)
-    spline.use_cyclic_u = True
-    roof = bpy.data.objects.new('AssumedRoofOutline_NotCollision', curve)
-    context.objects.link(roof); roof.hide_render = True
     metadata = {'source_sha256':request['source_sha256'], 'configuration_signature':request['configuration_signature'],
-                'height_is_measured':False, 'spatial_approved':False, 'render_enabled':False,
-                'polygon':request['polygon'], 'context':request['review']['configuration'],
-                'ignition':request['review']['ignition'], 'coordinate_basis':'raw_xyz_metres'}
+                'spatial_approved':False,'render_enabled':False,'coordinate_basis':'raw_xyz_metres'}
+    if request.get('mode') == 'static_scan':
+        metadata.update(mode='static_scan',points=request['points'],polygon=None,ignition=None,roof_z=None,units='metres_user_confirmed')
+    else:
+        context = bpy.data.collections.new('EngineeringContext_NotMeasured')
+        bpy.context.scene.collection.children.link(context)
+        ignition = bpy.data.objects.new('AssumedIgnitionReference', None)
+        context.objects.link(ignition)
+        ignition.location = request['review']['ignition']['root_position']
+        ignition.empty_display_type = 'SPHERE'; ignition.empty_display_size = .05
+        ignition.hide_render = True
+        curve = bpy.data.curves.new('AssumedRoofOutline', 'CURVE'); curve.dimensions = '3D'
+        spline = curve.splines.new('POLY'); spline.points.add(len(request['polygon'])-1)
+        for point, xy in zip(spline.points, request['polygon']):
+            point.co = (*xy, request['review']['configuration']['roof_z_m'], 1)
+        spline.use_cyclic_u = True
+        roof = bpy.data.objects.new('AssumedRoofOutline_NotCollision', curve)
+        context.objects.link(roof); roof.hide_render = True
+        metadata.update(height_is_measured=False,polygon=request['polygon'],context=request['review']['configuration'],ignition=request['review']['ignition'])
     metadata_json = json.dumps(metadata, sort_keys=True)
     bpy.context.scene['uploaded_asset_metadata'] = metadata_json
     bpy.ops.file.pack_all()
@@ -159,6 +160,10 @@ def main():
                                   'glb_self_contained','raw_coordinates_preserved','uv_and_materials_present')}
     result.update(blender_version=bpy.app.version_string, snapshot=before, render_frames=0,
                   transmission_factors=[m.get('extensions', {}).get('KHR_materials_transmission', {}).get('transmissionFactor',0) for m in gltf.get('materials',[])])
+    if request.get('mode')=='static_scan':
+        result['static_no_engineering_objects']=all(o.type=='MESH' for o in bpy.data.objects)
+        result['point_metadata_reloaded_identical']=bpy.context.scene.get('uploaded_asset_metadata')==metadata_json
+        if not result['static_no_engineering_objects']:raise ValueError('Static mode contains engineering objects')
     (output/'checks.json').write_text(json.dumps(result, allow_nan=False), encoding='utf-8')
 
 

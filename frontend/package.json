@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "dev:cpu-trial": "vite --config vite.cpu-trial.config.ts",
+    "test:cpu-trial": "playwright test --config playwright.cpu-trial.config.ts",
     "dev": "vite",
     "typecheck": "tsc -b",
     "test": "vitest run",

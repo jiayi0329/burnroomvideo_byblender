@@ -11,7 +11,7 @@ import {
   AssetRequestError,
 } from './modelAssets'
 import { SpatialConfiguration } from './SpatialConfiguration'
-import type { BuildCapability } from './SceneBuild'
+import { SceneBuild, type BuildCapability } from './SceneBuild'
 export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
   const configured = useResources().modelAssetsConfigured
   const [asset, setAsset] = useState<ModelAsset>(),
@@ -74,6 +74,15 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
       {asset && (
         <>
           <h2>{asset.filename}</h2>
+          {asset.kind === 'scan_zip' &&
+            asset.status === 'awaiting_spatial_configuration' &&
+            capability.scene_build?.static_scan_available && (
+              <SceneBuild
+                assetId={assetId}
+                mode="static_scan"
+                capability={capability.scene_build}
+              />
+            )}
           <p>
             源SHA：<code>{asset.sha256}</code>
           </p>

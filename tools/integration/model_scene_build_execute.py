@@ -34,7 +34,7 @@ def docker_args(plan):
         '--env','MODEL_SCENE_BUILD_ENABLED=1','--env','ROOM_JOB_RENDER_ENABLED=0',
         '--env','ROOM_JOB_V15_ENABLED=0','--env','ROOM_JOB_V15_CONTROLLED_ENABLED=0',
         '--entrypoint','/usr/bin/python3',plan['runtime']['actual_runtime']['image_id'],
-        '-B','/work/code/tools/integration/model_scene_build_trial.py',
+        '-B','/work/code/'+plan.get('driver','tools/integration/model_scene_build_trial.py'),
         '--execute-approved-isolated-cpu','--review-sha',plan['review_sha256']]
 
 
@@ -111,7 +111,7 @@ try:
  if exit_code or not receipt or receipt.get('technical_complete') is not True:raise ValueError('trial_failed_preserve_logs')
  stage='remove_only_completed_trial_container';run(['docker','rm',container],stdout=subprocess.PIPE)
  data=(root/'evidence.tar').read_bytes()
- result={'scope':'one_synthetic_cpu_trial','technical_complete':True,'receipt':receipt,'remote_directory':str(root),
+ result={'scope':cfg['scope'],'technical_complete':True,'receipt':receipt,'remote_directory':str(root),
   'evidence_sha256':hashlib.sha256(data).hexdigest(),'evidence_base64':base64.b64encode(data).decode(),
   'production_runtime_unchanged':True,'gpu_render_used':False,'deployed':False,'container_removed':True}
  print(json.dumps(result))
@@ -138,7 +138,10 @@ def prepare(review_path, runtime_path):
     if review.digest(package.read_bytes())!=preparation['package_sha256']:raise ValueError('Package changed')
     trial_id=uuid.uuid4().hex;folder=review_path.parent/('execution-review-'+trial_id);folder.mkdir()
     with bind_context(sink=JsonlSink(folder/'operations')),stage('model.build.review','bind_final_execution_plan'):
-        plan={'schema_version':1,'scope':'one_synthetic_cpu_build_no_render','trial_id':trial_id,
+        scope=manifest['scope'];driver=manifest.get('driver','tools/integration/model_scene_build_trial.py')
+        if scope not in ('one_synthetic_cpu_build_no_render','one_real_static_scan_cpu_build_no_render') or driver not in ('tools/integration/model_scene_build_trial.py','tools/integration/model_static_trial.py'):raise ValueError('Unsupported trial scope')
+        if (scope=='one_real_static_scan_cpu_build_no_render') != (driver=='tools/integration/model_static_trial.py'):raise ValueError('Scope/driver mismatch')
+        plan={'schema_version':1,'scope':scope,'driver':driver,'trial_id':trial_id,
               'review_sha256':review.digest(raw),'package_sha256':preparation['package_sha256'],
               'package_path':str(package),'package_files':manifest['files'],'runtime':runtime,
               'runtime_report_sha256':binding['runtime_report_sha256'],
@@ -152,8 +155,8 @@ def prepare(review_path, runtime_path):
         (folder/'审核单.md').write_text('# 一次隔离CPU构建最终审核\n\n'
             '实时预检无阻塞项；执行前仍重新核验。\n\n'
             '- 镜像ID：'+runtime['actual_runtime']['image_id']+'\n'
-            '- 新输出目录：'+plan['remote_directory']+'\n'
-            '- 输入：8原始三角形/10裁切三角形合成测试箱、棋盘纹理、3个点；不使用Room8。\n'
+            '- 新输出目录：'+plan['remote_directory']+'\n'+
+            ('- 输入：真实原始扫描副本，'+str(manifest['source_triangles'])+'三角形、'+str(manifest['point_count'])+'点，完整静态导入；不裁切，不设置火源/屋顶。须明确确认沿用历史米制、不缩放。\n' if scope=='one_real_static_scan_cpu_build_no_render' else '- 输入：8原始三角形/10裁切三角形合成测试箱、棋盘纹理、3个点；不使用Room8。\n')+
             '- 仅一个临时容器、一个CPU构建任务；4线程、8GiB内存、Blender600秒、外层780秒。\n'
             '- runc、无网络/端口/GPU设备、只读根和代码，全新数据目录。仅原互斥锁单文件按原机制共享读写。\n'
             '- 容器使用UID 0且移除全部capability；仅新测试data目录设可写权限，外层宿主目录0700；不改生产权限。\n'
@@ -187,7 +190,7 @@ def execute(plan_path, expected_sha):
         if encoded:
             evidence=base64.b64decode(encoded,validate=True)
             if len(evidence)>64*1024**2 or review.digest(evidence)!=result['evidence_sha256']:raise ValueError('Evidence changed')
-            download=folder/'download';download.mkdir()
+            download=review.ROOT/'data/cpu'/uuid.uuid4().hex[:8]/'f';download.mkdir(parents=True)
             with tarfile.open(fileobj=io.BytesIO(evidence),mode='r:') as archive:
                 for item in archive.getmembers():
                     rel=PurePosixPath(item.name)

@@ -21,6 +21,7 @@ export interface RoomPreviewProps {
   correctScanTransmission?: boolean
   failureHint?: string
   modelOnly?: boolean
+  fitDistanceScale?: number
 }
 class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -53,6 +54,7 @@ export function RoomPreview({
   correctScanTransmission = true,
   failureHint = '请检查 MinIO 隧道后重新获取。',
   modelOnly = false,
+  fitDistanceScale = 1,
 }: RoomPreviewProps) {
   const [view, setView] = useState('model')
   const [reset, setReset] = useState(0)
@@ -153,6 +155,7 @@ export function RoomPreview({
                 url={modelUrl!}
                 points={points}
                 correctScanTransmission={correctScanTransmission}
+                fitDistanceScale={fitDistanceScale}
                 selectedPointId={selectedPointId}
                 reset={reset}
                 onReady={setAlignment}
