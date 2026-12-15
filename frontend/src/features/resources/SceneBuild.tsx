@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
 import { assetRequest, AssetRequestError } from './modelAssets'
+import { recorder } from '@/lib/telemetry/operations'
 
 export type BuildCapability = {
   api_available?: boolean
@@ -257,14 +258,20 @@ export function SceneBuild({
                   · {output.size_bytes}字节 · <code>{output.sha256}</code>
                 </p>
               ))}
-              <Button variant="outline" onClick={() => setPreview(!preview)}>
+              <p>
+                扫描派生模型预览仅在网页显示副本中校正透射，保留纹理、UV和原文件；不代表人工视觉审核已通过。
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => recorder.record('resource_select', () => setPreview(!preview))}
+              >
                 查看派生GLB预览
               </Button>
               {preview && (
                 <RoomPreview
                   modelOnly
                   modelUrl={`${base}/${job.job_id}/files/scene.glb`}
-                  correctScanTransmission={false}
+                  correctScanTransmission
                   failureHint="请查询CPU构建产物及SHA核验结果后重新获取。"
                 />
               )}

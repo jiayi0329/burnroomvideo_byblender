@@ -1,10 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { SceneBuild } from './SceneBuild'
+import { recorder } from '@/lib/telemetry/operations'
+
+vi.mock('@/features/room-preview/RoomPreview', () => ({
+  RoomPreview: (props: { correctScanTransmission?: boolean; modelUrl?: string }) => (
+    <div
+      data-testid="scan-preview"
+      data-corrected={String(props.correctScanTransmission)}
+      data-url={props.modelUrl}
+    />
+  ),
+}))
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 const ids = {
   assetId: 'asset-' + 'a'.repeat(32),
@@ -20,6 +32,39 @@ const task = {
   technical_complete: false,
   outputs: [],
 }
+it('纯静态扫描已完成产物启用副本修正，预览不提交构建', async () => {
+  storage()
+  const fetcher = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+    expect(init?.method).not.toBe('POST')
+    return new Response(
+      JSON.stringify({
+        jobs: [
+          {
+            ...task,
+            mode: 'static_scan',
+            version: null,
+            review_id: null,
+            state: 'awaiting_visual_review',
+            technical_complete: true,
+          },
+        ],
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(
+    <SceneBuild
+      assetId={ids.assetId}
+      mode="static_scan"
+      capability={{ submission_enabled: false }}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: '查询CPU构建任务' }))
+  fireEvent.click(await screen.findByRole('button', { name: '查看派生GLB预览' }))
+  expect(screen.getByTestId('scan-preview').getAttribute('data-corrected')).toBe('true')
+  expect(screen.getByText(/仅在网页显示副本中校正透射/)).toBeTruthy()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
 it('纯静态模式独立确认米制，不提交房间/火源/屋顶字段', async () => {
   storage()
   let body: Record<string, unknown> | undefined
@@ -111,6 +156,14 @@ it('CPU构建明确确认后异步受理，查询实际完成结果后才显示�
   expect(screen.getByRole('link', { name: '下载CPU构建报告' }).getAttribute('href')).toContain(
     '/scene-builds/build-',
   )
+  expect(posts).toBe(1)
+  const recorded = vi.spyOn(recorder, 'record')
+  fireEvent.click(screen.getByRole('button', { name: '查看派生GLB预览' }))
+  expect(screen.getByTestId('scan-preview').getAttribute('data-corrected')).toBe('true')
+  expect(screen.getByTestId('scan-preview').getAttribute('data-url')).toBe(
+    `/api/model-assets/${ids.assetId}/scene-builds/${task.job_id}/files/scene.glb`,
+  )
+  expect(recorded).toHaveBeenCalledWith('resource_select', expect.any(Function))
   expect(posts).toBe(1)
 })
 it('CPU提交未知结果保留同键，关闭开关不允许提交', async () => {

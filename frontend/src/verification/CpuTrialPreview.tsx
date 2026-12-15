@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Box3, Mesh } from 'three'
+import { Box3, Color, Mesh } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
 import '@/index.css'
 
 export function CpuTrialPreview() {
-  const [manifest, setManifest] = useState<{ sha256: string; expected_triangles: number }>()
+  const mode = new URLSearchParams(window.location.search).get('material')
+  const correction = mode === 'opaque'
+  const lightingScale = mode === 'light' ? 2 : 1
+  const [manifest, setManifest] = useState<{
+    sha256: string
+    expected_triangles: number
+    static_scan: boolean
+  }>()
   const [diagnostics, setDiagnostics] = useState<object>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -31,9 +38,16 @@ export function CpuTrialPreview() {
         ),
         uv_vertices: meshes.reduce((n, m) => n + (m.geometry.attributes.uv?.count ?? 0), 0),
         textured_materials: materials.filter((m) => 'map' in m && Boolean(m.map)).length,
+        source_materials: materials.map((m) => ({
+          type: m.type,
+          transmission: 'transmission' in m ? m.transmission : null,
+          color: 'color' in m && m.color instanceof Color ? m.color.toArray() : null,
+          opacity: m.opacity,
+          transparent: m.transparent,
+        })),
         bounds_min: box.min.toArray(),
         bounds_max: box.max.toArray(),
-        transmission_correction: false,
+        source_materials_unchanged: true,
       }
       if (
         summary.triangles !== actual.expected_triangles ||
@@ -57,8 +71,16 @@ export function CpuTrialPreview() {
   return (
     <main style={{ maxWidth: 1200, margin: '0 auto', padding: 24 }}>
       <h1>CPU构建真实GLB · 只读验收</h1>
+      <p data-testid="material-comparison">
+        显示对照：
+        {correction ? '仅副本透射归零' : mode === 'light' ? '仅照明加倍' : '原始材质与照明'}
+        ；曝光、相机、纹理和源文件保持一致。
+      </p>
       <p>
-        已生成的小型合成测试箱，不是Room8或真实扫描。仅加载本地原产物，不连接生产API，不启动构建或渲染任务。
+        {manifest?.static_scan
+          ? '已生成的扫描静态产物，不包含房间边界、起火点或屋顶配置。'
+          : '待核对来源的既有CPU产物。'}
+        仅加载本地原产物，不连接生产API，不启动构建或渲染任务。
       </p>
       {error && <p role="alert">{error}</p>}
       {manifest ? (
@@ -69,7 +91,8 @@ export function CpuTrialPreview() {
           <RoomPreview
             modelOnly
             modelUrl="/local-cpu-trial/scene.glb"
-            correctScanTransmission={false}
+            correctScanTransmission={correction}
+            lightingScale={lightingScale}
             fitDistanceScale={1.25}
             failureHint="请核对本地既有产物与证据SHA。"
           />

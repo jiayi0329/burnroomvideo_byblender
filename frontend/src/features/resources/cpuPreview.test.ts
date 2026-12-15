@@ -37,10 +37,15 @@ it('本地真实产物读取必须绑定已验证回执、大小及SHA，篡改�
           size_bytes: bytes.length,
         },
       ],
-      checks: { blender_version: 'test-only', snapshot: { triangle_count: 1 } },
+      checks: {
+        blender_version: 'test-only',
+        static_no_engineering_objects: true,
+        snapshot: { triangle_count: 1 },
+      },
     }),
   )
   expect((await verifiedCpuArtifact(receipt, root)).bytes).toEqual(bytes)
+  expect((await verifiedCpuArtifact(receipt, root)).manifest.static_scan).toBe(true)
   await writeFile(glb, 'changed')
   await expect(verifiedCpuArtifact(receipt, root)).rejects.toThrow('cpu_preview_sha_mismatch')
 })

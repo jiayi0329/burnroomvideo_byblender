@@ -101,7 +101,9 @@ export default function ModelCanvas(props: {
   selectedPointId?: string
   correctScanTransmission?: boolean
   fitDistanceScale?: number
+  lightingScale?: number
 }) {
+  const light = Math.max(0.5, Math.min(3, props.lightingScale ?? 1))
   return (
     <Canvas
       frameloop="demand"
@@ -110,8 +112,8 @@ export default function ModelCanvas(props: {
       fallback={<p>浏览器不支持 WebGL，请更换支持三维的浏览器。</p>}
     >
       <color attach="background" args={['#141c25']} />
-      <ambientLight intensity={1.7} />
-      <directionalLight position={[6, 12, 8]} intensity={2} />
+      <ambientLight intensity={1.7 * light} />
+      <directionalLight position={[6, 12, 8]} intensity={2 * light} />
       <Suspense fallback={null}>
         <Bounds fit clip observe margin={1.25}>
           <Model {...props} />

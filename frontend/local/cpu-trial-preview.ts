@@ -30,7 +30,7 @@ export async function verifiedCpuArtifact(receiptPath: string, projectRoot: stri
     bytes,
     manifest: {
       scope: 'existing_real_cpu_trial_readonly',
-      synthetic_scene: true,
+      static_scan: record.checks.static_no_engineering_objects === true,
       file: 'scene.glb',
       sha256: sha,
       size_bytes: bytes.length,

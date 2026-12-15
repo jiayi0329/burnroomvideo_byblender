@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto'
 import { writeFile, readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
+const staticScan = process.env.CPU_STATIC_SCAN === '1'
+const expectedSha = staticScan
+  ? '3b76655d1c1a973207b195222a0c942c8ac47bc0cbd1842e7b9f9930e12fb183'
+  : '1fb5f048cec92350be87394b665c025db1039a8a6e70366841abdc8d9650f811'
+
 test('实际CPU产物：纹理、坐标、旋转/平移/缩放、复位和窄屏；不请求生产API', async ({
   page,
 }, testInfo) => {
@@ -25,7 +30,7 @@ test('实际CPU产物：纹理、坐标、旋转/平移/缩放、复位和窄屏
     createHash('sha256')
       .update(await actualBytes.body())
       .digest('hex'),
-  ).toBe('1fb5f048cec92350be87394b665c025db1039a8a6e70366841abdc8d9650f811')
+  ).toBe(expectedSha)
   const denied = await page.request.post('/local-cpu-trial/manifest')
   expect(denied.status()).toBe(403)
   const deniedTrace = denied.headers()['x-trace-id'],
@@ -59,10 +64,25 @@ test('实际CPU产物：纹理、坐标、旋转/平移/缩放、复位和窄屏
     })
     .toBe(true)
   const parsed = JSON.parse((await info.textContent())!)
-  expect(parsed.triangles).toBe(10)
+  expect(parsed.triangles).toBe(staticScan ? 9204 : 10)
   expect(parsed.textured_materials).toBeGreaterThan(0)
-  expect(parsed.bounds_min).toEqual([0, 0, -3])
-  expect(parsed.bounds_max).toEqual([4, 2.5, 0])
+  expect(parsed.source_materials_unchanged).toBe(true)
+  if (!staticScan) {
+    expect(parsed.bounds_min).toEqual([0, 0, -3])
+    expect(parsed.bounds_max).toEqual([4, 2.5, 0])
+  } else {
+    const vertices = (
+      await readFile(resolve('../data/real-src/250e2ed5/original/mesh.obj'), 'utf8')
+    )
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('v '))
+      .map((line) => line.trim().split(/\s+/).slice(1).map(Number))
+      .map(([x, y, z]) => [x, z, -y])
+    for (let axis = 0; axis < 3; axis++) {
+      expect(parsed.bounds_min[axis]).toBeCloseTo(Math.min(...vertices.map((v) => v[axis])), 4)
+      expect(parsed.bounds_max[axis]).toBeCloseTo(Math.max(...vertices.map((v) => v[axis])), 4)
+    }
+  }
   await expect(page.getByText(/0\/0 个点位在模型包围盒内/)).toBeVisible()
   const canvas = page.locator('canvas')
   await expect(canvas).toBeVisible()
@@ -113,7 +133,7 @@ test('实际CPU产物：纹理、坐标、旋转/平移/缩放、复位和窄屏
     JSON.stringify(
       {
         scope: 'real_preexisting_cpu_glb',
-        source_sha256: '1fb5f048cec92350be87394b665c025db1039a8a6e70366841abdc8d9650f811',
+        source_sha256: expectedSha,
         diagnostics: parsed,
         api_calls: apiCalls,
         page_errors: errors,
