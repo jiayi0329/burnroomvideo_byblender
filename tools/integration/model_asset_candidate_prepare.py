@@ -3,6 +3,7 @@ import argparse
 import difflib
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import uuid
@@ -14,6 +15,16 @@ from tools.integration.model_asset_release_review import FILES, GATES, ROOT, pac
 from tools.integration.room8_v15_patch_review import archive_bytes
 
 SQL = 'backend/database/migrations/001_rooms.sql'
+
+
+def dockerfile_for(runtime):
+    reference=runtime['image']
+    if reference.startswith('sha256:') or not re.fullmatch(r'[a-z0-9][a-z0-9._:/-]*',reference):
+        raise ValueError('A verified local image tag is required for BuildKit')
+    if not re.fullmatch(r'sha256:[a-f0-9]{64}',runtime['image_id']):
+        raise ValueError('Exact base image ID required')
+    return ('FROM '+reference+'\nWORKDIR /app\nCOPY install/ /app/\nENV '+
+            ' '.join(name+'=0' for name in GATES)+'\n').encode()
 
 
 def sha(raw):
@@ -87,8 +98,7 @@ def prepare(review_path, runtime_path, runtime_sha, output_root=None):
         (folder/'sql-evidence').mkdir()
         (folder/'sql-evidence/001_rooms.sql').write_bytes(committed_sql)
         install = {'install/' + name:raw for name,raw in files.items()}
-        dockerfile = ('FROM ' + image + '\nWORKDIR /app\nCOPY install/ /app/\nENV ' +
-                      ' '.join(name+'=0' for name in GATES) + '\n').encode()
+        dockerfile = dockerfile_for(runtime['actual_runtime'])
         archive = archive_bytes({**install, 'Dockerfile':dockerfile})
         (folder/'candidate-context.tar.gz').write_bytes(archive)
         (folder/'entrypoint-diff.json').write_text(json.dumps(comparisons,indent=2,ensure_ascii=False),encoding='utf-8')

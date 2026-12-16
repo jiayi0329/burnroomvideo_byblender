@@ -45,11 +45,11 @@ def remote_main():
             path=root/name;path.parent.mkdir(parents=True,exist_ok=True)
             with path.open('xb') as stream:stream.write(raw)
     try:
-        require(cfg['scope']=='backup_build_cpu_trial_no_switch')
+        require(cfg['scope'] in ('backup_build_cpu_trial_no_switch','resume_candidate_build_cpu_trial','trial_existing_candidate_only'))
         require(len(cfg['request_id'])==32 and all(c in '0123456789abcdef' for c in cfg['request_id']))
         context=unpack(cfg['candidate'],cfg['candidate_sha256'],cfg['context_files'])
         trial=unpack(cfg['trial'],cfg['trial_sha256'],cfg['trial_files'])
-        expected=('FROM '+cfg['runtime']['image_id']+'\nWORKDIR /app\nCOPY install/ /app/\nENV '+' '.join(n+'=0' for n in cfg['gates'])+'\n').encode()
+        expected=('FROM '+cfg['runtime']['image']+'\nWORKDIR /app\nCOPY install/ /app/\nENV '+' '.join(n+'=0' for n in cfg['gates'])+'\n').encode()
         require(context['Dockerfile']==expected)
         note('fresh_readonly_runtime_and_closed_gates');inspect_runtime()
         lock_path=Path(cfg['app_data_mount']['Source'])/'.room_animation_gpu.lock'
@@ -58,25 +58,43 @@ def remote_main():
             require(os.fstat(lock.fileno()).st_ino==cfg['original_lock']['inode'])
             note('acquire_original_maintenance_lock');fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
             inspect_runtime()
-            require(not query(['docker','images','--quiet','--filter','reference='+cfg['candidate_image']]))
-            note('new_production_backup_no_restart')
+            if cfg['scope']=='trial_existing_candidate_only':
+                require(query(['docker','image','inspect','--format','{{.Id}}',cfg['candidate_image']])==cfg['existing_image_id'])
+                require(os.getuid()==cfg['trial_identity']['uid'] and os.getgid()==cfg['trial_identity']['gid'])
+            else:
+                require(not query(['docker','images','--quiet','--filter','reference='+cfg['candidate_image']]))
             backup_cfg=cfg['backup_request']
             require(backup_cfg['expected_runtime']=={**cfg['runtime'],'compose_files':','.join(cfg['runtime']['compose_files'])})
             require(backup_cfg['compose_sha256']==cfg['compose_sha256'])
-            stream=io.StringIO();saved=sys.stdin
-            try:
-                sys.stdin=io.StringIO(json.dumps(backup_cfg))
-                with contextlib.redirect_stdout(stream):exec(cfg['backup_host'],{})
-            except BaseException:
-                try:backup=json.loads(stream.getvalue())
-                except ValueError:backup=None
-                raise
-            finally:sys.stdin=saved
-            backup=json.loads(stream.getvalue())
+            if cfg['scope']!='backup_build_cpu_trial_no_switch':
+                note('reuse_verified_backup_no_new_dump_or_tag')
+                require('backup_host' not in cfg)
+                backup=cfg['reuse_backup']['receipt']
+                ids=query(['docker','ps','-q','--filter','label=com.docker.compose.service=app-server',
+                           '--filter','label=com.docker.compose.project='+cfg['runtime']['project']]).split()
+                require(len(ids)==1)
+                encoded=base64.b64encode(json.dumps(backup_cfg['files']).encode()).decode()
+                activity=json.loads(query(['docker','exec',ids[0],'/usr/bin/python3','-B','-c',backup_cfg['activity_probe'],encoded],timeout=90))
+                require(activity['evidence_hashes']==backup_cfg['files'] and not activity['activity']['active_tasks']
+                        and not activity['activity']['invalid_status_files'] and not activity['activity']['render_processes'])
+            else:
+                note('new_production_backup_no_restart')
+                stream=io.StringIO();saved=sys.stdin
+                try:
+                    sys.stdin=io.StringIO(json.dumps(backup_cfg))
+                    with contextlib.redirect_stdout(stream):exec(cfg['backup_host'],{})
+                except BaseException:
+                    try:backup=json.loads(stream.getvalue())
+                    except ValueError:backup=None
+                    raise
+                finally:sys.stdin=saved
+                backup=json.loads(stream.getvalue())
             require(backup['backup_complete'] and backup['running_image_unchanged'] and backup['original_inputs_unchanged'])
             directory=Path(backup['backup_directory'])
             require(directory.parent==Path('/data/zhaojy/burnroom-data/deploy-backups') and directory.resolve(strict=True)==directory)
             require(json.loads((directory/'backup-receipt.json').read_text())==backup)
+            if cfg['scope']!='backup_build_cpu_trial_no_switch':
+                require(digest(directory/'backup-receipt.json')==cfg['reuse_backup']['receipt_sha256'])
             for name,sha in backup['sha256'].items():
                 require(Path(name).name==name and digest(directory/name)==sha)
             require(query(['docker','image','inspect','--format','{{.Id}}',backup['rollback_image']])==cfg['runtime']['image_id'])
@@ -85,17 +103,35 @@ def remote_main():
             parent=Path(cfg['runtime']['working_dir']).parent
             require(parent.resolve(strict=True)==parent)
             target=parent/('model-asset-batch-'+cfg['request_id']);require(not target.exists());target.mkdir(mode=0o700)
-            write_payload(target/'context',context);write_payload(target/'review',trial)
+            if cfg['scope']!='trial_existing_candidate_only':write_payload(target/'context',context)
+            write_payload(target/'review',trial)
             (target/'trial-data').mkdir()
-            note('build_candidate_no_network_no_install')
-            built=subprocess.run(['docker','build','--pull=false','--network=none','-t',cfg['candidate_image'],str(target/'context')],
-                                 stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180)
-            (target/'build.log').write_bytes(built.stdout);require(built.returncode==0)
+            # The no-capability root process reads image-owned /app files and
+            # uses only the SSH writer's group to access private trial mounts.
+            trial_gid=os.getgid()
+            for path in [target/'review',*(target/'review').rglob('*')]:
+                require(path.stat().st_uid==os.getuid() and path.stat().st_gid==trial_gid)
+                path.chmod(0o750 if path.is_dir() else 0o640)
+            (target/'trial-data').chmod(0o770)
+            require(query(['docker','image','inspect','--format','{{.Id}}',cfg['runtime']['image']])==cfg['runtime']['image_id'])
+            if cfg['scope']=='trial_existing_candidate_only':
+                note('reuse_existing_candidate_no_build')
+            else:
+                note('build_candidate_no_network_no_install')
+                built=subprocess.run(['docker','build','--pull=false','--network=none','-t',cfg['candidate_image'],str(target/'context')],
+                                     stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=180)
+                (target/'build.log').write_bytes(built.stdout);built.check_returncode()
             image_id=query(['docker','image','inspect','--format','{{.Id}}',cfg['candidate_image']]);require(image_id.startswith('sha256:'))
+            if cfg['scope']=='trial_existing_candidate_only':require(image_id==cfg['existing_image_id'])
+            require(query(['docker','image','inspect','--format','{{.Id}}',cfg['runtime']['image']])==cfg['runtime']['image_id'])
+            base_layers=json.loads(query(['docker','image','inspect','--format','{{json .RootFS.Layers}}',cfg['runtime']['image_id']]))
+            candidate_layers=json.loads(query(['docker','image','inspect','--format','{{json .RootFS.Layers}}',image_id]))
+            require(candidate_layers[:len(base_layers)]==base_layers)
             inspect_runtime()
             note('isolated_cpu_api_trial_no_blender')
             container_name='model-asset-trial-'+cfg['request_id']
             args=['docker','run','--name',container_name,'--label','burnscape.asset-trial='+cfg['request_id'],
+                  '--user','0:'+str(trial_gid),'--workdir','/app',
                   '--pull','never','--runtime','runc','--network','none','--read-only','--cpus','4','--memory','8g','--memory-swap','8g',
                   '--pids-limit','256','--cap-drop','ALL','--security-opt','no-new-privileges','--init',
                   '--tmpfs','/tmp:rw,nosuid,size=268435456',
@@ -103,16 +139,19 @@ def remote_main():
                   '--mount','type=bind,src='+str(target/'trial-data')+',dst=/trial-data',
                   '--env','NVIDIA_VISIBLE_DEVICES=void','--env','NVIDIA_DRIVER_CAPABILITIES=',
                   '--env','CUDA_VISIBLE_DEVICES=','--env','PYTHONDONTWRITEBYTECODE=1','--env','OPERATION_LOG_ROOT=/trial-data/logs',
+                  '--env','PYTHONPATH=/app','--env','HOME=/tmp',
                   '--entrypoint','/usr/bin/python3',image_id,'-B','/review/driver.py','/review/trial.json']
             result=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=120)
             (target/'cpu-stdout.log').write_bytes(result.stdout);(target/'cpu-stderr.log').write_bytes(result.stderr)
-            require(result.returncode==0)
+            result.check_returncode()
             receipt=json.loads((target/'trial-data/trial-receipt.json').read_text())
             require(receipt['cpu_trial_complete'] and receipt['main_application_imported'] and receipt['real_outputs_verified']==2)
             require(all(receipt[n] is False for n in ('blender_build_started','gpu_used','database_accessed','production_modified')))
             require(sum(p.stat().st_size for p in (target/'trial-data').rglob('*') if p.is_file())<=2*1024**3)
             note('verify_production_unchanged');inspect_runtime()
             output={'backup_complete':True,'backup':backup,'backup_receipt_sha256':digest(directory/'backup-receipt.json'),
+                    'backup_reused':cfg['scope']!='backup_build_cpu_trial_no_switch',
+                    'candidate_reused':cfg['scope']=='trial_existing_candidate_only',
                     'candidate_image':cfg['candidate_image'],'candidate_image_id':image_id,'cpu_trial_complete':True,
                     'trial':receipt,'runtime_unchanged':True,'deployed':False,'production_rebuilt':False,
                     'gpu_used':False,'database_modified':False,'render_started':False,'events':events}

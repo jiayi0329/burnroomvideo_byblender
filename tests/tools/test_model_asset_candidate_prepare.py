@@ -12,6 +12,13 @@ from tools.integration import model_asset_release_review as review
 
 
 class CandidatePreparation(unittest.TestCase):
+    def test_buildkit_uses_local_tag_and_requires_bound_id(self):
+        runtime={'image':'burnroom-app:test-local','image_id':'sha256:'+'a'*64}
+        dockerfile=candidate.dockerfile_for(runtime).decode()
+        self.assertTrue(dockerfile.startswith('FROM burnroom-app:test-local\n'))
+        self.assertNotIn('FROM sha256:',dockerfile)
+        with self.assertRaises(ValueError):
+            candidate.dockerfile_for({**runtime,'image':runtime['image_id']})
     def test_sql_staging_keeps_guard_and_rejects_real_changes(self):
         raw = candidate.git_bytes('HEAD',candidate.SQL)
         self.assertEqual(candidate.approved_sql_bytes(raw.replace(b'\n',b'\r\n'),raw),raw)
@@ -35,7 +42,7 @@ class CandidatePreparation(unittest.TestCase):
             prepared=review.prepare(Path(temporary))
             actual={'readonly':True,'remote_files_written':False,'active_tasks':0,'invalid_status_files':0,
                     'gates_enabled':{n:False for n in review.GATES},
-                    'actual_runtime':{'image_id':'sha256:'+'0'*64,'compose_files':['/synthetic/compose.yml']},
+                    'actual_runtime':{'image':'burnroom-app:synthetic-local','image_id':'sha256:'+'0'*64,'compose_files':['/synthetic/compose.yml']},
                     'compose_sha256':{'/synthetic/compose.yml':'a'*64},'app_data_mount':{},
                     'source_sha256':{name:None for name in review.FILES}}
             path=Path(temporary)/'runtime.json';path.write_text(json.dumps(actual))

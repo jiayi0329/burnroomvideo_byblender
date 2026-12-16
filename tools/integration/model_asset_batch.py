@@ -36,8 +36,9 @@ def archive_files(raw):
         return {p.name:sha(archive.extractfile(p).read()) for p in entries}
 
 
-def prepare(candidate_path,expected_sha,output_root=BASE):
+def prepare(candidate_path,expected_sha,output_root=BASE,recovery_path=None,recovery_sha=None,trial_only=False):
     candidate_path=Path(candidate_path).resolve();raw=candidate_path.read_bytes()
+    if trial_only and recovery_path is None:raise ValueError('Existing-image trial requires recovery evidence')
     if sha(raw)!=expected_sha:raise ValueError('Candidate review SHA differs')
     candidate=json.loads(raw)
     if candidate['scope']!='app_only_candidate_review_no_execution' or set(candidate['files'])!=set(FILES):
@@ -96,18 +97,57 @@ def prepare(candidate_path,expected_sha,output_root=BASE):
              'candidate_image':'burnroom-app:model-assets-'+candidate['candidate_context_sha256'][:12],
              'candidate_sha256':sha(context),'context_files':archive_files(context),
              'trial_sha256':sha(trial),'trial_files':archive_files(trial),'backup_request':backup}
+        if recovery_path is not None:
+            recovered_raw=Path(recovery_path).read_bytes()
+            if not recovery_sha or sha(recovered_raw)!=recovery_sha:raise ValueError('Recovery SHA differs')
+            recovered=json.loads(recovered_raw)
+            if (recovered.get('scope')!='readonly_existing_batch_recovery' or recovered.get('backup_artifacts_verified') is not True
+                    or recovered.get('runtime_unchanged') is not True or recovered.get('remote_files_written') is not False
+                    or (not trial_only and recovered.get('candidate_image_id') is not None) or recovered.get('protected_inputs_verified')!=len(protected)):
+                raise ValueError('Successful pre-trial recovery required')
+            if recovered['runtime']['actual_runtime']!=cfg['runtime'] or recovered['runtime']['compose_sha256']!=cfg['compose_sha256']:
+                raise ValueError('Recovered runtime differs')
+            if recovered['runtime']['source_sha256']!=cfg['base_sources']:
+                raise ValueError('Recovered base source differs')
+            observed=recovered['runtime']
+            if (observed['active_tasks'] or observed['invalid_status_files'] or observed['blender_pids'] or observed['gpu_pids']
+                    or any(observed['gates_enabled'].get(n) is not False for n in GATES)):
+                raise ValueError('Recovered idle state and closed gates required')
+            if not recovered['backup'].get('backup_complete'):raise ValueError('Completed backup required')
+            cfg['scope']='resume_candidate_build_cpu_trial'
+            cfg['reuse_backup']={'receipt':recovered['backup'],'receipt_sha256':recovered['backup_receipt_sha256'],
+                                 'recovery_sha256':recovery_sha}
+            if trial_only:
+                image_id=recovered.get('candidate_image_id','')
+                if (not isinstance(image_id,str) or not image_id.startswith('sha256:') or len(image_id)!=71
+                        or recovered.get('candidate_layers_match_base') is not True or recovered.get('candidate_image')!=cfg['candidate_image']):
+                    raise ValueError('Verified existing candidate image required')
+                owners=recovered['staging_permissions']
+                if {p['path'] for p in owners}!={'review','review/driver.py','review/trial.json','trial-data'}:
+                    raise ValueError('Complete original permission evidence required')
+                identity={'uid':owners[0]['uid'],'gid':owners[0]['gid']}
+                if identity['uid']<=0 or any(p['uid']!=identity['uid'] or p['gid']!=identity['gid'] for p in owners):
+                    raise ValueError('Consistent nonroot SSH identity required')
+                cfg.update(scope='trial_existing_candidate_only',existing_image_id=image_id,trial_identity=identity)
         (folder/'candidate-context.tar.gz').write_bytes(context);(folder/'trial-package.tar.gz').write_bytes(trial)
         (folder/'batch-config.json').write_text(json.dumps(cfg,sort_keys=True,indent=2),encoding='utf-8')
-        (folder/'host.py').write_text(HOST,encoding='utf-8');(folder/'backup-host.py').write_text(BACKUP_HOST,encoding='utf-8')
-        materials={n:sha((folder/n).read_bytes()) for n in ('candidate-context.tar.gz','trial-package.tar.gz','batch-config.json','host.py','backup-host.py')}
+        (folder/'host.py').write_text(HOST,encoding='utf-8')
+        names=['candidate-context.tar.gz','trial-package.tar.gz','batch-config.json','host.py']
+        if recovery_path is None:
+            (folder/'backup-host.py').write_text(BACKUP_HOST,encoding='utf-8');names.append('backup-host.py')
+        materials={n:sha((folder/n).read_bytes()) for n in names}
         plan={'scope':cfg['scope'],'candidate_review_sha256':expected_sha,'materials':materials,
               'executor_sources':{n:sha((ROOT/n).read_bytes()) for n in SOURCES},
               'expected_runtime':cfg['runtime'],'compose_sha256':cfg['compose_sha256'],
               'candidate_image':cfg['candidate_image'],'resources':{'cpu_cores':4,'memory_bytes':8*1024**3,
-              'pids':256,'cpu_timeout_seconds':120,'image_build_timeout_seconds':180,'trial_output_bytes':2*1024**3},
+              'pids':256,'cpu_timeout_seconds':120,'image_build_timeout_seconds':0 if trial_only else 180,'trial_output_bytes':2*1024**3},
               'protected_inputs':len(protected),'private_real_fixture_files':len(trial_cfg['fixtures'])-1,
               'production_switch_authorized':False,'gpu_authorized':False,'blender_build_authorized':False,
-              'execution_approved':False,'backup_complete':False,'cpu_trial_complete':False}
+              'execution_approved':False,'backup_complete':recovery_path is not None,'cpu_trial_complete':False,
+              'new_backup_authorized':recovery_path is None,
+              'candidate_build_authorized':not trial_only,'existing_image_id':cfg.get('existing_image_id'),
+              'trial_identity':cfg.get('trial_identity'),
+              'reuse_backup_receipt_sha256':cfg.get('reuse_backup',{}).get('receipt_sha256')}
         plan_raw=json.dumps(plan,sort_keys=True,indent=2).encode();(folder/'plan.json').write_bytes(plan_raw)
         return {'plan':str(folder/'plan.json'),'plan_sha256':sha(plan_raw),'candidate_image':cfg['candidate_image'],
                 'trial_package_bytes':len(trial),'protected_inputs':len(protected),'execution_approved':False}
@@ -117,9 +157,11 @@ def configuration(plan_path,expected_sha):
     path=Path(plan_path).resolve();raw=path.read_bytes()
     if sha(raw)!=expected_sha:raise ValueError('Plan SHA mismatch; no SSH')
     plan=json.loads(raw)
-    if plan['scope']!='backup_build_cpu_trial_no_switch' or any(plan.get(n) is not False for n in ('production_switch_authorized','gpu_authorized','blender_build_authorized')):
+    if plan['scope'] not in ('backup_build_cpu_trial_no_switch','resume_candidate_build_cpu_trial','trial_existing_candidate_only') or any(plan.get(n) is not False for n in ('production_switch_authorized','gpu_authorized','blender_build_authorized')):
         raise ValueError('Plan scope differs')
-    if set(plan['materials'])!={'candidate-context.tar.gz','trial-package.tar.gz','batch-config.json','host.py','backup-host.py'}:
+    expected={'candidate-context.tar.gz','trial-package.tar.gz','batch-config.json','host.py'}
+    if plan['scope']=='backup_build_cpu_trial_no_switch':expected.add('backup-host.py')
+    if set(plan['materials'])!=expected:
         raise ValueError('Incomplete material binding')
     for name,digest in plan['materials'].items():
         if Path(name).name!=name or sha((path.parent/name).read_bytes())!=digest:raise ValueError('Reviewed material changed')
@@ -129,11 +171,20 @@ def configuration(plan_path,expected_sha):
     cfg=json.loads((path.parent/'batch-config.json').read_text(encoding='utf-8'))
     if cfg['runtime']!=plan['expected_runtime'] or cfg['compose_sha256']!=plan['compose_sha256']:
         raise ValueError('Runtime binding differs')
+    if cfg['scope']!=plan['scope']:raise ValueError('Configuration scope differs')
+    if plan['scope']!='backup_build_cpu_trial_no_switch':
+        if plan.get('new_backup_authorized') is not False or cfg['reuse_backup']['receipt_sha256']!=plan['reuse_backup_receipt_sha256']:
+            raise ValueError('Resume backup binding differs')
+    if plan['scope']=='trial_existing_candidate_only':
+        if (plan.get('candidate_build_authorized') is not False or plan['existing_image_id']!=cfg['existing_image_id']
+                or plan['trial_identity']!=cfg['trial_identity']):
+            raise ValueError('Existing-image trial binding differs')
     return path,plan,cfg
 
 
-def execute(plan_path,expected_sha):
+def execute(plan_path,expected_sha,expected_scope=None):
     path,plan,cfg=configuration(plan_path,expected_sha)
+    if expected_scope is not None and plan['scope']!=expected_scope:raise ValueError('Execution flag scope differs; no SSH')
     marker=path.parent/'execution-requested.json'
     if marker.exists():
         raise RuntimeError('This plan already has an execution request; inspect '+str(marker)+'; no SSH or automatic retry')
@@ -141,8 +192,8 @@ def execute(plan_path,expected_sha):
     with marker.open('x',encoding='utf-8') as stream:json.dump({'plan_sha256':expected_sha,'report_directory':str(out)},stream)
     cfg={**cfg,'request_id':uuid.uuid4().hex,
          'candidate':base64.b64encode((path.parent/'candidate-context.tar.gz').read_bytes()).decode(),
-         'trial':base64.b64encode((path.parent/'trial-package.tar.gz').read_bytes()).decode(),
-         'backup_host':(path.parent/'backup-host.py').read_text(encoding='utf-8')}
+         'trial':base64.b64encode((path.parent/'trial-package.tar.gz').read_bytes()).decode()}
+    if plan['scope']=='backup_build_cpu_trial_no_switch':cfg['backup_host']=(path.parent/'backup-host.py').read_text(encoding='utf-8')
     with bind_context(sink=JsonlSink(out/'operations')),stage('model.asset.batch','approved_batch_ssh'):
         try:
             reply=subprocess.run(['ssh','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=10','-p','7777','zhaojy@172.25.76.201',
@@ -165,14 +216,19 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--prepare',action='store_true');p.add_argument('--candidate',type=Path);p.add_argument('--candidate-sha')
     p.add_argument('--execute-approved-batch',action='store_true');p.add_argument('--submissions-paused',action='store_true')
+    p.add_argument('--execute-approved-resume',action='store_true')
+    p.add_argument('--trial-only',action='store_true');p.add_argument('--execute-approved-trial-only',action='store_true')
+    p.add_argument('--recovery',type=Path);p.add_argument('--recovery-sha')
     p.add_argument('--plan',type=Path);p.add_argument('--plan-sha');args=p.parse_args()
-    if args.prepare==args.execute_approved_batch:p.error('Choose prepare or explicitly approved execution')
+    if sum((args.prepare,args.execute_approved_batch,args.execute_approved_resume,args.execute_approved_trial_only))!=1:p.error('Choose prepare or explicitly approved execution')
     if args.prepare:
         if not args.candidate or not args.candidate_sha:p.error('Candidate review and SHA required')
-        result=prepare(args.candidate,args.candidate_sha)
+        if bool(args.recovery)!=bool(args.recovery_sha):p.error('Recovery and SHA must be provided together')
+        result=prepare(args.candidate,args.candidate_sha,recovery_path=args.recovery,recovery_sha=args.recovery_sha,trial_only=args.trial_only)
     else:
         if not args.plan or not args.plan_sha or not args.submissions_paused:p.error('Pinned plan/SHA and paused submissions required; no SSH')
-        result=execute(args.plan,args.plan_sha)
+        scope='trial_existing_candidate_only' if args.execute_approved_trial_only else 'resume_candidate_build_cpu_trial' if args.execute_approved_resume else 'backup_build_cpu_trial_no_switch'
+        result=execute(args.plan,args.plan_sha,expected_scope=scope)
     print(json.dumps(result,indent=2),flush=True)
 
 

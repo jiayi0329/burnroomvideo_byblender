@@ -109,6 +109,8 @@ def run(config, review_root, data_root, install_root=Path('/app')):
 def main():
     if not Path('/.dockerenv').is_file() or list(Path('/dev').glob('nvidia*')):
         raise ValueError('Disposable no-GPU container required')
+    # Group-only output access for the SSH account; no world-readable data.
+    os.umask(0o007)
     config=json.loads(Path(sys.argv[1]).read_text())
     result=run(config,Path('/review'),Path('/trial-data'))
     Path('/trial-data/trial-receipt.json').write_text(json.dumps(result,indent=2))
