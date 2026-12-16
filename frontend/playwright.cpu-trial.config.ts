@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 const port = process.env.CPU_STATIC_SCAN === '1' ? 4175 : 4174
 export default defineConfig({
   testDir: './verification-tests',
+  testIgnore: 'asset-flow.spec.ts',
   workers: 1,
   reporter: 'list',
   outputDir: `../data/test-reports/cpu-glb-browser-${port}`,

@@ -28,13 +28,13 @@ Write-Host "===> [2/4] 组装核心代码与依赖..." -ForegroundColor Cyan
 # 拷贝纯净代码，自动剔除本地缓存
 # Backend implementations and unchanged baseline SQL accompany all app shims.
 $BackendModules = @{
-    api = @('main', 'room_api', 'room_jobs')
+    api = @('main', 'room_api', 'room_jobs', 'model_assets')
     'adapters/postgres' = @('database', 'room_asset_repository', 'room_job_repository')
     'adapters/minio' = @('s3_io', 'room_objects')
-    cli = @('import_rooms', 'check_catalog', 'log_timeline', 'register_room_assets', 'run_room_job')
-    services = @('observability', 'request_logging', 'room_registration', 'room_job_service', 'room_video', 'room_spatial_context', 'room_v15_service', 'room_v15_runtime', 'room_job_report')
+    cli = @('import_rooms', 'check_catalog', 'log_timeline', 'register_room_assets', 'run_room_job', 'run_model_build')
+    services = @('observability', 'request_logging', 'room_registration', 'room_job_service', 'room_video', 'room_spatial_context', 'room_v15_service', 'room_v15_runtime', 'room_job_report', 'model_assets', 'model_point_adapter', 'model_spatial', 'model_spatial_review', 'model_build', 'model_build_runtime')
 }
-$BackendFiles = @('backend/__init__.py', 'backend/paths.py', 'backend/adapters/__init__.py', 'backend/database/migrations/001_rooms.sql')
+$BackendFiles = @('backend/__init__.py', 'backend/paths.py', 'backend/adapters/__init__.py', 'backend/database/migrations/001_rooms.sql', 'configs/processing/model_scene_build_v1.json', 'backend/blender/model_asset_build.py')
 foreach ($Group in $BackendModules.Keys) {
     $BackendFiles += "backend/$Group/__init__.py"
     foreach ($Module in $BackendModules[$Group]) { $BackendFiles += "backend/$Group/$Module.py" }
