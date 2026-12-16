@@ -226,6 +226,8 @@ it('报告恢复后显示核验视频、独立人工状态与实际资源；报�
   )
   await screen.findByLabelText('归档任务视频')
   expect(screen.getByRole('link', { name: '下载已有视频' }).getAttribute('href')).toBe(url)
+  expect(screen.getByRole('link', { name: '下载任务运行报告' }).getAttribute('href')).toContain(`/api/room-jobs/${job}/report?scene_code=${scene}`)
+  expect(screen.getByRole('button', { name: '导出报告内配置摘要' })).toBeTruthy()
   expect(screen.getByText('123.0 MiB（可见设备总量，非本任务独占）')).toBeTruthy()
   expect(screen.getByText(/技术完成不等于人工认可/)).toBeTruthy()
   fail = true
@@ -233,4 +235,6 @@ it('报告恢复后显示核验视频、独立人工状态与实际资源；报�
   await screen.findByRole('alert')
   expect(screen.queryByLabelText('归档任务视频')).toBeNull()
   expect(screen.queryByRole('link', { name: '下载已有视频' })).toBeNull()
+  expect(screen.queryByRole('link', { name: '下载任务运行报告' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '导出报告内配置摘要' })).toBeNull()
 })

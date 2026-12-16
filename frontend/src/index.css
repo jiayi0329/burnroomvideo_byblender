@@ -2008,6 +2008,12 @@ main .spatial-review h4, main .scene-build h4 { font-size: 16px; margin: 0 0 12p
 .spatial-review .confirmation input, .scene-build .confirmation input, .spatial-configuration .confirmation input { margin-top: 5px; }
 .uploaded-processing > .ui-button { margin: 12px; }
 .asset-provenance { margin: 16px 0; }
+.download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+.download-actions > a:not(.ui-button) { color: #9cd2ff; text-decoration: underline; text-underline-offset: 3px; }
+.deliverables p { overflow-wrap: anywhere; }
+.test-submission fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin: 16px 0; }
+.test-submission fieldset legend { font-size: 14px; padding: 0 6px; }
+.test-submission .data-list dd { overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .workflow-guide nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .asset-format-grid { grid-template-columns: 1fr; }

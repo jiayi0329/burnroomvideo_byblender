@@ -12,6 +12,7 @@ import {
 } from './submission'
 import { validV15Profile, baselineId } from './v15'
 import { controlledPayload } from './submission'
+import { controlledDefaults } from './controlled'
 import { validateTestBody, submissionAllowed, requestLog } from '../../../local/readonly-proxy'
 
 it('没有旧记录或未开放渲染时仍允许只读导出诊断', () => {
@@ -37,6 +38,26 @@ beforeEach(() => {
       clear: () => values.clear(),
     },
   })
+})
+it('旧键受控参数决定时序与摘要，不误用当前默认滑块，且不自动发送请求', () => {
+  const payload = controlledPayload(source, { ...controlledDefaults, spread_duration_s: 5, flame_height_scale: 1.2 })
+  localStorage.setItem(submissionSlot, JSON.stringify({ key: 'original-key-12345', payload }))
+  const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
+  render(<MemoryRouter><Context.Provider value={{ ...empty, status: 'connected', source }}><TestSubmissionPanel /></Context.Provider></MemoryRouter>)
+  expect(screen.getByText(/5–10秒主要蔓延/)).toBeTruthy()
+  expect(screen.getByText('浏览器原待核对提交（复用原键）')).toBeTruthy()
+  expect((screen.getByRole('slider', { name: '火舌高度倍率' }) as HTMLInputElement).value).toBe('1.2')
+  expect(fetcher).not.toHaveBeenCalled()
+})
+it('旧键来源与当前浏览来源冲突时摘要保留旧场景并阻止提交', () => {
+  const payload = v15Payload({ ...source, scene_code: 'original-scene' })
+  localStorage.setItem(submissionSlot, JSON.stringify({ key: 'original-key-12345', payload }))
+  const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
+  render(<MemoryRouter><Context.Provider value={{ ...empty, status: 'connected', source, v15Enabled: true }}><TestSubmissionPanel /></Context.Provider></MemoryRouter>)
+  expect(screen.getByText('original-scene / Room8')).toBeTruthy()
+  expect(screen.getByText(/旧提交与当前资产版本不一致/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: '确认复用原键核对提交' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(fetcher).not.toHaveBeenCalled()
 })
 it('V15只接受完整固定契约，不可混用R3机位/审批、自由参数或不同基线', () => {
   const payload = v15Payload(source)

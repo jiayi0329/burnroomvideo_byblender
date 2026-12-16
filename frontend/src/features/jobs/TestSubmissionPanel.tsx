@@ -62,6 +62,9 @@ export function TestSubmissionPanel() {
   const uncertain = pending && !pending.job_id ? pending : undefined
   const effectiveCamera = uncertain?.payload.camera_mode ?? camera
   const effectiveProfile = uncertain?.payload.style_preset ?? profile
+  const effectiveParameters = uncertain?.payload.style_preset === 'v15_controlled'
+    ? uncertain.payload.parameters : parameters
+  const submissionSource = uncertain?.payload ?? r.source
   const confirmationKey = JSON.stringify([
     r.source?.scene_code,
     r.source?.room_id,
@@ -94,6 +97,17 @@ export function TestSubmissionPanel() {
           r.renderEnabled &&
           r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup')) &&
     r.source?.room_id === 'Room8'
+  const submissionReason = busy ? '正在等待当前请求结果，请勿重复点击。'
+    : effectiveProfile !== 'r3' && pending?.job_id ? '已有任务记录，请查看原任务；不会新建第二个V15任务。'
+      : r.status !== 'connected' ? '请先恢复页面顶部的真实服务连接。'
+        : r.stale ? '当前来源为缓存数据，请先重新获取并核对资产版本。'
+          : !sameSource ? '旧提交与当前资产版本不一致，请核对原任务和原来源，不要换键重发。'
+            : r.source?.room_id !== 'Room8' ? '当前渲染入口仅支持已核验Room8，新上传模型尚不可提交。'
+              : effectiveProfile === 'v15_controlled' && !r.controlledAvailable ? '当前服务未提供兼容的受控参数契约；请使用固定V15或等待接口就绪。'
+                : effectiveProfile === 'v15_controlled' && checkedConfiguration !== confirmationKey ? '请先点击“核对实际配置（不渲染）”；参数变化后需重新核对。'
+                  : !allowed ? '本方案的真实渲染提交窗口关闭；参数查看或配置核对不代表已经获准渲染。'
+                    : !confirmed ? '配置已就绪，请核对下方摘要并勾选独立任务确认。'
+                      : '配置和确认已就绪；点击后将提交一次独立GPU任务。'
   async function checkConfiguration() {
     if (!r.source || lock.current || !r.controlledAvailable) return
     lock.current = true
@@ -173,7 +187,7 @@ export function TestSubmissionPanel() {
     <section className="panel test-submission">
       <div className="panel-heading">
         <h2>受控渲染配置</h2>
-        <span className="badge">固定预设 · 不覆盖历史成果</span>
+        <span className="badge">{effectiveProfile === 'v15_controlled' ? '受控参数 · 独立实验' : '固定预设 · 不覆盖历史成果'}</span>
       </div>
       <div className="parameter-body">
         <details>
@@ -204,6 +218,8 @@ export function TestSubmissionPanel() {
             onChange={(e) => {
               setProfile(e.target.value as 'r3' | 'v15' | 'v15_controlled')
               setConfirmation(undefined)
+              setCheckedConfiguration(undefined)
+              setPreflightMessage('')
             }}
           >
             <option value="r3">R3 · 4秒测试档</option>
@@ -222,7 +238,7 @@ export function TestSubmissionPanel() {
           <>
             <p className="tiny muted">
               {effectiveProfile === 'v15_controlled'
-                ? `0–2秒初期烟雾 → 2–5秒局部火焰 → 5–${5 + (parameters.spread_duration_s ?? 7)}秒主要蔓延 → 后期持续大火。`
+                ? `0–2秒初期烟雾 → 2–5秒局部火焰 → 5–${5 + (effectiveParameters.spread_duration_s ?? 7)}秒主要蔓延 → 后期持续大火。`
                 : '0–2秒初期烟雾 → 2–5秒局部火焰 → 5–12秒连续蔓延 → 12–18秒持续大火。'}
             </p>
             <p className="tiny muted">
@@ -257,6 +273,7 @@ export function TestSubmissionPanel() {
         {effectiveProfile === 'v15_controlled' && (
           <fieldset disabled={busy || !r.controlledAvailable}>
             <legend>受控参数（独立实验，不改变固定V15）</legend>
+            <p className="action-explanation">来源：{uncertain ? '原提交记录的锁定配置，不能换参数重发' : '当前受控表单'}。这里的数值只有在实际提交后才影响新任务，不会实时改变左侧模型或历史视频。</p>
             <p className="tiny muted">
               主要蔓延时长指第5秒后推进至大火阶段的时间，默认7秒；火舌高度不改变落点和水平范围，并受假设屋顶限制。配置核对不会创建任务，真实效果仍待样帧验证。
             </p>
@@ -283,9 +300,11 @@ export function TestSubmissionPanel() {
                       setParameters((p) => ({ ...p, [name]: Number(e.target.value) }))
                       setConfirmation(undefined)
                       setCheckedConfiguration(undefined)
+                      setPreflightMessage('')
                     })
                   }
                 />
+                <small className="tiny muted">允许范围 {min}—{max} · 步长 {step} · 默认 {controlledDefaults[name]}</small>
               </label>
             ))}
             <Button
@@ -296,6 +315,7 @@ export function TestSubmissionPanel() {
                   setParameters({ ...controlledDefaults })
                   setConfirmation(undefined)
                   setCheckedConfiguration(undefined)
+                  setPreflightMessage('')
                 })
               }
             >
@@ -314,12 +334,17 @@ export function TestSubmissionPanel() {
           <p role="status">受控参数接口待部署；不会提交或模拟渲染结果。</p>
         )}
         {effectiveProfile === 'v15_controlled' && preflightMessage && (
-          <p role="status">{preflightMessage}</p>
+          <p role="status">{preflightMessage.startsWith('配置已核对') && checkedConfiguration !== confirmationKey ? '参数或来源已变化，原配置核对已失效；请重新核对后再确认提交。' : preflightMessage}</p>
         )}
+        <h3>本次提交摘要</h3>
         <dl className="data-list">
+          <div><dt>参数来源</dt><dd>{uncertain ? '浏览器原待核对提交（复用原键）' : effectiveProfile === 'v15_controlled' ? '当前受控表单（非演示草稿）' : '冻结方案配置；不采用下方演示滑块'}</dd></div>
+          <div><dt>输出规格</dt><dd>{effectiveProfile === 'r3' ? '4秒 · 960×540 · 12fps · 48帧' : '18秒 · 1280×720 · 24fps · 432帧'}</dd></div>
+          <div><dt>镜头与时序</dt><dd>{effectiveProfile === 'r3' ? `测试机位：${effectiveCamera}` : `5秒切换至总览；${effectiveProfile === 'v15_controlled' ? 5 + (effectiveParameters.spread_duration_s ?? 7) : 12}秒进入后期持续燃烧，18秒结束展示`}</dd></div>
+          {effectiveProfile === 'v15_controlled' && <div><dt>本次参数摘要</dt><dd>{controlledRules.map(([name, label]) => `${label} ${effectiveParameters[name] ?? controlledDefaults[name]}`).join('；')}</dd></div>}
           <div>
             <dt>场景/房间</dt>
-            <dd>{r.source ? `${r.source.scene_code} / ${r.source.room_id}` : '未选择'}</dd>
+            <dd>{submissionSource ? `${submissionSource.scene_code} / ${submissionSource.room_id}` : '未选择'}</dd>
           </div>
           <div>
             <dt>资产版本</dt>
@@ -330,11 +355,7 @@ export function TestSubmissionPanel() {
             </dd>
           </div>
         </dl>
-        {!allowed && (
-          <p role="status" className="tiny muted">
-            真实提交未获批准或服务未就绪。需部署窗口和单次GPU验收分别批准后启用。
-          </p>
-        )}
+        <p id="render-submit-reason" role="status" className="action-explanation">{submissionReason}</p>
         {effectiveProfile !== 'r3' && pending?.job_id && (
           <p role="status">
             本浏览器已有V15任务记录：{pending.job_id}。请查看原任务，本轮不再创建第二个任务。
@@ -350,12 +371,13 @@ export function TestSubmissionPanel() {
             type="checkbox"
             checked={confirmed}
             disabled={!allowed || busy}
+            aria-describedby="render-submit-reason"
             onChange={(e) => setConfirmation(e.target.checked ? confirmationKey : undefined)}
           />
           我已核对以上配置，确认提交一个独立
           {effectiveProfile !== 'r3' ? 'V15（18秒、432帧）' : '测试'}任务（原V1不覆盖）。
         </label>
-        <Button disabled={!allowed || !confirmed || busy} onClick={() => void submit()}>
+        <Button aria-describedby="render-submit-reason" disabled={!allowed || !confirmed || busy} onClick={() => void submit()}>
           {busy
             ? '正在等待任务受理…'
             : pending && !pending.job_id
@@ -369,6 +391,7 @@ export function TestSubmissionPanel() {
         {error && (
           <div role="alert">
             <p>{error.message}</p>
+            <p>先查看已有任务及提交结果，保留本浏览器记录；不要清除原键或换键重发。这里只恢复查询，不自动重试GPU任务。</p>
             {error.traceId && <code>trace_id：{error.traceId}</code>}
             {error.requestId && <p>request_id：{error.requestId}</p>}
           </div>

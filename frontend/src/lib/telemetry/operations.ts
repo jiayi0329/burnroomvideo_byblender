@@ -11,6 +11,7 @@ export type Action =
   | 'point_select'
   | 'media_retry'
   | 'pending_export'
+  | 'artifact_export'
 export interface OperationEvent {
   schema_version: 1
   trace_id: string

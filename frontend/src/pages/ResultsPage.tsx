@@ -10,6 +10,9 @@ import { Activity, Download, Fingerprint } from 'lucide-react'
 import { PageHeading } from '@/components/PageHeading'
 import { StatusPanel } from '@/components/StatusPanel'
 import { useResources } from '@/features/resources/context'
+import { Link } from 'react-router-dom'
+import { recorder } from '@/lib/telemetry/operations'
+import { configurationEvidence } from '@/features/jobs/configurationEvidence'
 const states: Record<string, string> = {
   awaiting_visual_review: '技术完成 · 待人工审核',
   failed: '失败',
@@ -43,6 +46,19 @@ export function ResultsPage() {
       : r.jobs
   const [failedMediaJob, setFailedMediaJob] = useState<string>()
   const mediaError = Boolean(job && failedMediaJob === job.job_id)
+  const [exportStatus, setExportStatus] = useState<{ jobId: string; message: string }>()
+  function exportConfiguration() {
+    if (!report.report || !job || report.report.identity.job_id !== job.job_id) return
+    try {
+      recorder.record('artifact_export', () => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(configurationEvidence(report.report!), null, 2)], { type: 'application/json' }))
+        const link = document.createElement('a')
+        link.href = url; link.download = `${job.job_id}-configuration-summary.json`; link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      })
+      setExportStatus({ jobId: job.job_id, message: '已导出当前任务报告中的配置摘要；不是完整引擎快照，不包含本地演示草稿。' })
+    } catch { setExportStatus({ jobId: job.job_id, message: '配置摘要导出失败，请保留当前任务编号并重新读取报告。' }) }
+  }
   return (
     <>
       <PageHeading
@@ -93,6 +109,7 @@ export function ResultsPage() {
                     job: j.job_id,
                   })
                   setFailedMediaJob(undefined)
+                  setExportStatus(undefined)
                 }}
               >
                 <code>{j.job_id}</code>
@@ -139,12 +156,16 @@ export function ResultsPage() {
                 description={
                   report.loading
                     ? '正在核验视频报告…'
-                    : '仅播放报告中当前字节核验通过的实际文件；报告不可用时禁止播放及下载。'
+                    : mediaError ? '视频资源读取失败。请重新获取视频并复核报告，不会重新渲染。'
+                      : report.error ? '报告读取或归属核验失败，已停止播放与下载；请重新读取报告。'
+                        : ['failed', 'interrupted'].includes(runtimeState ?? '') ? '当前任务失败或中断，没有可交付视频。请查看错误摘要与报告，不会借用其他任务成果。'
+                          : ['created', 'preparing', 'rendering', 'encoding'].includes(runtimeState ?? '') ? '任务尚在执行；实际视频通过技术校验后才开放播放和下载。'
+                            : '仅播放报告中当前字节核验通过的实际文件；报告不可用时禁止播放及下载。'
                 }
               />
             )}
             <div className="result-actions">
-              {job && videoUrl ? (
+              {job && videoUrl && !mediaError ? (
                 <a
                   className="ui-button button-outline"
                   href={videoUrl}
@@ -157,11 +178,29 @@ export function ResultsPage() {
               {mediaError && (
                 <button
                   className="ui-button button-outline"
-                  onClick={() => setFailedMediaJob(undefined)}
+                  onClick={() => recorder.record('media_retry', () => { setFailedMediaJob(undefined); report.refresh() })}
                 >
                   重新获取视频
                 </button>
               )}
+            </div>
+          </section>
+          <section className="panel deliverables" aria-label="当前任务下载与来源">
+            <div className="panel-heading"><h2>下载与来源</h2></div>
+            <div className="parameter-body">
+              <p>仅交付当前选中任务的成果。历史房间模型、上传原文件与CPU派生模型分别管理，不混入本任务。</p>
+              <dl className="data-list">
+                <div><dt>当前任务</dt><dd><code>{job?.job_id ?? '未选择'}</code></dd></div>
+                <div><dt>视频文件</dt><dd>{videoUrl && !mediaError ? `MP4 · ${((report.report?.video.bytes ?? 0) / 1024 / 1024).toFixed(2)} MiB；通过上方“下载已有视频”保存` : '尚不可下载，请查看视频与报告状态'}</dd></div>
+                <div><dt>配置来源</dt><dd>{report.report ? report.report.configuration.controlled_parameters ? '后端报告中的实际受控参数' : '后端报告中的冻结方案与配置指纹；未提供自由参数' : '尚无已核验报告，不导出本地草稿代替实际配置'}</dd></div>
+              </dl>
+              {report.report && job && <div className="download-actions">
+                <a className="ui-button button-outline" href={`/api/room-jobs/${job.job_id}/report?scene_code=${encodeURIComponent(report.report.identity.scene_code)}&room_id=Room8`} download={`${job.job_id}-report.json`}>下载任务运行报告</a>
+                <button className="ui-button button-outline" onClick={exportConfiguration}>导出报告内配置摘要</button>
+              </div>}
+              {exportStatus?.jobId === job?.job_id && <p role="status">{exportStatus?.message}</p>}
+              <p className="tiny muted">配置摘要仅摘录已读取报告，不是完整BLEND工程或引擎配置快照；本任务未提供的文件不会伪造下载入口。</p>
+              <div className="download-actions"><Link to="/scenes#registered-downloads">历史房间GLB与检查图 →</Link><Link to="/scenes#model-import">上传原文件与新资产派生成果 →</Link></div>
             </div>
           </section>
           <section className="panel">
