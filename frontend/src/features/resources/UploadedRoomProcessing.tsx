@@ -62,7 +62,7 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
         title="房间处理工作台"
         description="对当前上传扫描独立配置边界并生成CPU派生资产；不套用Room8。"
       />
-      <p>
+      <p className="configuration-summary">
         当前上传资产：<code>{assetId}</code>
       </p>
       <Link to="/scenes">返回场景资源库</Link>
@@ -74,6 +74,10 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
       {asset && (
         <>
           <h2>{asset.filename}</h2>
+          <div className="asset-format-grid">
+            <div><strong>路线一：完整扫描预览</strong><p>仅生成静态BLEND／GLB，保留整个扫描；不需要边界、屋顶或起火点配置。</p></div>
+            <div><strong>路线二：房间裁切与核验</strong><p>按本资产边界保存空间版本，再配置工程高度和低位落点，最后生成独立房间模型。</p></div>
+          </div>
           {asset.kind === 'scan_zip' &&
             asset.status === 'awaiting_spatial_configuration' &&
             capability.scene_build?.static_scan_available && (
@@ -83,9 +87,9 @@ export function UploadedRoomProcessing({ assetId }: { assetId: string }) {
                 capability={capability.scene_build}
               />
             )}
-          <p>
+          <details className="asset-provenance"><summary>源文件指纹</summary><p>
             源SHA：<code>{asset.sha256}</code>
-          </p>
+          </p></details>
           {asset.kind === 'scan_zip' && asset.status === 'awaiting_spatial_configuration' ? (
             capability.spatial_api_available ? (
               <SpatialConfiguration

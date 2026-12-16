@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
 import { SceneBuild, type BuildCapability } from './SceneBuild'
+import { heightInput } from './spatialInput'
 
 type Point = { id: string; position: number[] }
 type Review = {
@@ -50,6 +51,12 @@ export function SpatialReview({
   const [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('')
+  const heightError = heightInput(floor, roof, tolerance)
+  const selectedPoint = points.find(p => p.id === point)
+  const blocked = busy ? '正在读取或保存，请等待当前操作结束。'
+    : !enabled ? '空间核验写入窗口关闭；仍可读取已有核验记录。'
+      : heightError ?? (!selectedPoint ? '请先读取点位，再选择本资产的起火参考点。'
+        : !confirmed ? '请确认坐标与工程假设后再保存核验。' : '')
   function failure(e: unknown) {
     setMessage(
       e instanceof AssetRequestError
@@ -99,7 +106,7 @@ export function SpatialReview({
     }
   }
   async function save() {
-    if (!enabled || busy || !confirmed || !point || !floor || !roof) return
+    if (blocked) return
     setBusy(true)
     try {
       const body = JSON.stringify({
@@ -141,6 +148,7 @@ export function SpatialReview({
       <p>
         这是人工指定的假设场景配置，不是实测层高或空间审核结论。先读取该资产点位，不沿用Room8或22号点。
       </p>
+      <p className="action-explanation">顺序：读取点位 → 填写工程高度 → 选择参考点XY → 保存后查看低位表面投影。扫描点的Z不会直接作为火源底座。</p>
       <Button variant="outline" disabled={busy} onClick={() => void load()}>
         读取点位与已保存核验
       </Button>
@@ -185,6 +193,7 @@ export function SpatialReview({
           <select
             aria-label="起火参考扫描点"
             value={point}
+            disabled={points.length === 0}
             onChange={(e) => setPoint(e.target.value)}
           >
             <option value="">请选择该资产自己的点位</option>
@@ -196,6 +205,10 @@ export function SpatialReview({
           </select>
         </label>
       </fieldset>
+      <div className="configuration-summary" aria-label="空间核验提交摘要">
+        <p>{heightError ?? `假设净高：${(Number(roof) - Number(floor)).toFixed(3)} 米（屋顶Z − 地面Z，人工工程假设）`}</p>
+        <p>{selectedPoint ? `参考点 ${selectedPoint.id} · XY ${selectedPoint.position.slice(0, 2).join(', ')}；有效低位落点须等待后端表面核验。` : '尚未选择本资产起火参考点。'}</p>
+      </div>
       <label className="confirmation">
         <input
           type="checkbox"
@@ -207,20 +220,22 @@ export function SpatialReview({
       </label>
       <Button
         variant="outline"
-        disabled={!enabled || busy || !confirmed || !floor || !roof || !point}
+        disabled={Boolean(blocked)}
+        aria-describedby={`review-action-${version}`}
         onClick={() => void save()}
       >
         核验并保存空间上下文（CPU）
       </Button>
-      {!enabled && <p>核验写入未启用，仅能读取已有记录。</p>}
+      <p id={`review-action-${version}`} className="action-explanation">{blocked || '配置完整；保存将进行点位归属与低位表面检查，不代表人工审核通过。'}</p>
       {message && <p role="status">{message}</p>}
       {reviews.map((r) => (
-        <div key={r.review_id}>
+        <article className="processing-result" key={r.review_id}>
           <code>{r.review_id}</code>
           <p>
             假设层高 {r.height_m} 米 · 内部 {r.counts.interior} / 边界 {r.counts.boundary} / 外部{' '}
             {r.counts.outside}
           </p>
+          <dl className="data-list"><div><dt>参考地面Z</dt><dd>{r.configuration.floor_z_m} 米</dd></div><div><dt>假设屋顶Z</dt><dd>{r.configuration.roof_z_m} 米 · 工程假设</dd></div><div><dt>人工空间审核</dt><dd>尚未记录通过</dd></div></dl>
           <p>
             起火参考 {r.ignition.point_id}；有效表面 XYZ {r.ignition.surface_position.join(', ')}
             ；候选底座 XYZ {r.ignition.root_position.join(', ')}。待人工空间审核，不可渲染。
@@ -254,7 +269,7 @@ export function SpatialReview({
           ) : (
             <p>BLEND／GLB场景构建接口尚未就绪。</p>
           )}
-        </div>
+        </article>
       ))}
     </section>
   )

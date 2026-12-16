@@ -1952,3 +1952,72 @@ main {
 }
 .uploaded-processing code, .spatial-configuration code { overflow-wrap: anywhere; }
 .spatial-configuration textarea { max-width: 100%; min-height: 8rem; }
+
+/* Shared workspace type scale and form controls. Keep media dimensions unchanged. */
+body { font-size: 14px; line-height: 1.65; }
+main { min-width: 0; }
+main h1 { font-size: 28px; line-height: 1.3; }
+main h2, main h3, main .panel-heading h2 { font-size: 18px; line-height: 1.5; }
+main .parameter-body, main .data-list, main .asset-row,
+main .field, main .field label, main .source-row,
+main .processing-toolbar, main .preview-controls, main .point-selector,
+main .slider-field > div:first-child { font-size: 14px; }
+main .panel-note, main .tiny, main .badge, main .info-note,
+main .page-heading p, main .test-submission .confirmation { font-size: 12px; line-height: 1.7; }
+main .parameter-body p + p { margin-top: 8px; }
+main .panel-heading { gap: 12px; flex-wrap: wrap; }
+main .ui-button { min-height: 40px; font-size: 14px; line-height: 1.4; white-space: normal; }
+main input:not([type='checkbox']):not([type='range']), main select, main textarea {
+  max-width: 100%; min-width: 0; font: inherit; color: var(--foreground);
+  background: #10161d; border: 1px solid #414c59; border-radius: 8px;
+  padding: 10px 12px;
+}
+main input[type='checkbox'] { width: 16px; height: 16px; flex: none; }
+main :disabled { opacity: .65; }
+.workflow-guide { margin: 0 0 24px; border: 1px solid var(--border); border-radius: 12px; background: #171d24; }
+.workflow-guide nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; gap: 8px; }
+.workflow-guide nav a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; border: 1px solid transparent; min-width: 0; }
+.workflow-guide nav a[aria-current='step'] { background: #33251e; border-color: #885335; }
+.workflow-guide nav a:hover { border-color: #657184; }
+.workflow-guide strong { font-size: 14px; }
+.workflow-guide small { display: block; font-size: 12px; color: #a8b5c4; }
+.workflow-number { border: 1px solid #657184; border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
+.workflow-context { border-top: 1px solid var(--border); padding: 10px 20px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #b5c1d0; overflow-wrap: anywhere; }
+.asset-format-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.asset-format-grid > div { padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: #12191f; }
+.asset-format-grid strong { display: block; margin-bottom: 6px; font-size: 15px; }
+.asset-format-grid p { color: #b5c1d0; font-size: 14px; }
+.upload-file-field { padding: 16px; border: 1px dashed #566273; border-radius: 8px; }
+.upload-file-field input { width: 100%; }
+.upload-file-field input::file-selector-button { padding: 8px 12px; margin-right: 12px; border: 1px solid #657184; border-radius: 6px; background: #26313e; color: #e7ebf0; font: inherit; }
+.action-explanation { font-size: 13px; color: #c4d1e1; margin-top: 12px; }
+.empty-state { padding: 16px; margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; color: #a8b5c4; font-size: 14px; }
+.file-selection { overflow-wrap: anywhere; margin-bottom: 12px; }
+.processing-steps { padding-left: 24px; margin: 16px 0; display: grid; gap: 6px; list-style: decimal; }
+.boundary-diagram { margin: 16px 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.boundary-diagram svg { width: 100%; height: 260px; }
+.boundary-diagram figcaption { font-size: 12px; color: #b5c1d0; }
+.configuration-summary, .processing-result { padding: 16px; margin: 16px 0; border: 1px solid #3a4655; border-radius: 8px; background: #12191f; }
+.processing-result code, .configuration-summary code { overflow-wrap: anywhere; }
+.processing-result > a, .processing-result p > a { color: #9cd2ff; text-decoration: underline; text-underline-offset: 3px; }
+.spatial-configuration .ui-button, .spatial-review .ui-button, .scene-build .ui-button { margin: 6px 8px 6px 0; }
+.spatial-review, .scene-build { padding: 16px; margin: 20px 0; border: 1px solid var(--border); border-radius: 10px; }
+main .spatial-review h4, main .scene-build h4 { font-size: 16px; margin: 0 0 12px; }
+.spatial-review fieldset { border: 0; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.spatial-review .confirmation, .scene-build .confirmation, .spatial-configuration .confirmation { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0; font-size: 14px; }
+.spatial-review .confirmation input, .scene-build .confirmation input, .spatial-configuration .confirmation input { margin-top: 5px; }
+.uploaded-processing > .ui-button { margin: 12px; }
+.asset-provenance { margin: 16px 0; }
+@media (max-width: 800px) {
+  .workflow-guide nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .asset-format-grid { grid-template-columns: 1fr; }
+  .spatial-review fieldset { grid-template-columns: 1fr; }
+  main .entry-card { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  main .entry-number { padding: 0; border-right: 0; }
+  main .entry-card > .ui-button { margin-left: 0; width: fit-content; }
+  main h1 { font-size: 24px; }
+}
+@media (max-width: 420px) {
+  .workflow-guide nav a { padding: 6px; gap: 6px; }
+  .workflow-guide small { font-size: 12px; }
+}

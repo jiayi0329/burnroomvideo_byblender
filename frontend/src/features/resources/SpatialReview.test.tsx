@@ -8,6 +8,20 @@ afterEach(() => {
 })
 const assetId = 'asset-' + 'a'.repeat(32),
   version = 'spatial-' + 'b'.repeat(32)
+it('不合法工程高度不能保存，合法高度摘要不冒充表面核验', () => {
+  const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
+  render(<SpatialReview assetId={assetId} version={version} enabled />)
+  fireEvent.change(screen.getByLabelText('参考地面Z'), { target: { value: '1' } })
+  fireEvent.change(screen.getByLabelText('假设屋顶Z'), { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('checkbox'))
+  expect(screen.getByText(/假设净高须为0.2—20米/, { selector: '.configuration-summary p' })).toBeTruthy()
+  expect((screen.getByRole('button', { name: '核验并保存空间上下文（CPU）' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('参考地面Z'), { target: { value: '-1.3' } })
+  fireEvent.change(screen.getByLabelText('假设屋顶Z'), { target: { value: '1.85' } })
+  expect(screen.getByText(/假设净高：3.150 米/)).toBeTruthy()
+  expect(screen.getByText('尚未选择本资产起火参考点。')).toBeTruthy()
+  expect(fetcher).not.toHaveBeenCalled()
+})
 const savedReview = {
   review_id: 'review-' + 'c'.repeat(32),
   height_m: 2,

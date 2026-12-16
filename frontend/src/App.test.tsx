@@ -15,6 +15,16 @@ function open(path = '/scenes') {
   )
 }
 describe('中文前端业务骨架', () => {
+  it('流程导航标明当前步骤，历史空间不伪造自动高度结果', () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    open('/processing')
+    const workflow = screen.getByRole('navigation', { name: '业务步骤' })
+    expect(workflow.querySelector('[aria-current="step"]')?.textContent).toContain('空间配置与处理')
+    expect(screen.getByText('未提供核验结果')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '选择扫描资产进行处理' }).getAttribute('href')).toBe('/scenes#model-import')
+    expect(fetcher).not.toHaveBeenCalled()
+  })
   it('四页导航完整且不触发真实请求', () => {
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)

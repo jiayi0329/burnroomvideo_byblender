@@ -29,11 +29,13 @@ export function ModelAssetLibrary() {
     [deleting, setDeleting] = useState(false)
   const configured = useResources().modelAssetsConfigured === true
   const [incompleteAssets, setIncompleteAssets] = useState<string[]>([])
+  const [readState, setReadState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const lock = useRef(false),
     lastAsset = useRef<string | undefined>(undefined)
   const current = assets.find((a) => a.asset_id === selected)
   async function refresh(clearError = true) {
     if (clearError) setError(undefined)
+    setReadState('loading')
     try {
       const [o, list] = await Promise.all([
         assetRequest<AssetOptions>('/api/model-assets/options'),
@@ -43,10 +45,12 @@ export function ModelAssetLibrary() {
       ])
       setOptions(o)
       setAssets(list.assets.map(modelAsset))
+      setReadState('ready')
       setIncompleteAssets(
         (list.incomplete_asset_ids ?? []).filter((id) => /^asset-[a-f0-9]{32}$/.test(id)),
       )
     } catch (e) {
+      setReadState('error')
       setError(
         e instanceof AssetRequestError
           ? e
@@ -64,7 +68,7 @@ export function ModelAssetLibrary() {
     }
   }, [configured])
   async function upload() {
-    if (!file || lock.current || !options?.upload_enabled) return
+    if (!file || lock.current || readState !== 'ready' || !options?.upload_enabled) return
     const kind = file.name.toLowerCase().endsWith('.glb')
       ? 'preview_glb'
       : file.name.toLowerCase().endsWith('.zip')
@@ -140,7 +144,7 @@ export function ModelAssetLibrary() {
     }
   }
   async function remove() {
-    if (!current || lock.current || !options?.delete_enabled || !deleting) return
+    if (!current || lock.current || readState !== 'ready' || !options?.delete_enabled || !deleting) return
     lock.current = true
     setBusy(true)
     try {
@@ -179,28 +183,39 @@ export function ModelAssetLibrary() {
             发现未完成的资产登记，请按编号核对；本页不会自动补写：{incompleteAssets.join('，')}
           </p>
         )}
-        <p>
-          扫描ZIP：OBJ、MTL、纹理和points.json；校验后待空间配置。GLB：仅供预览，不开放裁切和火灾渲染。
-        </p>
+        <div className="asset-format-grid">
+          <div><strong>扫描ZIP · 正式处理输入</strong><p>包含OBJ、MTL、纹理和points.json。校验后独立配置空间，再生成房间模型。</p></div>
+          <div><strong>GLB · 仅供预览</strong><p>可用于资产预览和基础管理，不开放裁切和火灾渲染。</p></div>
+        </div>
         <p className="tiny muted">
           上传文件和SHA独立保存，暂不加入已核验的房间来源；不会改写Room8或历史成果。
         </p>
-        <label className="field">
+        <label className="field upload-file-field">
           选择扫描ZIP或GLB
           <input
             type="file"
             accept=".zip,.glb"
-            disabled={busy || !options?.upload_enabled}
+            disabled={busy || readState !== 'ready' || !options?.upload_enabled}
+            aria-describedby="asset-upload-status"
             onChange={(e) => {
               setFile(e.target.files?.[0])
               setMessage('')
             }}
           />
         </label>
-        <Button disabled={busy || !file || !options?.upload_enabled} onClick={() => void upload()}>
+        {file && <p className="file-selection">已选择：{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MiB</p>}
+        <Button aria-describedby="asset-upload-status" disabled={busy || readState !== 'ready' || !file || !options?.upload_enabled} onClick={() => void upload()}>
           {busy ? '正在执行资产操作…' : '上传并校验模型'}
         </Button>
-        {!options?.upload_enabled && <p role="status">上传接口未部署、未连接或写入开关未开启。</p>}
+        <p id="asset-upload-status" className="action-explanation" role="status">
+          {!configured ? '资产服务尚未连接。请先检查页面顶部连接状态。'
+            : readState === 'error' ? '资产能力读取失败。请刷新上传资产，具体原因见下方错误。'
+              : readState === 'loading' || readState === 'idle' ? '正在读取资产接口与操作权限…'
+                : !options?.upload_enabled ? '资产接口已连接；当前上传窗口关闭，仅可查询已有资产。'
+                  : !file ? '下一步：选择扫描ZIP或GLB文件，再上传并校验。'
+                    : '文件已选择，可上传并校验；成功后将生成独立资产编号。'}
+        </p>
+        {readState === 'ready' && assets.length === 0 && <p className="empty-state">尚无上传资产。历史Room8位于上方已登记房间列表，不属于新上传资产。</p>}
         {message && <p role="status">{message}</p>}
         {error && (
           <p role="alert">
@@ -302,14 +317,14 @@ export function ModelAssetLibrary() {
               <input
                 type="checkbox"
                 checked={deleting}
-                disabled={busy || !options?.delete_enabled}
+                disabled={busy || readState !== 'ready' || !options?.delete_enabled}
                 onChange={(e) => setDeleting(e.target.checked)}
               />
               确认移除该上传资产登记，停止其预览（原文件暂保留）
             </label>
             <Button
               variant="outline"
-              disabled={busy || !options?.delete_enabled || !deleting}
+              disabled={busy || readState !== 'ready' || !options?.delete_enabled || !deleting}
               onClick={() => void remove()}
             >
               移除上传资产

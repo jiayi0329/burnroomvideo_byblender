@@ -3,6 +3,9 @@ import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
 import { SpatialReview } from './SpatialReview'
 import type { BuildCapability } from './SceneBuild'
+import { boundaryInput } from './spatialInput'
+import { BoundaryDiagram } from './BoundaryDiagram'
+import { recorder } from '@/lib/telemetry/operations'
 const DerivedPreview = lazy(() => import('./ScanObjPreview'))
 export function SpatialConfiguration({
   assetId,
@@ -22,6 +25,9 @@ export function SpatialConfiguration({
       obj_path?: string
       mtl_path?: string
       outputs: { path: string; sha256: string }[]
+      polygon?: number[][]
+      configuration_sha256?: string
+      created_at?: string
     }[]
   >([])
   const [text, setText] = useState(''),
@@ -30,6 +36,23 @@ export function SpatialConfiguration({
     [message, setMessage] = useState('')
   const key = useRef<string | undefined>(undefined)
   const [previewVersion, setPreviewVersion] = useState<string>()
+  const boundary = boundaryInput(text)
+  const blocked = busy ? '正在执行当前操作，请等待结果。'
+    : !processingEnabled ? '空间处理窗口关闭；可编辑本地草图和查询已有版本，不会提交CPU操作。'
+      : boundary.error ?? (!confirmed ? '请确认本资产坐标和单位后再预检或保存。' : '')
+  function restoreDraft() {
+    recorder.record('draft_change', () => {
+      try {
+        const pending = JSON.parse(localStorage.getItem('burnscape.spatial.pending.' + assetId) ?? 'null')
+        if (!pending) { setMessage('本浏览器没有该资产的待核对边界草稿。'); return }
+        const body = JSON.parse(pending.body)
+        const restored = JSON.stringify(body.polygon)
+        if (body.coordinate_basis !== 'raw_obj_xy' || body.units !== 'metres' || !boundaryInput(restored).polygon) throw Error('invalid')
+        setText(restored); setConfirmed(false)
+        setMessage('已恢复原待核对边界，原键保留；请查询已有版本后核对，不会自动保存。')
+      } catch { setMessage('待核对边界记录无效，请保留现场排查，不自动删除或重发。') }
+    })
+  }
   const refreshVersions = useCallback(async () => {
     try {
       const result = await assetRequest<{ versions: typeof versions }>(
@@ -51,11 +74,11 @@ export function SpatialConfiguration({
     }
   }, [refreshVersions])
   async function save() {
-    if (busy || !confirmed || !processingEnabled) return
+    if (busy || !confirmed || !processingEnabled || !boundary.polygon) return
     setBusy(true)
     try {
       const payload = JSON.stringify({
-        polygon: JSON.parse(text),
+        polygon: boundary.polygon,
         coordinate_basis: 'raw_obj_xy',
         units: 'metres',
         confirmed,
@@ -94,11 +117,11 @@ export function SpatialConfiguration({
     }
   }
   async function check() {
-    if (!processingEnabled) return
+    if (busy || !confirmed || !processingEnabled || !boundary.polygon) return
     setBusy(true)
     setMessage('')
     try {
-      const polygon = JSON.parse(text)
+      const polygon = boundary.polygon
       const result = await assetRequest<{
         triangle_count: number
         retained_source_face_count: number
@@ -133,19 +156,25 @@ export function SpatialConfiguration({
       </div>
       <div className="parameter-body">
         <p>请填写该模型自己的原始OBJ XY边界。没有默认坐标、默认层高或默认起火点。</p>
+        <ol className="processing-steps"><li>输入边界，检查本地草图</li><li>确认单位并执行CPU预检</li><li>保存版本，核验高度和落点</li><li>按指定核验记录构建BLEND／GLB</li></ol>
+        <p className="tiny">按顺时针或逆时针输入3—64个顶点；首尾自动闭合。边界草图仅检查输入几何，真实裁切仍由后端执行。</p>
         <label className="field">
           房间边界JSON
           <textarea
             aria-label="新资产边界JSON"
             value={text}
             disabled={busy}
+            aria-invalid={Boolean(text && boundary.error)}
+            aria-describedby="boundary-feedback"
             onChange={(e) => {
-              setText(e.target.value)
+              recorder.record('draft_change', () => setText(e.target.value))
               setConfirmed(false)
               setMessage('')
             }}
           />
         </label>
+        <p id="boundary-feedback" className="action-explanation">{boundary.error ?? `${boundary.polygon!.length}个顶点 · XY投影面积 ${boundary.area!.toFixed(3)} 平方米（非实际可燃面积）`}</p>
+        {boundary.polygon && <BoundaryDiagram polygon={boundary.polygon} />}
         <label className="confirmation">
           <input
             type="checkbox"
@@ -157,14 +186,16 @@ export function SpatialConfiguration({
         </label>
         <Button
           variant="outline"
-          disabled={busy || !confirmed || !text || !processingEnabled}
+          disabled={Boolean(blocked)}
+          aria-describedby="spatial-action-reason"
           onClick={() => void check()}
         >
           校验边界并预检裁切（CPU）
         </Button>
         <Button
           variant="outline"
-          disabled={busy || !confirmed || !text || !processingEnabled}
+          disabled={Boolean(blocked)}
+          aria-describedby="spatial-action-reason"
           onClick={() => void save()}
         >
           保存新空间版本并生成派生OBJ（CPU）
@@ -172,11 +203,18 @@ export function SpatialConfiguration({
         <Button variant="outline" disabled={busy} onClick={() => void refreshVersions()}>
           重新查询空间版本
         </Button>
-        {!processingEnabled && <p role="status">CPU处理入口未启用，仅可查询已有版本。</p>}
+        <Button variant="outline" disabled={busy} onClick={restoreDraft}>恢复待核对边界草稿</Button>
+        <p id="spatial-action-reason" className="action-explanation" role="status">{blocked || '可先预检；保存会生成新的配置版本和派生OBJ，不覆盖原始扫描。'}</p>
+        <h4>已保存空间版本（{versions.length}）</h4>
+        {!versions.length && <p className="empty-state">尚无已读取的空间版本。可先填写边界；保存需等待处理窗口开放。</p>}
         {versions.map((v) => (
-          <div key={v.version}>
+          <article className="processing-result" key={v.version}>
             <code>{v.version}</code>
+            {v.created_at && <p className="tiny">保存时间：{v.created_at}</p>}
             <p>派生三角形：{v.triangle_count} · 待空间审核 · 不可渲染</p>
+            {v.polygon && boundaryInput(JSON.stringify(v.polygon)).polygon && <Button variant="outline" disabled={busy} onClick={() => recorder.record('draft_change', () => {
+              setText(JSON.stringify(v.polygon)); setConfirmed(false); setMessage('已载入此版本边界作为本地草稿，未保存或覆盖任何版本。')
+            })}>载入此版本边界作为草稿</Button>}
             {contextAvailable ? (
               <SpatialReview
                 assetId={assetId}
@@ -213,7 +251,7 @@ export function SpatialConfiguration({
             >
               下载处理报告
             </a>
-            {v.outputs.map((f) => (
+            <details><summary>派生文件与SHA（{v.outputs.length}）</summary>{v.outputs.map((f) => (
               <p key={f.path}>
                 <a
                   href={`/api/model-assets/${assetId}/spatial-versions/${v.version}/files/${f.path.split('/').map(encodeURIComponent).join('/')}`}
@@ -223,8 +261,8 @@ export function SpatialConfiguration({
                 </a>
                 <code>{f.sha256}</code>
               </p>
-            ))}
-          </div>
+            ))}</details>
+          </article>
         ))}
         {message && <p role="status">{message}</p>}
       </div>

@@ -23,10 +23,7 @@ export function RoomProcessingPage() {
         title="房间处理工作台"
         description="从全屋扫描提取独立空间，保留几何、材质与核验证据。"
       >
-        <Button disabled>
-          <Scissors size={15} />
-          发起房间裁切 · 待接入
-        </Button>
+        <Button asChild variant="outline"><Link to="/scenes#model-import"><Scissors size={15} />选择扫描资产进行处理</Link></Button>
       </PageHeading>
       <div className="processing-layout">
         <section className="panel">
@@ -66,18 +63,16 @@ export function RoomProcessingPage() {
             <div className="panel-heading">
               <h2>
                 <Ruler size={17} />
-                高度与空间判定
+                高度与空间信息
               </h2>
             </div>
             <dl className="data-list">
-              {['地板候选高度', '顶面候选高度', '净高 / 置信度', '人工核验结论'].map((x) => (
-                <div key={x}>
-                  <dt>{x}</dt>
-                  <dd>待接入</dd>
-                </div>
-              ))}
+              <div><dt>空间边界与点位</dt><dd>{r.spatialEnabled ? '由左侧真实空间摘要提供' : '空间摘要尚未启用'}</dd></div>
+              <div><dt>自动地板 / 顶面识别</dt><dd>尚未实现</dd></div>
+              <div><dt>实测净高 / 置信度</dt><dd>未提供核验结果</dd></div>
+              <div><dt>新扫描空间配置</dt><dd><Link to="/scenes#model-import">先选择独立上传的扫描资产</Link></dd></div>
             </dl>
-            <p className="panel-note">自动高度判定尚未实现，不将工程近似值当作自动检测结果。</p>
+            <p className="panel-note">此页展示历史房间证据。自动高度判定尚未实现，工程屋顶假设不代表实测层高；新资产需独立配置。</p>
           </section>
           <section className="panel">
             <div className="panel-heading">

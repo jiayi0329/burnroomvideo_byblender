@@ -323,7 +323,7 @@ test('真实Room8 GLB、点位、检查图与当前可用成果只读验收', as
       .digest('hex'),
   ).toBe(glb.sha256)
   await page.goto('/simulation')
-  await expect(page.getByText('真实服务已连接 · 只读', { exact: false })).toBeVisible({
+  await expect(page.getByText('真实服务已连接 · 渲染提交关闭', { exact: false })).toBeVisible({
     timeout: 20000,
   })
   await expect(page.getByText(/个点位在模型包围盒内/)).toBeVisible({ timeout: 30000 })

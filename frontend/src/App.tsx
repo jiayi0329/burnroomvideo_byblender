@@ -16,6 +16,7 @@ import { recorder } from '@/lib/telemetry/operations'
 import { ResourceProvider } from '@/features/resources/ResourceProvider'
 import { useResources } from '@/features/resources/context'
 import { Button } from '@/components/ui/button'
+import { WorkflowGuide } from '@/components/WorkflowGuide'
 
 const navigation = [
   { to: '/scenes', title: '场景资源库', subtitle: '数据与资产', icon: Layers3, number: '01' },
@@ -120,6 +121,7 @@ export function AppShell() {
           </div>
         </header>
         <main>
+          <WorkflowGuide />
           {resources.status === 'error' && (
             <div className="connection-notice" role="alert">
               <strong>{resources.error ?? '服务读取失败'}</strong>

@@ -81,8 +81,14 @@ export function SceneBuild({
   const [message, setMessage] = useState(''),
     [polling, setPolling] = useState(false),
     [preview, setPreview] = useState(false)
+  const [queried, setQueried] = useState(false)
   const active = Boolean(job && ['created', 'preparing'].includes(job.state))
   const jobId = job?.job_id
+  const blocked = busy ? '正在查询或提交，请等待当前操作结束。'
+    : active ? '已有活动CPU构建，请查询原任务，不重复提交。'
+      : !capability.submission_enabled ? 'CPU构建窗口关闭；可以查询、预览和下载已有成果。'
+        : mode === 'static_scan' && !unitsConfirmed ? '请先确认扫描单位为米，原始坐标不会自动缩放。'
+          : !confirmed ? '请勾选本次独立构建确认。' : ''
   function failure(e: unknown) {
     setMessage(
       e instanceof AssetRequestError
@@ -122,6 +128,7 @@ export function SceneBuild({
       )
       const pending = JSON.parse(localStorage.getItem(slot) ?? 'null')
       setJob(matching.find((j) => j.job_id === pending?.job_id) ?? matching[0])
+      setQueried(true)
       setPolling(true)
       setMessage(matching.length ? '已读取后端实际CPU构建任务。' : '当前核验记录尚无CPU构建任务。')
     } catch (e) {
@@ -133,8 +140,7 @@ export function SceneBuild({
     }
   }
   async function submit() {
-    if (!confirmed || busy || !capability.submission_enabled) return
-    if (mode === 'static_scan' && !unitsConfirmed) return
+    if (blocked) return
     setBusy(true)
     setPreview(false)
     try {
@@ -195,7 +201,7 @@ export function SceneBuild({
           预算：最多{budget.threads}线程、{Math.round(budget.memory_limit_bytes / 1024 ** 3)}
           GiB地址空间、{budget.timeout_seconds}秒、
           {Math.round(budget.output_limit_bytes / 1024 ** 3)}
-          GiB任务目录。实际效果尚待Blender构建验收。
+          GiB任务目录。本资产结果以下方实际构建报告为准。
         </p>
       )}
       <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
@@ -215,30 +221,26 @@ export function SceneBuild({
       <Button
         variant="outline"
         disabled={
-          busy ||
-          !confirmed ||
-          Boolean(active) ||
-          !capability.submission_enabled ||
-          (mode === 'static_scan' && !unitsConfirmed)
+          Boolean(blocked)
         }
+        aria-describedby={`build-action-${assetId}-${reviewId || 'static'}`}
         onClick={() => void submit()}
       >
         确认并提交CPU场景构建
       </Button>
-      {!capability.submission_enabled && (
-        <p>CPU构建提交窗口未启用或监督器未就绪；仅可查询已有任务。</p>
-      )}
+      <p className="action-explanation" id={`build-action-${assetId}-${reviewId || 'static'}`}>{blocked || '即将提交独立CPU任务，源资产与历史成果不会被覆盖；不生成火灾视频。'}</p>
+      {!job && <p className="empty-state">{queried ? '已查询：当前输入尚无匹配构建任务。没有新建任务。' : '尚未读取当前输入对应的构建任务。先点击“查询CPU构建任务”，可恢复已有成果而不新建任务。'}</p>}
       {message && <p role="status">{message}</p>}
       {job && (
-        <div>
+        <div className="processing-result">
           <p>
             任务 <code>{job.job_id}</code> · {states[job.state] ?? '未知状态，请核查'} ·{' '}
             {phases[job.phase ?? ''] ?? job.phase}
           </p>
           {job.elapsed_seconds !== undefined && <p>实际耗时 {job.elapsed_seconds.toFixed(2)} 秒</p>}
-          <p>
+          <details><summary>任务追踪信息</summary><p>
             追踪 {job.trace_id ?? '未提供'}；请求 {job.request_id ?? '未提供'}
-          </p>
+          </p></details>
           {job.error_code && (
             <p role="alert">
               {errors[job.error_code] ?? '构建失败，请检查任务报告与私有日志。'}（{job.error_code}）
@@ -255,7 +257,7 @@ export function SceneBuild({
                   <a href={`${base}/${job.job_id}/files/${output.file}`} download>
                     {output.file}
                   </a>{' '}
-                  · {output.size_bytes}字节 · <code>{output.sha256}</code>
+                  · {(output.size_bytes / 1024 / 1024).toFixed(2)} MiB <span className="tiny">SHA：</span><code>{output.sha256}</code>
                 </p>
               ))}
               <p>
