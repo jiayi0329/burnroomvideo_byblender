@@ -99,6 +99,16 @@ ZIP仅封装此前用户选定的真实扫描OBJ/MTL/纹理/点位四份只读�
 下一步由用户在自己终端执行固定SHA只读预检（密码仅在终端输入），回传JSON后补齐实际运行绑定、窗口执行器与浏览器作用范围，离线检查通过再提交一次完整生产窗口审核。此次不修改数据库/MinIO、生产源码、原扫描、V1/R3/V07/V15，不部署、不运行Blender构建、不提交Git。
 # 2026-12-17 第四批部分完成及只读恢复
 
+## 最新结果：分段技术收尾完成
+
+用户批准后首次删除执行成功：回执`release/out/model-asset-delete-review/review-ff89b24f0a13436b9ee4f25979c93221/execution-review-a7838a28b730460da5af69b83a3e2d24/execution-449dd09e454a48be8c82f6594093d76c/receipt.json`，SHA `0bcfa468496d99e70e3fc1c76ccf6e0ed83e27b8c5c24ce08412196505261b58`。单次DELETE HTTP 200，请求ID `2e1c0e83fe0c4e9d934b73d30cc3b8ba`，trace `asset-delete-fd6eaeaec8fc47c0a3c2b40dc163116b`；delete_verified/closed_verified/original_bytes_retained均true。实际运行Compose最后为`model-asset-window-81456c0ae8d5480a9133169ac1922532/close.yml`。虽沿用远端回执文件名window-open-receipt.json，其内容closed_verified及实际close.yml说明组合流程最终已关闭，不能仅凭文件名判断窗口开启。
+
+原GLB字节、扫描登记、CPU任务及其BLEND/GLB实际SHA保留，原V1/V15的GET/HEAD/Range通过。无新上传、CPU构建、GPU渲染或数据库操作。随后重复执行同命令被Original deletion already requested保护在SSH前阻止，不代表首次失败，不得删除原标记或更换计划重跑。总结保存在同计划目录`closeout-summary.json`。
+
+第四批技术功能经分段核验完成：上传/处理/构建、原任务只读浏览器预览下载及刷新、后端登记删除与安全关闭。人工视觉审核尚未记录；单次九操作浏览器验收没有整体通过，浏览器“移除上传资产”按钮没有真实点击成功证据。后续可补这一交互验证，但不应重新导入或删除现有扫描资产来制造通过记录。
+
+本次服务器只读核验已通过：`inspect-d77b5a8d0ff94aefb1c954d62ef2f907/receipt.json`，SHA `07d5aba13763762b202a69e8366e695e18bf555fa397e5c01b8fd3907da1bec8`，无阻塞，实际12份Compose、原锁、关闭门禁、资产字节和保留CPU成果核验成功，历史V1/V15 HTTP 200及Range 206。已生成执行计划`release/out/model-asset-delete-review/review-ff89b24f0a13436b9ee4f25979c93221/execution-review-a7838a28b730460da5af69b83a3e2d24/plan.json`，SHA `42ad524c834b4a0fbd09dc5fa240a3b238a48b6c30932078b08fccdeb42e19ba`；同目录FINAL_REVIEW.md列明API短暂中断、仅删除单个预览登记、保留原字节、关窗和失败收口。26项离线测试再次通过，尚未执行删除或环境重建，等待最终明确批准。
+
 删除专用执行器与只读核验已开发：`model_asset_delete.py`提供inspect-runtime、prepare-execution、execute-approved-delete三个互斥入口，执行要求计划SHA和submissions-paused；仅准备/只读默认不会删除。`model_asset_delete_payload.py`复用维护中的窗口、Compose、挂载、原锁、源文件、活动CPU/GPU任务、旧V1/V15只读检查。实时核验要求精确匹配现有12份Compose和全部关闭开关，并校验原GLB字节SHA、扫描登记及CPU两份产物实际SHA；最终计划还需绑定本次只读回执。
 
 执行阶段仅开放删除开关，原本地glb_delete标记独占写入，远端独立目录另记一次请求，然后仅一次DELETE；核验deleted登记且原字节保留、扫描资产和CPU成果不变，再关闭全部开关。任何失败不重发DELETE；仅当原运行身份和空闲检查通过时关闭，出现新任务或陌生身份需人工处理。它是后端DELETE收尾执行器，不冒充浏览器“移除”按钮已验收，也不把原九操作批次改成整体通过。

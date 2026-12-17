@@ -12,6 +12,7 @@
     "acceptance-tests/model-asset-window.spec.ts",
     "vite.asset-recovery.config.ts",
     "playwright.asset-recovery.config.ts",
+    "playwright.workspace-readonly.config.ts",
     "acceptance-tests/model-asset-recovery.spec.ts"
   ]
 }
