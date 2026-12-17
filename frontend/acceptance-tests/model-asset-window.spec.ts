@@ -89,6 +89,7 @@ test('获批有限真实资产窗口：两份输入、单次空间处理与CPU�
   expect(contextResponse.render_enabled).toBe(false)
   const cpuPanel = reviewPanel.locator('.scene-build')
   await cpuPanel.getByRole('button', { name: '查询CPU构建任务' }).click()
+  await expect(cpuPanel.getByText('当前核验记录尚无CPU构建任务。', { exact: true })).toBeVisible()
   const existing = await (await request.get(`${base}/scene-builds`)).json()
   expect(existing.jobs).toHaveLength(0)
   await page.evaluate(({ slot, key, body }) => {
@@ -96,8 +97,19 @@ test('获批有限真实资产窗口：两份输入、单次空间处理与CPU�
     localStorage.setItem(slot, JSON.stringify({ key, body }))
   }, { slot: `burnscape.scene.build.${ids.scan}.${ids.spatial}.${ids.review}`, key: scope.keys.build, body: JSON.stringify({ version: ids.spatial, review_id: ids.review, confirmed: true }) })
   await cpuPanel.getByRole('checkbox', { name: /确认仅为此空间版本/ }).check()
+  // Observe the single submission itself; a transient UI message is not a task receipt.
+  const submittedResponse = page.waitForResponse(r =>
+    new URL(r.url()).pathname === `${base}/scene-builds` && r.request().method() === 'POST')
   await cpuPanel.getByRole('button', { name: '确认并提交CPU场景构建' }).click()
-  await expect(cpuPanel.getByText('CPU构建请求已受理；这不是火灾渲染任务。')).toBeVisible({ timeout: 30000 })
+  const submitted = await submittedResponse
+  expect(submitted.ok()).toBe(true)
+  const submittedJob = await submitted.json()
+  expect(submittedJob.job_id).toBe(ids.build)
+  await writeFile(test.info().outputPath('cpu-submission-receipt.json'), JSON.stringify({
+    job_id: submittedJob.job_id, status: submitted.status(),
+    trace_id: submitted.headers()['x-trace-id'], request_id: submitted.headers()['x-request-id'],
+    automatic_retry: false,
+  }, null, 2))
   const deadline = Date.now() + 650000
   let complete = false
   while (Date.now() < deadline) {

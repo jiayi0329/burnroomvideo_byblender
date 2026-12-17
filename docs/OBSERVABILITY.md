@@ -1,5 +1,9 @@
 # 操作日志与执行追踪
 
+2026-12-17删除专用执行器：复用`model.asset.delete`的readonly_inspection、prepare_execution_review与approved_single_delete_and_reclose阶段JSONL。远端沿用窗口阶段时间/结果/耗时与HTTP关联编号，DELETE只记录固定操作和请求上下文，不记录文件正文或旧上传键。真实只读核验、计划、执行回执和未知结果各自保留；单次标记不删除，响应不明也不重试。当前离线测试通过，未执行远端删除。
+
+2026-12-17单个测试GLB登记删除审核准备：复用operation_logging的`model.asset.delete_review/prepare_only`，本地JSONL记录trace、阶段、结果和耗时，不记录旧上传原键。6项离线回归含成功/失败事件；工具仅生成审核草案，不发SSH、DELETE或环境切换，不宣称真实删除日志已验收。
+
 2026-12-15 CPU构建：复用model.build的submit_cpu_build/read_task/list_tasks/read_report/run_cpu_build及输入核查、Blender子进程、输出复核阶段，子进程继承trace/request/job上下文。代理新增frontend.scene_build并持久记录请求结果/耗时；私有launcher/blender日志保留，报告记录实际资源及SHA。测试验证成功/失败关联ID与原键/请求正文不入公共日志，未宣称真实构建/生产日志已验收，见[说明](MODEL_SCENE_BUILD.md)。
 
 2026-12-15空间上下文续批：沿用model.spatial增加read_uploaded_points/check_height_points_and_ignition/save_context_review/list_context_reviews/read_context_review阶段，真实上下文与耗时写入日志及报告；不记录点位/配置正文或原键。回归覆盖成功/失败关联ID，未进行生产日志验收，见[说明](MODEL_SPATIAL_CONTEXT.md)。

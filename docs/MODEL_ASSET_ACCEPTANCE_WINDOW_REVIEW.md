@@ -97,3 +97,27 @@ ZIP仅封装此前用户选定的真实扫描OBJ/MTL/纹理/点位四份只读�
 本地prepare、输入SHA复核成功；28项相关工具测试通过，其中5项为新增确定性ZIP、输入变化阻断、审核SHA阻断SSH、只读载荷与操作日志测试。测试使用独立合成文件，不依赖私有资产。实际资产封装是另外一次明确的本地prepare结果。未运行远端预检，runtime_bound与execution_approved均为false。
 
 下一步由用户在自己终端执行固定SHA只读预检（密码仅在终端输入），回传JSON后补齐实际运行绑定、窗口执行器与浏览器作用范围，离线检查通过再提交一次完整生产窗口审核。此次不修改数据库/MinIO、生产源码、原扫描、V1/R3/V07/V15，不部署、不运行Blender构建、不提交Git。
+# 2026-12-17 第四批部分完成及只读恢复
+
+删除专用执行器与只读核验已开发：`model_asset_delete.py`提供inspect-runtime、prepare-execution、execute-approved-delete三个互斥入口，执行要求计划SHA和submissions-paused；仅准备/只读默认不会删除。`model_asset_delete_payload.py`复用维护中的窗口、Compose、挂载、原锁、源文件、活动CPU/GPU任务、旧V1/V15只读检查。实时核验要求精确匹配现有12份Compose和全部关闭开关，并校验原GLB字节SHA、扫描登记及CPU两份产物实际SHA；最终计划还需绑定本次只读回执。
+
+执行阶段仅开放删除开关，原本地glb_delete标记独占写入，远端独立目录另记一次请求，然后仅一次DELETE；核验deleted登记且原字节保留、扫描资产和CPU成果不变，再关闭全部开关。任何失败不重发DELETE；仅当原运行身份和空闲检查通过时关闭，出现新任务或陌生身份需人工处理。它是后端DELETE收尾执行器，不冒充浏览器“移除”按钮已验收，也不把原九操作批次改成整体通过。
+
+26项相关离线测试通过，含两个完整拼装载荷的兼容性/依赖检查、单次删除成功、超时后不重试且收口、活动任务和陌生身份阻止自动收口，以及此前审核/窗口回归。当前仅本地构建工具和核验材料：尚无新SSH回执、最终执行计划或DELETE执行，不开启窗口。下一步运行固定审核SHA的inspect-runtime，将JSON发回后再生成最终计划。
+
+删除专用收尾草案已准备：`tools/integration/model_asset_delete_review.py`仅本地生成材料，无SSH或DELETE执行能力。绑定原批准计划SHA、原三份材料、已关闭回执与精确运行身份、8个原操作标记及原GLB ID/类型/SHA；发现旧删除尝试、来源变化或开放开关即停止。开窗覆盖只允许MODEL_ASSET_DELETE_ENABLED=1，其他已知门禁全部为0；关闭覆盖全部为0。6项离线测试覆盖成功/失败日志、旧删除尝试、换资产、材料变化、开放门禁和运行身份变化。草案`release/out/model-asset-delete-review/review-ff89b24f0a13436b9ee4f25979c93221/review.json`，SHA `0cf6fa3fe76cd4952fd76c4275c32feab895a40ed8b23fc5d98ecc1091d39c48`。`execution_ready=false`：尚需新只读运行核验与专用执行器/失败关闭测试；不是最终执行批准材料，不应按旧窗口命令执行。
+
+收尾只读检查：原预览GLB `asset-18dcbaec96ad4ac5a22e70768cd7bfa4` 仍为preview_only，SHA与批准输入一致；上传、删除和CPU提交均关闭，原账本8项，无删除尝试。GLB请求scene-builds得到scan_asset_required，符合预览类型限制，不应将失败响应转换成空任务列表。证据保存在`release/out/model-asset-readonly-recovery/closeout/`；剩余删除必须单独收尾，不能重跑旧批次、清除旧标记或重新生成资产。
+
+本轮窗口成功开启并安全关闭；浏览器完成扫描ZIP、预览GLB上传及空间预检、版本保存、上下文核验。CPU POST由持久操作日志确认受理，但验收脚本等待瞬时提示文字超时，整批不得标记通过，也不得重跑或删除单次执行标记。
+
+随后只读GET确认原任务 `build-7a7a91d09374a5ebf277d42c6d89391d` 已处于 `awaiting_visual_review`，`technical_complete=true`、无错误码，耗时约1.29秒。报告复核1601三角面、UV/材质保留、贴图已打包、BLEND重开一致及GLB自包含；GPU使用与渲染帧数均为零。原始transmission=1仍保留，浏览器扫描显示修正与原文件保持分离。本地只读证据在 `release/out/model-asset-acceptance/readonly-cpu-recovery-20261217/`。
+
+验收脚本新增等待查询完成后再提交，并以唯一POST响应及原job_id核对受理，保存脱敏提交回执，避免仅依赖瞬时提示。尚不能据此断言页面提示消失的具体原因。未重新执行真实写入批次。
+
+后续只读续验已完成：独立5184页面复用原资产与原CPU任务，真实浏览器1项测试通过；派生GLB加载并启用视角复位，BLEND/GLB下载大小和SHA符合原报告，下载报告内容一致，页面刷新后可查询恢复原任务。页面写请求计数为零。新工具在代理前拦截全部非GET/HEAD API请求，未开启写入窗口，未重跑构建。读请求复用现有资产代理的持久操作日志，浏览器回执记录请求关联ID。
+
+证据在 `release/out/model-asset-readonly-recovery/browser/`，包含 `derived-model.png`、报告、BLEND/GLB及 `readonly-receipt.json`。截图确实显示带纹理的局部扫描裁切模型；这是2×2米测试ROI，不是完整Room8，也不代表空间边界合理性或人工视觉审核已通过。新GLB登记删除仍未执行；第四批分段技术链路已核对，但原九操作整批验收仍未完整通过。
+
+本地验证：只读真实浏览器测试1项通过、验收TypeScript检查通过、Lint通过。新增独立入口 `playwright.asset-recovery.config.ts`、`vite.asset-recovery.config.ts` 和 `model-asset-recovery.spec.ts`；运行命令 `npx playwright test --config playwright.asset-recovery.config.ts`。默认测试集不自动执行远端验收。
+
