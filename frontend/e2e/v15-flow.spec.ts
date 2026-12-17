@@ -17,7 +17,7 @@ test('V15离线闭环：独立开关、固定确认、任务恢复、真实字�
     invalid = false,
     reportOffline = false,
     posts = 0
-  const errors: string[] = []
+  const errors: string[] = [], mediaRequests: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const job = () => ({
     job_id: id,
@@ -148,8 +148,10 @@ test('V15离线闭环：独立开关、固定确认、任务恢复、真实字�
         },
       })
     }
-    if (url.pathname.endsWith('/video'))
+    if (url.pathname.endsWith('/video')) {
+      mediaRequests.push(url.pathname + url.search)
       return route.fulfill({ status: 503, json: { code: 'no_media_in_offline_fixture' } })
+    }
     expect(url.pathname).toBe(`/api/room-jobs/${id}`)
     return route.fulfill({ json: job() })
   })
@@ -173,7 +175,11 @@ test('V15离线闭环：独立开关、固定确认、任务恢复、真实字�
   await page.getByRole('button', { name: '重新读取任务' }).click()
   await page.getByRole('button', { name: '重新读取报告' }).click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('value', '432')
-  await expect(page.getByRole('link', { name: '下载已有视频' })).toHaveAttribute('href', media)
+  await expect(page.getByRole('link', { name: '下载任务运行报告' })).toBeVisible()
+  await expect(page.getByText('视频读取失败', { exact: true })).toBeVisible()
+  expect(mediaRequests).toContain(media)
+  await expect(page.getByRole('link', { name: '下载已有视频' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '重新获取视频' })).toBeVisible()
   await expect(page.getByText('技术完成不等于人工认可', { exact: false })).toBeVisible()
   await page.getByText('分项检查、追踪与阶段记录', { exact: true }).click()
   await expect(page.getByText('原提交 trace_id：', { exact: false })).toContainText(
