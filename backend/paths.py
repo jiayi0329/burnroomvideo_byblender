@@ -5,6 +5,7 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'vendor_cloud': 'services',
     'model_point_adapter': 'services',
     'model_build': 'services',
     'model_build_runtime': 'services',
@@ -39,6 +40,7 @@ PACKAGE_FILES = (
     'backend/blender/model_asset_build.py', 'configs/processing/model_scene_build_v1.json',
     'backend/__init__.py', 'backend/paths.py',
     'backend/api/model_assets.py',
+    'backend/api/vendor_cloud.py',
     *(f'backend/{group}/__init__.py' for group in
       ('api', 'adapters', 'adapters/postgres', 'adapters/minio', 'cli', 'services')),
     *(f'backend/{group}/{name}.py' for name, group in MODULE_LOCATIONS.items()),

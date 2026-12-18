@@ -28,7 +28,7 @@ export function controlledParameters(value: unknown): ControlledParameters {
     !('exposure_ev' in p) ||
     Object.keys(p).some((k) => !Object.hasOwn(controlledDefaults, k))
   )
-    throw Error('只允许黑烟密度与曝光参数')
+    throw Error('只允许已开放的黑烟密度、曝光、火舌高度、火焰发光与蔓延时长参数')
   const result = { ...controlledDefaults }
   for (const [key, , min, max, step] of controlledRules) {
     const n = Object.hasOwn(p, key) ? p[key] : controlledDefaults[key]

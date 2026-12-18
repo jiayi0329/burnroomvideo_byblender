@@ -1,5 +1,17 @@
 # 操作日志与执行追踪
 
+2026-12-17本地云端源验证恢复准备：vendor.local_validation/bind_manual_recovery_evidence记录原失败、成功只读诊断及原标记的绑定过程（日志只记阶段/结果/耗时/上下文，不写凭证/URL）。新计划保留证据SHA和previous_root_cause_confirmed=false；已测试记录保持、部分源数据/失败诊断/场景变化及证据变化阻止恢复，不宣称原厂商故障已修复。
+
+2026-12-17厂商拒绝定位：vendor.api.diagnose按固定getSceneList/getSceneObj/getScenePointInfo阶段记录时间、结果、耗时和trace，遇拒绝不继续下一接口。结构化报告保存白名单接口/HTTP/业务码/success及分类hint，拒绝正文和授权/签名URL不落盘；补测一次调用、失败日志及秘密不泄露，未宣称实际根因已确定。
+
+2026-12-17选定场景源文件本地验证：vendor.local_validation的prepare_selected_scene/validate_actual_source_bundle和共享vendor.cloud/fetch_scan_bundle、resolve_model_and_points、download_verified_host_files、package_source_bytes沿用JsonlSink/trace。独立计划绑定来源、预览图和代码SHA；本地候选报告与单次标记保留，不登记渲染任务。离线检查成功/失败、证据变化停止及重复执行阻止；不记录授权或签名URL，尚无真实三维下载结果。
+
+2026-12-17场景选择预览CLI：vendor.cloud.preview的query_panorama_links、download_limited_panorama_images、write_offline_gallery复用JsonlSink/trace和阶段时间结果；不记录授权、原始响应或签名URL，保留有限图片SHA及头部尺寸，不冒充浏览器解码。离线回归含失败一次即停、日志关联和敏感值不落盘；真实预览图尚未获取。
+
+2026-12-17厂商真实只读预检工具：vendor.cloud.probe/list_authorized_scenes与inspect_explicit_scene_metadata沿用JsonlSink及trace上下文，复用厂商读取阶段，不创建导入任务。报告不保存授权、原始响应、签名URL或整页场景名称；输入空/非交互环境会在请求前终止。离线回归检查成功/失败关联、敏感值不落盘及失败不重试；尚未使用真实授权执行。
+
+2026-12-17云端扫描导入：复用vendor.cloud的list_scenes/inspect_scene/import_scene/read_import及resolve_model_and_points、download_verified_host_files、package_and_register_scan阶段；原model.asset的登记/上传标记/校验日志继续关联trace/request，frontend.vendor_cloud记录代理HTTP结果及耗时。失败不记录异常正文、厂商响应、原键、Authorization或签名URL。离线回归核验成功/失败关联日志及敏感字段不泄露；尚未配置真实授权、真实调用或验收生产日志。
+
 2026-12-17删除专用执行器：复用`model.asset.delete`的readonly_inspection、prepare_execution_review与approved_single_delete_and_reclose阶段JSONL。远端沿用窗口阶段时间/结果/耗时与HTTP关联编号，DELETE只记录固定操作和请求上下文，不记录文件正文或旧上传键。真实只读核验、计划、执行回执和未知结果各自保留；单次标记不删除，响应不明也不重试。当前离线测试通过，未执行远端删除。
 
 2026-12-17单个测试GLB登记删除审核准备：复用operation_logging的`model.asset.delete_review/prepare_only`，本地JSONL记录trace、阶段、结果和耗时，不记录旧上传原键。6项离线回归含成功/失败事件；工具仅生成审核草案，不发SSH、DELETE或环境切换，不宣称真实删除日志已验收。

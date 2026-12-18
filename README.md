@@ -1,5 +1,7 @@
 # Burnroom：单房间火灾演示系统
 
+2026-12-17新增[四维看看云端导入](docs/VENDOR_CLOUD_IMPORT.md)：按sceneCode查询模型与点位，确认后由后端获取并登记独立扫描资产，复用现有校验/预览/空间处理。当前仅本地开发及离线验证，未配置真实授权或部署；不使用带看roomId，不自动启动渲染。
+
 新资产接口第4步（本地）：[独立CPU构建与BLEND／GLB派生](docs/MODEL_SCENE_BUILD.md)，默认提交关闭，真实Blender构建尚待验证。
 
 新资产接口第3步（本地）：[点位、工程层高与起火落点核验](docs/MODEL_SPATIAL_CONTEXT.md)，不自动开放渲染。

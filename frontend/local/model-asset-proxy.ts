@@ -6,6 +6,8 @@ import { resolve } from 'node:path'
 import { requestLog } from './readonly-proxy.ts'
 
 export function assetRoute(path: string, method: string) {
+  if (path === '/api/vendor-cloud/imports') return method === 'POST'
+  if (/^\/api\/vendor-cloud\/(?:options|scenes\/page\/(?:[1-9][0-9]{0,3}|10000)|scenes\/[A-Za-z0-9_-]{1,96}|imports\/import-[a-f0-9]{32})$/.test(path)) return method === 'GET'
   if (path === '/api/model-assets') return ['GET', 'POST'].includes(method)
   if (path === '/api/model-assets/options') return method === 'GET'
   if (
@@ -46,7 +48,7 @@ export function assetRoute(path: string, method: string) {
 export function modelAssetProxy(env: Record<string, string>): Plugin {
   const middleware: Connect.NextHandleFunction = async (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
-    if (!url.pathname.startsWith('/api/model-assets')) return next()
+    if (!url.pathname.startsWith('/api/model-assets') && !url.pathname.startsWith('/api/vendor-cloud')) return next()
     const trace = randomUUID(),
       started = performance.now(),
       method = req.method ?? 'GET'
@@ -55,7 +57,8 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
     res.setHeader('X-Trace-ID', trace)
     res.setHeader('Cache-Control', 'no-store')
     res.on('finish', () => {
-      const operation = url.pathname.includes('/scene-builds')
+      const operation = url.pathname.startsWith('/api/vendor-cloud') ? 'frontend.vendor_cloud'
+        : url.pathname.includes('/scene-builds')
         ? 'frontend.scene_build'
         : url.pathname.includes('/spatial-')
           ? 'frontend.spatial_operation'
@@ -104,7 +107,9 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
     if (
       writing &&
       env[
-        url.pathname.includes('/scene-builds')
+        url.pathname.startsWith('/api/vendor-cloud')
+          ? 'ROOM_CLOUD_IMPORT_ENABLED'
+          : url.pathname.includes('/scene-builds')
           ? 'ROOM_SCENE_BUILD_ENABLED'
           : url.pathname.includes('/spatial-')
             ? 'ROOM_SPATIAL_PROCESS_ENABLED'
@@ -154,6 +159,11 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
             ? error.detail!.code!
             : 'asset_request_failed',
         )
+      }
+      if (url.pathname === '/api/vendor-cloud/options') {
+        const options = await upstream.json() as Record<string, unknown>
+        res.setHeader('Content-Type', 'application/json'); ok = true
+        return res.end(JSON.stringify({ ...options, import_enabled: options.import_enabled === true && env.ROOM_CLOUD_IMPORT_ENABLED === '1' }))
       }
       if (url.pathname === '/api/model-assets/options') {
         const options = (await upstream.json()) as Record<string, unknown>

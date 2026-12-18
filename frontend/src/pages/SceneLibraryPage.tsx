@@ -6,6 +6,7 @@ import { StatusPanel } from '@/components/StatusPanel'
 import { useResources } from '@/features/resources/context'
 import { ModelAssetLibrary } from '@/features/resources/ModelAssetLibrary'
 import { RegisteredDownloads } from '@/features/resources/RegisteredDownloads'
+import { CloudImport } from '@/features/resources/CloudImport'
 export function SceneLibraryPage() {
   const r = useResources()
   return (
@@ -34,6 +35,7 @@ export function SceneLibraryPage() {
           其余功能按实际接入状态显示；测试渲染须经单独批准并明确确认。
         </p>
       </section>
+      <CloudImport configured={r.modelAssetsConfigured === true} />
       <div className="section-title">
         <h2>场景与房间</h2>
         <span>已核验并登记的房间资源</span>

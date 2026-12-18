@@ -28,6 +28,7 @@ export function requestLog(
     | 'frontend.asset_upload'
     | 'frontend.asset_delete'
     | 'frontend.spatial_operation'
+    | 'frontend.vendor_cloud'
     | 'frontend.scene_build',
 ) {
   return {
@@ -45,7 +46,9 @@ export function requestLog(
     ...(!ok
       ? {
           error_code:
-            operation === 'frontend.scene_build'
+            operation === 'frontend.vendor_cloud'
+              ? 'vendor_cloud_failed'
+              : operation === 'frontend.scene_build'
               ? 'scene_build_failed'
               : operation === 'frontend.spatial_operation'
                 ? 'spatial_operation_failed'

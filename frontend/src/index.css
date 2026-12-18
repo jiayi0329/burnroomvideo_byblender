@@ -1,4 +1,10 @@
 @import 'tailwindcss';
+.cloud-import { margin-bottom: 24px; }
+.cloud-import .panel-body { padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.cloud-import label:not(.confirmation) { display: grid; gap: 8px; }
+.cloud-import input:not([type='checkbox']) { width: 100%; min-width: 0; }
+.cloud-import .confirmation { display: flex; align-items: flex-start; gap: 10px; }
+.cloud-import .processing-result { overflow-wrap: anywhere; }
 .test-submission .confirmation {
   display: flex;
   align-items: flex-start;
