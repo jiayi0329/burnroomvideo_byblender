@@ -17,17 +17,23 @@ def reserve(conn,scene_code,scene_name,key_hash,request_hash,trace_id=None):
     sha(key_hash);sha(request_hash)
     with conn.transaction():
         conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('scan-key:'+key_hash,))
-        row=conn.execute('SELECT * FROM scene_import_jobs WHERE idempotency_key_hash=%s',(key_hash,)).fetchone()
+        row=conn.execute('''SELECT j.*,s.request_hash AS submission_request_hash FROM scene_import_jobs j
+            LEFT JOIN scene_import_submissions s ON s.import_id=j.import_id AND s.key_hash=%s
+            WHERE j.idempotency_key_hash=%s OR s.key_hash=%s''',(key_hash,key_hash,key_hash)).fetchone()
         if row:
-            if row['request_hash']!=request_hash or row['scene_code']!=scene_code:raise ValueError('Idempotency payload conflict')
+            if (row.get('submission_request_hash') or row['request_hash'])!=request_hash or row['scene_code']!=scene_code:raise ValueError('Idempotency payload conflict')
             return {**row,'reused':True}
         conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('scan-scene:'+scene_code,))
         row=conn.execute("SELECT * FROM scene_import_jobs WHERE provider='4dkankan' AND scene_code=%s AND state IN ('queued','running','completed')",(scene_code,)).fetchone()
-        if row:return {**row,'reused':True}
-        return conn.execute('''INSERT INTO scene_import_jobs
+        if row:
+            conn.execute('INSERT INTO scene_import_submissions(key_hash,request_hash,import_id) VALUES(%s,%s,%s)',(key_hash,request_hash,row['import_id']))
+            return {**row,'reused':True}
+        created=conn.execute('''INSERT INTO scene_import_jobs
             (import_id,provider,scene_code,scene_name,idempotency_key_hash,request_hash,trace_id)
             VALUES (%s,'4dkankan',%s,%s,%s,%s,%s) RETURNING *''',
             ('import-'+uuid.uuid4().hex,scene_code,scene_name,key_hash,request_hash,trace_id)).fetchone()
+        conn.execute('INSERT INTO scene_import_submissions(key_hash,request_hash,import_id) VALUES(%s,%s,%s)',(key_hash,request_hash,created['import_id']))
+        return created
 
 
 @traced('scene.import.database','recent')
@@ -48,6 +54,15 @@ def read(conn,import_id):
     result['file_count_known']=result.get('total_files') is not None
     result['result']=conn.execute('SELECT version_id,manifest_sha256,spatial_status FROM scan_model_versions WHERE import_id=%s',(import_id,)).fetchone() if row.get('state')=='completed' else None
     return result
+
+
+@traced('scene.import.database','recover_submission')
+def by_key(conn,key_hash):
+    sha(key_hash)
+    row=conn.execute('''SELECT j.import_id FROM scene_import_jobs j LEFT JOIN scene_import_submissions s
+        ON s.import_id=j.import_id AND s.key_hash=%s WHERE j.idempotency_key_hash=%s OR s.key_hash=%s''',(key_hash,key_hash,key_hash)).fetchone()
+    if not row:raise LookupError('Submission not found')
+    return read(conn,row['import_id'])
 
 
 @traced('scene.import.database','claim')

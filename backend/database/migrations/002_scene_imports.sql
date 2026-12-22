@@ -28,6 +28,14 @@ CREATE UNIQUE INDEX scene_import_one_source ON scene_import_jobs(provider,scene_
  WHERE state IN ('queued','running','completed');
 CREATE INDEX scene_import_recent ON scene_import_jobs(created_at DESC,import_id DESC);
 
+-- Each confirmed submission remains recoverable even when it reuses a source.
+CREATE TABLE scene_import_submissions (
+ key_hash text PRIMARY KEY CHECK(key_hash ~ '^[a-f0-9]{64}$'),
+ request_hash text NOT NULL CHECK(request_hash ~ '^[a-f0-9]{64}$'),
+ import_id text NOT NULL REFERENCES scene_import_jobs(import_id),
+ created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE scan_model_versions (
  version_id text PRIMARY KEY,
  scene_id bigint NOT NULL REFERENCES scenes(id),

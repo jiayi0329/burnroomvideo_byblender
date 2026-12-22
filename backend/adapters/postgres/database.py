@@ -56,7 +56,7 @@ def migrate() -> None:
         conn.execute(sql.SQL('GRANT CONNECT ON DATABASE {} TO {}').format(sql.Identifier(os.getenv('PGDATABASE', 'burnroom')), sql.Identifier(role)))
         conn.execute(sql.SQL('GRANT USAGE ON SCHEMA public TO {}').format(sql.Identifier(role)))
         tables = ('scenes layout_versions rooms points point_room_memberships assets render_jobs render_job_assets '
-                  'scene_import_jobs scan_model_versions scene_import_files').split()
+                  'scene_import_jobs scene_import_submissions scan_model_versions scene_import_files').split()
         for table in tables:
             conn.execute(sql.SQL('GRANT SELECT, INSERT, UPDATE ON TABLE {} TO {}').format(sql.Identifier(table), sql.Identifier(role)))
         conn.execute(sql.SQL('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {}').format(sql.Identifier(role)))

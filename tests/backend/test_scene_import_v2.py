@@ -44,6 +44,12 @@ class API(unittest.TestCase):
             self.assertEqual(self.client.get('/api/vendor-cloud/v2/imports/'+ID).status_code,200)
             run.assert_not_called()
 
+    def test_lost_submission_response_recovers_readonly_by_hash(self):
+        with patch.object(service,'recover',return_value={'import_id':ID,'state':'queued'}) as recover,patch.object(service,'submit') as submit:
+            response=self.client.get('/api/vendor-cloud/v2/submissions/'+'a'*64)
+        self.assertEqual(response.status_code,200)
+        recover.assert_called_once_with('a'*64);submit.assert_not_called()
+
     def test_default_closed(self):
         with patch.dict(os.environ,{'DK_CLOUD_V2_ENABLED':'0'}),patch.object(service,'connect') as conn:
             response=self.client.get('/api/vendor-cloud/v2/imports')

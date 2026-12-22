@@ -228,6 +228,7 @@ export function readonlyProxy(env: Record<string, string>): Plugin {
           controlled_preflight_enabled:
             env.ROOM_V15_CONTROLLED_PREFLIGHT_ENABLED === '1' && !disabled,
           spatial_context_enabled: env.ROOM_SPATIAL_CONTEXT_ENABLED === '1' && !disabled,
+          cloud_import_enabled: env.ROOM_CLOUD_IMPORT_ENABLED === '1' && !disabled,
         }),
       )
       return

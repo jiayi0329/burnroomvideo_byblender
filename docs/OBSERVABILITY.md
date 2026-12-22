@@ -1,5 +1,7 @@
 # 操作日志与执行追踪
 
+场景导入v2本地联调：本机代理继续记录frontend.vendor_cloud的HTTP结果、耗时、trace/request上下文，白名单新增v2进度/最近记录/原键摘要恢复；不记录原键、授权或签名URL。后台恢复沿用scene.import/recover_submission及scene.import.database/recover_submission，GET恢复不触发提交或工作器。相关离线测试覆盖只读恢复、脱敏、路由限制和无重复POST；尚未宣称真实生产v2操作日志或持久化验收通过。
+
 2026-12-17本地云端源验证恢复准备：vendor.local_validation/bind_manual_recovery_evidence记录原失败、成功只读诊断及原标记的绑定过程（日志只记阶段/结果/耗时/上下文，不写凭证/URL）。新计划保留证据SHA和previous_root_cause_confirmed=false；已测试记录保持、部分源数据/失败诊断/场景变化及证据变化阻止恢复，不宣称原厂商故障已修复。
 
 2026-12-17厂商拒绝定位：vendor.api.diagnose按固定getSceneList/getSceneObj/getScenePointInfo阶段记录时间、结果、耗时和trace，遇拒绝不继续下一接口。结构化报告保存白名单接口/HTTP/业务码/success及分类hint，拒绝正文和授权/签名URL不落盘；补测一次调用、失败日志及秘密不泄露，未宣称实际根因已确定。

@@ -51,3 +51,9 @@ def read(import_id):
 def recent(limit=5):
     require_read()
     with connect() as conn:return {'imports':repository.recent(conn,limit),'history_scope':'controlled_workspace'}
+
+
+@traced('scene.import','recover_submission')
+def recover(key_hash):
+    require_read()
+    with connect() as conn:return repository.by_key(conn,key_hash)

@@ -77,6 +77,21 @@ class Repository(unittest.TestCase):
         for n in (0,6,True,'5'):
             with self.assertRaises(ValueError):repo.recent(conn,n)
 
+    def test_duplicate_scene_records_submission_alias_for_lost_response(self):
+        conn=self.conn()
+        original={'import_id':IMPORT,'scene_code':'SCENE','state':'completed'}
+        responses=iter([NS(),NS(fetchone=lambda:None),NS(),NS(fetchone=lambda:original),NS()])
+        conn.execute.side_effect=lambda *args:next(responses)
+        result=repo.reserve(conn,'SCENE','name','a'*64,'b'*64)
+        self.assertTrue(result['reused'])
+        self.assertIn('INSERT INTO scene_import_submissions',conn.execute.call_args.args[0])
+        self.assertEqual(conn.execute.call_args.args[1],('a'*64,'b'*64,IMPORT))
+
+    def test_recovery_hash_must_be_valid_before_query(self):
+        conn=self.conn()
+        with self.assertRaises(ValueError):repo.by_key(conn,'not-a-hash')
+        conn.execute.assert_not_called()
+
     def test_read_omits_internal_keys(self):
         conn=self.conn();conn.execute.return_value.fetchone.return_value={'import_id':IMPORT,'worker_token':'secret','idempotency_key_hash':'secret'}
         value=repo.read(conn,IMPORT)
