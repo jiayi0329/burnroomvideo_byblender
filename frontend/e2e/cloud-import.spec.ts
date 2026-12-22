@@ -28,26 +28,25 @@ for (const failed of [false, true]) {
       else if (path === '/api/room-jobs/sources') value = { sources: [] }
       else if (path === '/api/model-assets/options') value = { upload_enabled: false, delete_enabled: false }
       else if (path === '/api/model-assets') value = { assets: [] }
+      else if (path === `/api/model-assets/${asset}`) value = { cloud_files: [{ path: 'mesh.obj', size_bytes: 2048 }] }
       else { await route.fulfill({ status: 404, json: { detail: { code: 'offline_route_missing' } } }); return }
       await route.fulfill({ json: value })
     })
     await page.goto('/scenes')
-    const panel = page.getByRole('region', { name: '厂商云端导入' })
-    await expect(panel.getByText('云端查询已就绪。')).toBeVisible()
-    await panel.getByRole('button', { name: '查询云端场景', exact: true }).click()
-    await panel.getByRole('button', { name: '离线合成场景 · NEW-SCAN' }).click()
-    await expect(panel.getByRole('button', { name: '确认云端导入', exact: true })).toBeDisabled()
-    await panel.getByRole('button', { name: '核对云端模型与点位' }).click()
+    const panel = page.getByRole('region', { name: '云端模型导入' })
+    await panel.getByLabel('场景码', { exact: true }).fill('NEW-SCAN')
+    await panel.getByRole('button', { name: '查询场景', exact: true }).click()
     await expect(panel.getByText(/点位 4 个/)).toBeVisible()
     await panel.getByRole('checkbox').check()
-    await panel.getByRole('button', { name: '确认云端导入', exact: true }).click()
+    await panel.getByRole('button', { name: '确认导入', exact: true }).click()
     if (failed) {
       await expect(panel.getByText(/连接或本地记录异常/)).toBeVisible()
       await page.reload()
-      await panel.getByRole('button', { name: '查询原云端导入' }).click()
-      await expect(panel.getByText('结果待核对，禁止重试', { exact: false })).toBeVisible()
+      await panel.getByRole('button', { name: '查看导入进度' }).click()
+      await expect(panel.getByRole('heading', { name: '导入结果待确认' })).toBeVisible()
     } else {
-      await expect(panel.getByRole('link', { name: '进入该扫描资产空间配置' })).toHaveAttribute('href',`/processing?asset=${asset}`)
+      await expect(panel.getByText('2.0 KB')).toBeVisible()
+      await expect(panel.getByRole('link')).toHaveCount(0)
     }
     expect(writes).toEqual(['/api/vendor-cloud/imports'])
     for (const width of [1440,390]) {

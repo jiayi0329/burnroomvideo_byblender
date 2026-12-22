@@ -22,6 +22,7 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
   })
   const [files, setFiles] = useState<{ path: string; size_bytes: number; sha256?: string }[]>([])
   const [fileError, setFileError] = useState(false)
+  const [diagnostic, setDiagnostic] = useState('')
   const [preview, setPreview] = useState<{ scene_code: string; name?: string; files: string[]; point_count: number; download_hosts?: string[] }>()
   const [receipt, setReceipt] = useState<Receipt>()
   const [busy, setBusy] = useState(false), [confirmed, setConfirmed] = useState(false), [message, setMessage] = useState('')
@@ -31,15 +32,16 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
   const readEnabled = configured && capability?.read_enabled === true
   const importEnabled = configured && capability?.import_enabled === true
   function fail(error: unknown) {
-    setMessage(error instanceof AssetRequestError
+    setDiagnostic(error instanceof AssetRequestError
       ? `${messages[error.code] ?? '云端请求未完成；请保留原记录核对。'}（${error.code}）追踪：${error.traceId ?? '未提供'}；请求：${error.requestId ?? '未提供'}`
-      : '连接或本地记录异常，请保留原请求，不自动重试。')
+      : '未收到完整响应；原请求已保留，不自动重试。')
+    setMessage(error instanceof AssetRequestError ? '云端请求未完成，请查看技术详情或联系管理员。' : '连接或本地记录异常，请查看已有进度，不要重复提交。')
   }
   useEffect(() => {
     let live = true
     if (!configured) return
     void assetRequest<Capability>('/api/vendor-cloud/options').then(value => { if (live) setCapability(value) })
-      .catch(() => { if (live) setMessage('云端接口尚未连接或部署；原ZIP／GLB导入不受影响。') })
+      .catch(() => { if (live) setMessage('暂时无法连接云端服务，请稍后查询。') })
     return () => { live = false }
   }, [configured])
   async function perform(action: () => Promise<void>) {
@@ -52,7 +54,9 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
   }
   function remember(value: { import_id: string; scene_code: string; created_at?: string; outcome?: string }) {
     setHistory(previous => {
-      const next = [{ ...previous.find(x => x.import_id === value.import_id), ...value }, ...previous.filter(x => x.import_id !== value.import_id)].slice(0, 5)
+      const next = (previous.some(x => x.import_id === value.import_id)
+        ? previous.map(x => x.import_id === value.import_id ? { ...x, ...value } : x)
+        : [value, ...previous]).slice(0, 5)
       localStorage.setItem(slot + '.recent', JSON.stringify(next))
       return next
     })
@@ -66,6 +70,7 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
     return () => { live = false }
   }, [receipt])
   async function restore(id?: string) {
+    setFiles([]); setFileError(false)
     await perform(async () => {
       const old = id ? { import_id: id } : JSON.parse(localStorage.getItem(slot) ?? 'null')
       if (!old || !/^import-[a-f0-9]{32}$/.test(old.import_id)) throw Error('Missing original request')
@@ -76,6 +81,7 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
   }
   async function submit() {
     if (!confirmed || !preview || preview.scene_code !== scene || pending || !importEnabled) return
+    setFiles([]); setFileError(false)
     await perform(async () => {
       if (localStorage.getItem(slot)) throw Error('Original request exists')
       const key = crypto.randomUUID()
@@ -118,6 +124,6 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
     {completed && <section className="panel import-main" aria-label="文件检查结果"><h2>文件检查结果</h2>{files.length ? <div className="import-table-wrap"><table className="import-files"><thead><tr><th>文件名</th><th>大小</th><th>状态</th></tr></thead><tbody>{files.map(file => <tr key={file.path}><td>{file.path}</td><td>{(file.size_bytes/1024).toFixed(1)} KB</td><td>已下载</td></tr>)}</tbody></table></div> : <p>{fileError ? '文件清单读取失败，请稍后查看此记录。' : '暂未取得逐文件清单。'}</p>}<p className="panel-note">整体校验通过；空间范围、单位及渲染适用性仍需后续确认。</p>{pending && <Button variant="outline" disabled={busy} onClick={() => void archiveCompleted()}>导入其他场景</Button>}</section>}
     {message && <div className="info-note" role="status">{message}</div>}
     <details className="panel import-history"><summary>最近导入记录（最多5次）</summary>{history.length ? <ul>{history.map(item => <li key={item.import_id}><div><strong>{item.scene_code || '历史场景'}</strong><small>{item.created_at ? new Date(item.created_at).toLocaleString() : '时间未记录'} · {item.outcome === 'completed' ? '已完成' : item.outcome === 'failed' ? '失败' : '待确认'}</small></div><Button variant="outline" disabled={busy || !configured} onClick={() => void restore(item.import_id)}>{item.outcome === 'completed' ? '查看结果' : '查看进度'}</Button></li>)}</ul> : <p>暂无导入记录</p>}{pending && !history.length && <Button variant="outline" disabled={busy} onClick={() => void restore()}>恢复已有导入记录</Button>}</details>
-    <details className="import-technical"><summary>技术详情</summary><p>授权由后台管理，查询记录不会重新下载。</p>{receipt && <p>导入编号：{receipt.import_id} {receipt.error_code}</p>}{files.map(file => <p key={file.path}>{file.path}：{file.sha256 || '未提供SHA'}</p>)}</details>
+    <details className="import-technical"><summary>技术详情</summary>{diagnostic && <p>{diagnostic}</p>}<p>授权由后台管理，查询记录不会重新下载。</p>{receipt && <p>导入编号：{receipt.import_id} {receipt.error_code}</p>}{files.map(file => <p key={file.path}>{file.path}：{file.sha256 || '未提供SHA'}</p>)}</details>
   </section>
 }

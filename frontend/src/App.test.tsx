@@ -31,7 +31,7 @@ describe('中文前端业务骨架', () => {
     open()
     for (const title of ['房间处理工作台', '火灾模拟工作台', '任务与成果中心', '场景资源库']) {
       fireEvent.click(screen.getByRole('link', { name: new RegExp(title) }))
-      expect(screen.getByRole('heading', { name: title, level: 1 })).toBeTruthy()
+      expect(screen.getByRole('heading', { name: title === '场景资源库' ? '导入云端模型' : title, level: 1 })).toBeTruthy()
     }
     expect(fetcher).not.toHaveBeenCalled()
   })
@@ -82,6 +82,6 @@ describe('中文前端业务骨架', () => {
   })
   it('未知路由回到资源库', () => {
     open('/missing')
-    expect(screen.getByRole('heading', { level: 1, name: '场景资源库' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: '导入云端模型' })).toBeTruthy()
   })
 })
