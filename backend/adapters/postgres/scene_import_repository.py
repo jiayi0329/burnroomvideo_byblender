@@ -45,6 +45,8 @@ def read(conn,import_id):
     # Internal reservation/worker secrets never leave the repository read model.
     result={k:v for k,v in row.items() if k not in ('idempotency_key_hash','request_hash','worker_token','lease_until')}
     result['files']=conn.execute('SELECT relative_path,role,origin,size_bytes,sha256,download_status,validation_status,storage_status FROM scene_import_files WHERE import_id=%s ORDER BY relative_path',(import_id,)).fetchall()
+    result['file_count_known']=result.get('total_files') is not None
+    result['result']=conn.execute('SELECT version_id,manifest_sha256,spatial_status FROM scan_model_versions WHERE import_id=%s',(import_id,)).fetchone() if row.get('state')=='completed' else None
     return result
 
 
@@ -63,6 +65,13 @@ def owned(conn,import_id,token):
     row=conn.execute("SELECT * FROM scene_import_jobs WHERE import_id=%s AND worker_token=%s AND state='running' AND lease_until>now() FOR UPDATE",(import_id,token)).fetchone()
     if not row:raise ValueError('Worker lease lost')
     return row
+
+
+@traced('scene.import.database','heartbeat')
+def heartbeat(conn,import_id,token):
+    with conn.transaction():
+        row=conn.execute("UPDATE scene_import_jobs SET lease_until=now()+interval '60 seconds' WHERE import_id=%s AND worker_token=%s AND state='running' AND lease_until>now() RETURNING import_id",(import_id,token)).fetchone()
+        if not row:raise ValueError('Worker lease lost')
 
 
 @traced('scene.import.database','record_file')

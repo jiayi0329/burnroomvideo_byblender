@@ -5,6 +5,9 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'scene_import_service': 'services',
+    'scene_import_worker': 'services',
+    'run_scene_import': 'cli',
     'scene_import_repository': 'adapters/postgres',
     'scan_objects': 'adapters/minio',
     'vendor_cloud': 'services',
@@ -43,6 +46,7 @@ PACKAGE_FILES = (
     'backend/__init__.py', 'backend/paths.py',
     'backend/api/model_assets.py',
     'backend/api/vendor_cloud.py',
+    'backend/api/scene_imports.py',
     *(f'backend/{group}/__init__.py' for group in
       ('api', 'adapters', 'adapters/postgres', 'adapters/minio', 'cli', 'services')),
     *(f'backend/{group}/{name}.py' for name, group in MODULE_LOCATIONS.items()),

@@ -16,6 +16,7 @@ from backend.api.room_api import router as room_router
 from backend.api.room_jobs import router as job_router
 from backend.api.model_assets import router as asset_router
 from backend.api.vendor_cloud import router as vendor_cloud_router
+from backend.api.scene_imports import router as scene_import_router
 from backend.services.request_logging import OperationLoggingMiddleware
 from render_engine.jobs.operation_logging import mark_failure, stage, traced
 from backend.services.observability import (
@@ -40,6 +41,7 @@ app = FastAPI(title="火灾蔓延视频生成系统 API")
 app.add_middleware(OperationLoggingMiddleware)
 
 app.include_router(vendor_cloud_router)
+app.include_router(scene_import_router)
 
 app.include_router(room_router)
 app.include_router(job_router)

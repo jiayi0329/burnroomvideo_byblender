@@ -88,7 +88,7 @@ def new_session():
     return session
 
 
-def bounded(response, maximum, deadline):
+def bounded(response, maximum, deadline, progress=None):
     require(response.status_code == 200, 'vendor_request_failed', 502)
     size = response.headers.get('Content-Length')
     require(size is None or (size.isdigit() and int(size) <= maximum), 'vendor_payload_limit')
@@ -97,6 +97,7 @@ def bounded(response, maximum, deadline):
         require(time.monotonic() < deadline, 'vendor_import_timeout', 504)
         result.extend(chunk)
         require(len(result) <= maximum, 'vendor_payload_limit')
+        if progress is not None:progress(len(result))
     return bytes(result)
 
 
@@ -217,7 +218,7 @@ def read_import(import_id):
 
 
 @traced('vendor.cloud', 'fetch_scan_bundle')
-def fetch_scan_bundle(code, path, expected=None):
+def fetch_scan_bundle(code, path, expected=None, progress=None):
     """Fetch source bytes into an owned new directory; no registry, GPU or DB calls."""
     code = scene_code(code)
     path = Path(path)
@@ -235,16 +236,24 @@ def fetch_scan_bundle(code, path, expected=None):
                     'vendor_source_metadata_changed', 409)
     sources = path/'source'; sources.mkdir()
     inventory = []; total = 0
+    def notify(name=None,done=None,count=None):
+        if progress is not None:progress({'current_file':name,'completed_files':len(inventory) if count is None else count,
+            'total_files':len(names)+1,'downloaded_bytes':total if done is None else done})
+    notify()
     with stage('vendor.cloud', 'download_verified_host_files'), new_session() as session:
         for url, name in zip(links, names):
+            notify(name)
             download_name(url, resolve=True)
             require(time.monotonic() < deadline, 'vendor_import_timeout', 504)
             with session.get(url, timeout=(10, 20), allow_redirects=False, stream=True) as response:
-                raw = bounded(response, MAX_TOTAL-total, deadline)
+                if progress is None:raw = bounded(response, MAX_TOTAL-total, deadline)
+                else:raw = bounded(response, MAX_TOTAL-total, deadline,lambda size:notify(name,total+size))
             total += len(raw); require(bool(raw), 'vendor_empty_file')
             with (sources/name).open('xb') as stream: stream.write(raw)
             inventory.append({'path': name, 'size_bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()})
+            notify(name)
     (sources/'points.json').write_text(json.dumps(points, allow_nan=False), encoding='utf-8')
+    notify('points.json',count=len(names)+1)
     with stage('vendor.cloud', 'package_source_bytes'):
         bundle = path/'scan.zip'
         with zipfile.ZipFile(bundle, 'x', compression=zipfile.ZIP_STORED) as archive:
