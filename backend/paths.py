@@ -5,6 +5,8 @@ import hashlib
 BASELINE_MIGRATION_SHA256 = 'f87b9e6d1c6513fa7f8fe00c0fa2d3674796cd136cdc5b4c9080967fe97e5668'
 
 MODULE_LOCATIONS = {
+    'scene_import_repository': 'adapters/postgres',
+    'scan_objects': 'adapters/minio',
     'vendor_cloud': 'services',
     'model_point_adapter': 'services',
     'model_build': 'services',
@@ -45,6 +47,7 @@ PACKAGE_FILES = (
       ('api', 'adapters', 'adapters/postgres', 'adapters/minio', 'cli', 'services')),
     *(f'backend/{group}/{name}.py' for name, group in MODULE_LOCATIONS.items()),
     'backend/database/migrations/001_rooms.sql',
+    'backend/database/migrations/002_scene_imports.sql',
 )
 
 
