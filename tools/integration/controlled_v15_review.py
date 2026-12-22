@@ -11,6 +11,28 @@ from render_engine.jobs.operation_logging import JsonlSink, bind_context, stage
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def inspect_runtime(path, expected_sha):
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected_sha:
+        raise ValueError('Review SHA mismatch; no SSH')
+    review = json.loads(raw)
+    if review.get('scope') != 'controlled_v15_cpu_compatibility_review_only':
+        raise ValueError('Wrong review scope; no SSH')
+    for relative, expected in review['source_sha256'].items():
+        source = (ROOT / relative).resolve()
+        if source.parent != ROOT / 'render_engine/controlled_v15':
+            raise ValueError('Unexpected adapter path; no SSH')
+        if hashlib.sha256(source.read_bytes()).hexdigest() != expected:
+            raise ValueError('Adapter changed; prepare new review')
+    # Reuse the established read-only Docker/Compose/lock/resource probe.
+    # Its result binds runtime evidence only; no CPU execution is authorized.
+    from tools.integration.model_scene_build_review import inspect_runtime as inspect
+    result = inspect(path, expected_sha)
+    return {**result, 'scope': review['scope'],
+            'asset_binding_complete': False, 'cpu_execution_ready': False}
+
+
 def prepare(output_root):
     folder = Path(output_root).resolve() / ('review-' + uuid.uuid4().hex)
     folder.mkdir(parents=True, exist_ok=False)
@@ -22,7 +44,8 @@ def prepare(output_root):
             for endpoint in ('min', 'max'):
                 cases.append({'name': key + '-' + endpoint,
                               'snapshot': snapshot({**defaults, key: rule[endpoint]})})
-        files = sorted((ROOT / 'render_engine/controlled_v15').glob('*.py'))
+        files = [ROOT/'render_engine/controlled_v15'/name for name in
+                 ('__init__.py','contract.py','materials.py','runner.py','worker.py','effects.py')]
         review = {
             'schema_version': 1, 'scope': 'controlled_v15_cpu_compatibility_review_only',
             'baseline_id': 'room8-v15-18s-movie03',
@@ -51,8 +74,14 @@ def prepare(output_root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-root', type=Path, default=ROOT/'release/out/controlled-v15-review')
+    parser.add_argument('--inspect-runtime', action='store_true')
+    parser.add_argument('--review', type=Path)
+    parser.add_argument('--review-sha')
     args = parser.parse_args()
-    print(json.dumps(prepare(args.output_root), ensure_ascii=False, indent=2), flush=True)
+    if args.inspect_runtime and (not args.review or not args.review_sha):
+        parser.error('Review and SHA required')
+    result = inspect_runtime(args.review, args.review_sha) if args.inspect_runtime else prepare(args.output_root)
+    print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
 
@@ -17,9 +16,13 @@ const messages: Record<string, string> = {
 
 export function CloudImport({ configured = true }: { configured?: boolean }) {
   const [capability, setCapability] = useState<Capability>()
-  const [scene, setScene] = useState(''), [page, setPage] = useState(1)
-  const [rows, setRows] = useState<{ scene_code: string; name: string }[]>([])
-  const [preview, setPreview] = useState<{ scene_code: string; files: string[]; point_count: number; download_hosts?: string[] }>()
+  const [scene, setScene] = useState('')
+  const [history, setHistory] = useState<{ import_id: string; scene_code: string; created_at?: string; outcome?: string }[]>(() => {
+    try { return JSON.parse(localStorage.getItem(slot + '.recent') ?? '[]').slice(0, 5) } catch { return [] }
+  })
+  const [files, setFiles] = useState<{ path: string; size_bytes: number; sha256?: string }[]>([])
+  const [fileError, setFileError] = useState(false)
+  const [preview, setPreview] = useState<{ scene_code: string; name?: string; files: string[]; point_count: number; download_hosts?: string[] }>()
   const [receipt, setReceipt] = useState<Receipt>()
   const [busy, setBusy] = useState(false), [confirmed, setConfirmed] = useState(false), [message, setMessage] = useState('')
   const [pending, setPending] = useState(() => {
@@ -47,11 +50,27 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
     setPreview(undefined); setConfirmed(false)
     await perform(async () => setPreview(await assetRequest(`/api/vendor-cloud/scenes/${encodeURIComponent(scene)}`)))
   }
-  async function restore() {
+  function remember(value: { import_id: string; scene_code: string; created_at?: string; outcome?: string }) {
+    setHistory(previous => {
+      const next = [{ ...previous.find(x => x.import_id === value.import_id), ...value }, ...previous.filter(x => x.import_id !== value.import_id)].slice(0, 5)
+      localStorage.setItem(slot + '.recent', JSON.stringify(next))
+      return next
+    })
+  }
+  useEffect(() => {
+    if (!receipt?.asset_id || receipt.outcome !== 'completed') return
+    let live = true
+    void assetRequest<{ cloud_files?: typeof files }>(`/api/model-assets/${receipt.asset_id}`)
+      .then(value => { if (live) setFiles(value.cloud_files ?? []) })
+      .catch(() => { if (live) setFileError(true) })
+    return () => { live = false }
+  }, [receipt])
+  async function restore(id?: string) {
     await perform(async () => {
-      const old = JSON.parse(localStorage.getItem(slot) ?? 'null')
+      const old = id ? { import_id: id } : JSON.parse(localStorage.getItem(slot) ?? 'null')
       if (!old || !/^import-[a-f0-9]{32}$/.test(old.import_id)) throw Error('Missing original request')
-      setReceipt(await assetRequest(`/api/vendor-cloud/imports/${old.import_id}`))
+      const value = await assetRequest<Receipt>(`/api/vendor-cloud/imports/${old.import_id}`)
+      setReceipt(value); remember({ ...value, scene_code: value.scene_code ?? scene })
       setMessage('已查询原导入记录，没有重新下载或创建资产。')
     })
   }
@@ -63,11 +82,13 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
       const import_id = 'import-' + [...new Uint8Array(hash)].map(n => n.toString(16).padStart(2, '0')).join('').slice(0, 32)
       localStorage.setItem(slot, JSON.stringify({ key, import_id, scene_code: scene }))
+      remember({ import_id, scene_code: scene, created_at: new Date().toISOString(), outcome: 'unconfirmed' })
       setPending(true); setConfirmed(false)
-      setReceipt(await assetRequest('/api/vendor-cloud/imports', {
+      const result = await assetRequest<Receipt>('/api/vendor-cloud/imports', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
         body: JSON.stringify({ scene_code: scene, confirmed: true }), signal: AbortSignal.timeout(240000),
-      }))
+      })
+      setReceipt(result); remember({ ...result, scene_code: scene })
       setMessage('云端扫描已导入并校验；仍需独立配置空间，不会自动渲染。')
     })
   }
@@ -85,42 +106,18 @@ export function CloudImport({ configured = true }: { configured?: boolean }) {
       setMessage('已保留原完成请求，可选择另一场景；没有自动导入。')
     })
   }
-  return <section id="cloud-import" className="panel cloud-import" aria-label="厂商云端导入">
-    <div className="panel-heading"><h2>从四维看看云端导入</h2></div>
-    <div className="panel-body">
-      <p>输入场景码 sceneCode，服务器直接获取模型与点位；无需先下载到电脑。带看roomId不是场景码。</p>
-      <p>授权码仅由后端配置；网页不接收或展示授权码。</p>
-      <p>{capability ? !capability.credential_configured ? '后端授权码未配置。' : !capability.read_enabled ? '云端查询窗口关闭。' : '云端查询已就绪。' : '云端接口未就绪。'}</p>
-      <div className="download-actions">
-        <Button variant="outline" disabled={busy || !readEnabled} onClick={() => void perform(async () => {
-          const result = await assetRequest<{ scenes: typeof rows }>(`/api/vendor-cloud/scenes/page/${page}`)
-          setRows(result.scenes)
-        })}>查询云端场景</Button>
-        <label>场景列表页码<input type="number" min="1" max="10000" value={page} disabled={busy}
-          onChange={e => setPage(Math.max(1, Math.min(10000, Number(e.target.value) || 1)))} /></label>
-      </div>
-      {rows.map(row => <Button key={row.scene_code} variant="outline" disabled={busy || pending} onClick={() => {
-        setScene(row.scene_code); setPreview(undefined); setConfirmed(false)
-      }}>{row.name} · {row.scene_code}</Button>)}
-      <label>厂商场景码 sceneCode<input value={scene} disabled={busy || pending} onChange={e => {
-        setScene(e.target.value); setPreview(undefined); setConfirmed(false)
-      }} placeholder="输入场景码，不是Room8等本地房间名" /></label>
-      <Button variant="outline" disabled={busy || !readEnabled || !/^[A-Za-z0-9_-]{1,96}$/.test(scene)} onClick={() => void query()}>核对云端模型与点位</Button>
-      {preview && <p>场景 {preview.scene_code} · 文件：{preview.files.join('、')} · 点位 {preview.point_count} 个。未登记为新资产。</p>}
-      {preview?.download_hosts?.length ? <p>下载来源：{preview.download_hosts.join('、')}。导入前需核对来源许可。</p> : null}
-      <label className="confirmation"><input type="checkbox" checked={confirmed}
-        disabled={busy || pending || !preview || !importEnabled} onChange={e => setConfirmed(e.target.checked)} />
-        确认导入此场景到独立扫描资产，不覆盖历史模型、不启动渲染</label>
-      <Button variant="outline" disabled={busy || pending || !confirmed || !preview || !importEnabled} onClick={() => void submit()}>确认云端导入</Button>
-      {busy && <p role="status">正在处理当前请求，请勿重复提交。文件获取不代表正在渲染。</p>}
-      {!importEnabled && <p>导入提交尚未启用；需后端授权、下载域名及双侧导入窗口就绪。</p>}
-      {pending && <><p>浏览器保留原导入记录，不能换键再次导入。请先查询原请求。</p><Button variant="outline" disabled={busy} onClick={() => void restore()}>查询原云端导入</Button></>}
-      {message && <p role="status">{message}</p>}
-      {receipt && <div className="processing-result"><code>{receipt.import_id}</code><p>原请求结果：{({completed:'已导入并校验',failed:'失败，保留原记录',unconfirmed:'结果待核对，禁止重试'} as Record<string,string>)[receipt.outcome] ?? '未知结果，需核查'}</p>
-        {receipt.error_code && <code>{receipt.error_code}</code>}
-        {receipt.asset_id && receipt.outcome === 'completed' && <Link to={`/processing?asset=${receipt.asset_id}`}>进入该扫描资产空间配置</Link>}
-        {pending && receipt.outcome === 'completed' && <Button variant="outline" disabled={busy || !configured} onClick={() => void archiveCompleted()}>保留完成记录并准备下一次导入</Button>}
-      </div>}
-    </div>
+  const completed = receipt?.outcome === 'completed'
+  return <section className="cloud-import-flow" aria-label="云端模型导入">
+    <ol className="import-steps" aria-label="导入流程">{['输入场景码','查询确认','导入进度','文件检查结果'].map((label,index) => <li key={label} aria-current={(completed ? 3 : pending ? 2 : preview ? 1 : 0) === index ? 'step' : undefined}><span>{index+1}</span>{label}</li>)}</ol>
+    <section className="panel import-main"><h2>输入场景码</h2><p className="panel-note">从四维看看获取模型、材质、纹理和扫描点位。</p>
+      <div className="import-query"><label className="field">场景码<input value={scene} disabled={busy || pending} placeholder="例如 KK-Y1RwtQm8g89" onChange={e => {setScene(e.target.value.trim());setPreview(undefined);setConfirmed(false);setReceipt(undefined)}} /></label><Button disabled={busy || pending || !readEnabled || !/^[A-Za-z0-9_-]{1,96}$/.test(scene)} onClick={() => void query()}>查询场景</Button></div>
+      {!readEnabled && <p className="panel-note">云端连接暂不可用，请联系管理员。</p>}
+      {preview && !pending && <div className="import-confirm"><h3>{preview.name || '确认导入场景'}</h3><p>{preview.scene_code}</p><p>文件：{preview.files.join('、')} · 扫描点位 {preview.point_count} 个</p><label className="confirmation"><input type="checkbox" checked={confirmed} disabled={busy || !importEnabled} onChange={e => setConfirmed(e.target.checked)} />确认场景信息，导入到系统</label><Button disabled={busy || !confirmed || !importEnabled} onClick={() => void submit()}>确认导入</Button>{!importEnabled && <p className="panel-note">当前暂未开放导入，请联系管理员。</p>}</div>}
+    </section>
+    {(pending || receipt) && <section className="panel import-main" aria-label="导入进度"><h2>{completed ? '导入完成' : receipt?.outcome === 'failed' ? '导入失败' : busy ? '正在导入' : '导入结果待确认'}</h2><p>{receipt?.scene_code || scene}</p><progress aria-label="导入进度" {...(completed ? {value:1,max:1} : {})} /><p className="panel-note">{completed ? '下载及整体校验已完成。' : busy ? '正在获取与检查文件，请勿重复提交。' : '查看原有进度，不会重新下载。'}</p>{!completed && <><Button variant="outline" disabled={busy || !configured} onClick={() => void restore()}>查看导入进度</Button><p className="panel-note">当前服务尚未提供逐文件进度，不显示估算百分比。</p></>}</section>}
+    {completed && <section className="panel import-main" aria-label="文件检查结果"><h2>文件检查结果</h2>{files.length ? <div className="import-table-wrap"><table className="import-files"><thead><tr><th>文件名</th><th>大小</th><th>状态</th></tr></thead><tbody>{files.map(file => <tr key={file.path}><td>{file.path}</td><td>{(file.size_bytes/1024).toFixed(1)} KB</td><td>已下载</td></tr>)}</tbody></table></div> : <p>{fileError ? '文件清单读取失败，请稍后查看此记录。' : '暂未取得逐文件清单。'}</p>}<p className="panel-note">整体校验通过；空间范围、单位及渲染适用性仍需后续确认。</p>{pending && <Button variant="outline" disabled={busy} onClick={() => void archiveCompleted()}>导入其他场景</Button>}</section>}
+    {message && <div className="info-note" role="status">{message}</div>}
+    <details className="panel import-history"><summary>最近导入记录（最多5次）</summary>{history.length ? <ul>{history.map(item => <li key={item.import_id}><div><strong>{item.scene_code || '历史场景'}</strong><small>{item.created_at ? new Date(item.created_at).toLocaleString() : '时间未记录'} · {item.outcome === 'completed' ? '已完成' : item.outcome === 'failed' ? '失败' : '待确认'}</small></div><Button variant="outline" disabled={busy || !configured} onClick={() => void restore(item.import_id)}>{item.outcome === 'completed' ? '查看结果' : '查看进度'}</Button></li>)}</ul> : <p>暂无导入记录</p>}{pending && !history.length && <Button variant="outline" disabled={busy} onClick={() => void restore()}>恢复已有导入记录</Button>}</details>
+    <details className="import-technical"><summary>技术详情</summary><p>授权由后台管理，查询记录不会重新下载。</p>{receipt && <p>导入编号：{receipt.import_id} {receipt.error_code}</p>}{files.map(file => <p key={file.path}>{file.path}：{file.sha256 || '未提供SHA'}</p>)}</details>
   </section>
 }
