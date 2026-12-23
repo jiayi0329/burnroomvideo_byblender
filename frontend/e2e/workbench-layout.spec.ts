@@ -1,5 +1,39 @@
 import { test, expect } from '@playwright/test'
 
+test('空间结果初始空白，点击后填值且不冒充实测', async ({ page }) => {
+  const source = { scene_code: 'KK-EEz16cmU14', room_id: 'Room8', database_room_id: 1, layout_version_id: 1, asset_version: '20261102T025550Z-7f677509' }
+  const hash = 'a'.repeat(64), job = { scene_code: source.scene_code, room_id: 'Room8', job_id: 'spatial-fixture', asset_version: source.asset_version, runtime_state: 'awaiting_visual_review', technical_complete: true, preset: 'final' }
+  const writes: string[] = []
+  await page.route('**/local-service/status', route => route.fulfill({ json: { configured: true, spatial_context_enabled: true } }))
+  await page.route('**/room-assets/**', route => route.fulfill({ status: 503, body: '' }))
+  await page.route('**/api/**', route => {
+    const request = route.request(), path = new URL(request.url()).pathname
+    if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.method())
+    return route.fulfill({ json: path.endsWith('/sources') ? { sources: [source] }
+      : path.endsWith('/assets') ? { assets: [{ id: 1, kind: 'room_glb', uploaded: true, size_bytes: 100, sha256: hash }] }
+        : path.endsWith('/points') ? { points: [{ device: 22, x: 1, y: 1, z: 0, review_kind: 'interior' }] }
+          : path.endsWith('/options') ? {}
+            : path.endsWith('/spatial-context') ? { ...source, file_job_id: job.job_id, verified: true, verification_scope: 'file_consistency_only', source: { glb_sha256: hash }, boundary: { polygon_raw_xy: [[0,0],[2,0],[2,2],[0,2]], floor_z: -1.35 }, members: { interior: [22], boundary: [] }, ignition: { device: 22, position_raw_xyz: [1,1,0] } }
+              : { jobs: [job], has_more: false } })
+  })
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.goto('/workbench')
+    await expect(page.getByLabel('房间边界', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('确认使用当前已登记房间')).toBeDisabled()
+    await page.getByRole('button', { name: '一键检测', exact: true }).click()
+    await expect(page.getByLabel('房间边界', { exact: true })).toHaveValue('4个顶点（已有配置）')
+    await expect(page.getByLabel('工程净高', { exact: true })).toHaveValue('3.20米（工程值，非实测）')
+    await expect(page.getByLabel('实测净高', { exact: true })).toHaveValue('未提供')
+    await expect(page.getByLabel('确认使用当前已登记房间')).toBeEnabled()
+    await expect(page.getByText('查看边界、点位与数据来源')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: '返回场景导入' })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+    await page.getByRole('region', { name: '空间检查项目与结果' }).screenshot({ path: `test-results/spatial-summary-${width}.png` })
+  }
+  expect(writes).toEqual([])
+})
+
 test('受控登记明确确认一次后进入独立资产配置，不启动构建', async ({ page }) => {
   const id = 'import-' + 'a'.repeat(32), version = 'scan-' + 'b'.repeat(32), asset = 'asset-' + 'd'.repeat(32), sha = 'c'.repeat(64)
   let registered = false
@@ -79,7 +113,7 @@ test('视频控件展示但禁用，桌面和窄屏无横向溢出', async ({ pa
     await expect(page.getByRole('radio', { name: '跟踪镜头' })).toBeDisabled()
     await expect(page.getByLabel('自由时长（秒）')).toHaveValue('18')
     await expect(page.getByLabel('切镜时间（秒）')).toBeDisabled()
-    await expect(page.getByRole('button', { name: '确认配置并提交渲染' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '生成视频', exact: true })).toBeDisabled()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
     await page.screenshot({ path: `test-results/workbench-${width}.png`, fullPage: true })
   }

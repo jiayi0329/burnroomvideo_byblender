@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createApiClient, ApiError } from '@/lib/api/client'
 import { useResources } from './context'
+import { recorder } from '@/lib/telemetry/operations'
 interface Spatial {
   file_job_id: string
   boundary: { polygon_raw_xy: number[][]; floor_z: number }
@@ -8,17 +9,19 @@ interface Spatial {
   members: { interior: number[]; boundary: number[] }
   source: { glb_sha256: string }
 }
-export function SpatialPanel() {
+export function SpatialPanel({ summary = false, onChecked }: { summary?: boolean; onChecked?: (ready: boolean) => void }) {
   const r = useResources()
   return (
     <SpatialContent
+      summary={summary}
+      onChecked={onChecked}
       key={[r.source?.scene_code, r.source?.asset_version, r.spatialEnabled, r.lastUpdated].join(
         '/',
       )}
     />
   )
 }
-function SpatialContent() {
+function SpatialContent({ summary, onChecked }: { summary: boolean; onChecked?: (ready: boolean) => void }) {
   const r = useResources(),
     [state, setState] = useState<{ data?: Spatial; error?: string; trace?: string }>({}),
     [retry, setRetry] = useState(0)
@@ -32,6 +35,8 @@ function SpatialContent() {
     version = r.source?.asset_version,
     glb = r.assets.find((a) => a.kind === 'room_glb')?.sha256
   useEffect(() => {
+    onChecked?.(false)
+    if (summary && retry === 0) return
     if (!r.spatialEnabled || !scene || !job) return
     const controller = new AbortController()
     const api = createApiClient({ enabled: true })
@@ -71,7 +76,7 @@ function SpatialContent() {
         const p = r.points.find((p) => p.device === d.ignition.device)
         if (!p || ![p.x, p.y, p.z].every((n, i) => n === d.ignition.position_raw_xyz[i]))
           throw Error('point')
-        if (!controller.signal.aborted) setState({ data: d })
+        if (!controller.signal.aborted) { setState({ data: d }); onChecked?.(true) }
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -81,7 +86,7 @@ function SpatialContent() {
           })
       })
     return () => controller.abort()
-  }, [r.spatialEnabled, r.points, scene, version, glb, job, retry])
+  }, [r.spatialEnabled, r.points, scene, version, glb, job, retry, summary, onChecked])
   const d = state.data,
     ring = d?.boundary.polygon_raw_xy,
     xs = ring?.map((p) => p[0]) ?? [],
@@ -92,35 +97,60 @@ function SpatialContent() {
     height = ring ? Math.max(y - Math.min(...ys), 0.1) : 1,
     span = Math.max(width, height, 1),
     padding = span * 0.06
+  const knownPreset = scene === 'KK-EEz16cmU14' && version === '20261102T025550Z-7f677509'
+  const loading = summary && retry > 0 && !d && !state.error && r.spatialEnabled && Boolean(job)
+  const values = [
+    ['房间边界', d ? `${d.boundary.polygon_raw_xy.length}个顶点（已有配置）` : ''],
+    ['参考地面高度', d ? `${d.boundary.floor_z}米（工程参考）` : ''],
+    ['工程屋顶高度', d ? knownPreset ? '1.85米（视频预设，非实测）' : '未提供' : ''],
+    ['工程净高', d ? knownPreset ? `${(1.85 - d.boundary.floor_z).toFixed(2)}米（工程值，非实测）` : '未提供' : ''],
+    ['扫描点位', d ? `${d.members.interior.length}个内部点，${d.members.boundary.length}个边界点` : ''],
+    ['起火参考区域', d ? `${d.ignition.device}号点对应区域（已有配置）` : ''],
+    ['自动地板／顶面识别', d ? '暂不支持' : ''],
+    ['实测净高', d ? '未提供' : ''],
+    ['火源低位落点／穿模', d ? '本次未检测' : ''],
+  ]
+  if (summary) return <section className="spatial-check-form" aria-label="空间检查项目与结果">
+    <h3>空间检测</h3>
+    <button disabled={loading || !r.spatialEnabled || !job || r.status !== 'connected' || r.stale}
+      onClick={() => recorder.record('resource_refresh', () => { onChecked?.(false); setState({}); setRetry(v => v + 1) })}>
+      {loading ? '检测中…' : '一键检测'}
+    </button>
+    <p>{d ? '已核对保存的配置。工程高度不是实测结果，自动识别尚未开放。' : '点击一键检测后显示结果；以下项目只读。'}</p>
+    <div className="spatial-check-fields">{values.map(([label, value]) => <label key={label}>{label}<input aria-label={label} type="text" value={value} readOnly /></label>)}</div>
+    {state.error && <p role="alert">空间信息检查失败，请重试。未使用其他模型的数据。</p>}
+    {(!r.spatialEnabled || !job) && <p role="status">{!r.spatialEnabled ? '空间信息服务暂不可用。' : '当前模型尚无可读取的空间配置。'}</p>}
+  </section>
   return (
-    <section className="panel" aria-label="已归档空间核验">
+    <section className="panel" aria-label={summary ? '空间检查项目与结果' : '已归档空间核验'}>
       <div className="panel-heading">
-        <h2>已归档边界与历史起火点</h2>
+        <h2>{summary ? '空间信息' : '已归档边界与历史起火点'}</h2>
         <button
           className="ui-button button-outline"
-          disabled={!r.spatialEnabled}
-          onClick={() => {
+          disabled={!r.spatialEnabled || (summary && (!job || r.status !== 'connected' || r.stale))}
+          onClick={() => recorder.record('resource_refresh', () => {
             setState({})
             setRetry((v) => v + 1)
-          }}
+          })}
         >
-          重新读取空间摘要
+          {summary ? '刷新空间信息' : '重新读取空间摘要'}
         </button>
       </div>
       {!r.spatialEnabled ? (
-        <p className="panel-note">待空间摘要部署与线上只读验收后启用，不用下载副本冒充API响应。</p>
+        <p className="panel-note">{summary ? '空间信息读取服务尚未就绪。' : '待空间摘要部署与线上只读验收后启用，不用下载副本冒充API响应。'}</p>
       ) : !job ? (
         <p className="panel-note">当前版本没有可核验的已归档正式任务。</p>
       ) : state.error ? (
         <p role="alert" className="panel-note">
-          {state.error} {state.trace ?? ''}
+          {summary ? '空间信息读取失败，请刷新重试。' : `${state.error} ${state.trace ?? ''}`}
         </p>
       ) : !d ? (
         <p role="status" className="panel-note">
           正在核验空间摘要…
         </p>
       ) : (
-        <>
+        <details open={!summary}>
+          <summary>查看边界、点位与数据来源</summary>
           <svg
             role="img"
             aria-label="已核验Room8边界与真实点位"
@@ -166,7 +196,7 @@ function SpatialContent() {
           <p className="panel-note">
             归档任务：<code>{d.file_job_id}</code>
           </p>
-        </>
+        </details>
       )}
     </section>
   )

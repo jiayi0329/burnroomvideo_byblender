@@ -15,7 +15,8 @@ it('三个主入口完整，模型预览不伪造视频或空间检测', () => {
     expect(screen.getByRole('heading', { level: 1, name: title === '场景资源库' ? '导入云端模型' : title })).toBeTruthy()
   }
   fireEvent.click(screen.getByRole('link', { name: /火灾处理与渲染工作台/ }))
-  expect((screen.getByRole('button', { name: '一键空间检测' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText('点击一键检测后显示结果；以下项目只读。')).toBeTruthy()
+  expect((screen.getByRole('button', { name: '一键检测' }) as HTMLButtonElement).disabled).toBe(true)
   expect(document.querySelector('video,canvas,progress')).toBeNull()
   expect(fetcher).not.toHaveBeenCalled()
 })
@@ -39,7 +40,7 @@ it('三项视频模式均展示禁用，切镜5秒时长18秒，不发送请求'
   const duration = screen.getByLabelText('自由时长（秒）') as HTMLInputElement
   expect([cut.value, duration.value]).toEqual(['5', '18'])
   expect(cut.disabled && duration.disabled).toBe(true)
-  expect((screen.getByRole('button', { name: '确认配置并提交渲染' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: '生成视频' }) as HTMLButtonElement).disabled).toBe(true)
   expect(fetcher).not.toHaveBeenCalled()
 })
 

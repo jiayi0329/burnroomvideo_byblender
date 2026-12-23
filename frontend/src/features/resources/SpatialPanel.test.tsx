@@ -1,10 +1,12 @@
 import { afterEach, it, expect, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Context, empty } from './context'
 import { SpatialPanel } from './SpatialPanel'
+import { recorder } from '@/lib/telemetry/operations'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 // Synthetic contract inputs, not Room8 evidence.
 const source = {
@@ -91,4 +93,37 @@ it('拒绝错误GLB指纹，不展示猜测边界', async () => {
   )
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('拒绝绘制'))
   expect(screen.queryByRole('img')).toBeNull()
+})
+
+it('初始空白只读，点击检测才读取并填值，保留工程假设和操作日志', async () => {
+  const known = { ...source, scene_code: 'KK-EEz16cmU14', asset_version: '20261102T025550Z-7f677509' }
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ ...data, scene_code: known.scene_code, asset_version: known.asset_version })))
+  vi.stubGlobal('fetch', fetcher)
+  const log = vi.spyOn(recorder, 'record')
+  render(<Context.Provider value={{ ...props, status: 'connected', source: known, jobs: [{ ...props.jobs[0], asset_version: known.asset_version }] }}><SpatialPanel summary /></Context.Provider>)
+  expect(fetcher).not.toHaveBeenCalled()
+  for (const input of screen.getAllByRole('textbox') as HTMLInputElement[]) {
+    expect(input.value).toBe(''); expect(input.readOnly).toBe(true)
+  }
+  fireEvent.click(screen.getByRole('button', { name: '一键检测' }))
+  await screen.findByDisplayValue('4个顶点（已有配置）')
+  expect(screen.getByDisplayValue('-1.35米（工程参考）')).toBeTruthy()
+  expect(screen.getByDisplayValue('1.85米（视频预设，非实测）')).toBeTruthy()
+  expect(screen.getByDisplayValue('3.20米（工程值，非实测）')).toBeTruthy()
+  expect(screen.getByDisplayValue('暂不支持')).toBeTruthy()
+  expect(screen.getByDisplayValue('本次未检测')).toBeTruthy()
+  expect(screen.queryByText('查看边界、点位与数据来源')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '一键检测' }))
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+  expect(log).toHaveBeenCalledWith('resource_refresh', expect.any(Function))
+})
+
+it('其他资产不套用Room8工程屋顶，读取失败不显示地面或边界值', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+  render(<Context.Provider value={{ ...props, status: 'connected' }}><SpatialPanel summary /></Context.Provider>)
+  fireEvent.click(screen.getByRole('button', { name: '一键检测' }))
+  await screen.findByRole('alert')
+  for (const input of screen.getAllByRole('textbox') as HTMLInputElement[]) expect(input.value).toBe('')
+  expect(screen.queryByText(/-1.35米/)).toBeNull()
+  expect(screen.queryByText(/已有边界/)).toBeNull()
 })

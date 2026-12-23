@@ -15,20 +15,29 @@ import {
   submitTest,
   SubmissionError,
   type PendingSubmission,
+  submissionSlot,
 } from './submission'
 import { Button } from '@/components/ui/button'
 import { pendingDiagnostic } from './pendingDiagnostic'
 import { recorder } from '@/lib/telemetry/operations'
-export function TestSubmissionPanel() {
+export interface WorkbenchSubmission {
+  profile: 'v15' | 'v15_controlled'
+  parameters: ControlledParameters
+  configurationConfirmed: boolean
+  sourceConfirmed: boolean
+}
+export function TestSubmissionPanel({ workbench }: { workbench?: WorkbenchSubmission }) {
   const r = useResources(),
     navigate = useNavigate()
   const [camera, setCamera] = useState('overview'),
-    [profile, setProfile] = useState<'r3' | 'v15' | 'v15_controlled'>('v15'),
+    [localProfile, setProfile] = useState<'r3' | 'v15' | 'v15_controlled'>('v15'),
     [confirmation, setConfirmation] = useState<string>(),
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<PendingSubmission | undefined>(restoreSubmission),
     [error, setError] = useState<SubmissionError>()
-  const [parameters, setParameters] = useState<ControlledParameters>({ ...controlledDefaults })
+  const [localParameters, setParameters] = useState<ControlledParameters>({ ...controlledDefaults })
+  const parameters = workbench?.parameters ?? localParameters
+  const profile = workbench?.profile ?? localProfile
   const [checkedConfiguration, setCheckedConfiguration] = useState<string>()
   const [preflightMessage, setPreflightMessage] = useState('')
   const lock = useRef(false)
@@ -60,6 +69,12 @@ export function TestSubmissionPanel() {
     }
   }
   const uncertain = pending && !pending.job_id ? pending : undefined
+  let storageBlocked = false
+  try { storageBlocked = Boolean(workbench && localStorage.getItem(submissionSlot) && !pending) }
+  catch { storageBlocked = Boolean(workbench) }
+  const pendingMismatch = Boolean(workbench && uncertain && (uncertain.payload.style_preset !== workbench.profile ||
+    (uncertain.payload.style_preset === 'v15_controlled' && JSON.stringify(controlledParameters(uncertain.payload.parameters)) !== JSON.stringify(controlledParameters(parameters)))))
+  const workbenchReady = !workbench || (workbench.configurationConfirmed && workbench.sourceConfirmed && !storageBlocked && !pendingMismatch)
   const effectiveCamera = uncertain?.payload.camera_mode ?? camera
   const effectiveProfile = uncertain?.payload.style_preset ?? profile
   const effectiveParameters = uncertain?.payload.style_preset === 'v15_controlled'
@@ -85,6 +100,7 @@ export function TestSubmissionPanel() {
       uncertain.payload.asset_version === r.source?.asset_version &&
       uncertain.payload.layout_version_id === r.source?.layout_version_id)
   const allowed =
+    workbenchReady &&
     !(effectiveProfile !== 'r3' && pending?.job_id) &&
     sameSource &&
     r.status === 'connected' &&
@@ -98,6 +114,9 @@ export function TestSubmissionPanel() {
           r.allowedCameras.includes(effectiveCamera as 'overview' | 'closeup')) &&
     r.source?.room_id === 'Room8'
   const submissionReason = busy ? '正在等待当前请求结果，请勿重复点击。'
+    : storageBlocked ? '浏览器存在无法识别的原提交记录，请保留原数据并核查，不能新建任务。'
+      : pendingMismatch ? '原待核对提交与本次参数不一致；请查看原任务，不会替换参数或提交键。'
+        : !workbenchReady ? '请先确认当前房间和本次参数；任何参数变化后需要重新确认。'
     : effectiveProfile !== 'r3' && pending?.job_id ? '已有任务记录，请查看原任务；不会新建第二个V15任务。'
       : r.status !== 'connected' ? '请先恢复页面顶部的真实服务连接。'
         : r.stale ? '当前来源为缓存数据，请先重新获取并核对资产版本。'
@@ -109,7 +128,7 @@ export function TestSubmissionPanel() {
                     : !confirmed ? '配置已就绪，请核对下方摘要并勾选独立任务确认。'
                       : '配置和确认已就绪；点击后将提交一次独立GPU任务。'
   async function checkConfiguration() {
-    if (!r.source || lock.current || !r.controlledAvailable) return
+    if (!r.source || lock.current || !r.controlledAvailable || !workbenchReady || r.stale || r.status !== 'connected') return
     lock.current = true
     setBusy(true)
     setCheckedConfiguration(undefined)
@@ -154,6 +173,11 @@ export function TestSubmissionPanel() {
     setBusy(true)
     setError(undefined)
     try {
+      if (workbench) {
+        const raw = localStorage.getItem(submissionSlot), latest = restoreSubmission()
+        if (raw && (!latest || latest.job_id || !pending || latest.key !== pending.key || JSON.stringify(latest.payload) !== JSON.stringify(pending.payload)))
+          throw new SubmissionError('浏览器原提交记录已变化，请先核对原任务，未发送新请求。', true)
+      }
       const request =
         pending && !pending.job_id
           ? pending
@@ -209,7 +233,7 @@ export function TestSubmissionPanel() {
             </p>
           )}
         </details>
-        <label className="field">
+        {!workbench && <label className="field">
           渲染方案
           <select
             aria-label="渲染方案"
@@ -226,7 +250,7 @@ export function TestSubmissionPanel() {
             <option value="v15_controlled">V15 · 自定义火烟（受控）</option>
             <option value="v15">V15 · 已确认18秒分镜</option>
           </select>
-        </label>
+        </label>}
         <p className="tiny muted">
           {effectiveProfile === 'v15_controlled'
             ? '18秒 · 1280×720 · 24帧/秒 · 432帧。固定分镜，仅接受下方受控参数。'
@@ -246,7 +270,7 @@ export function TestSubmissionPanel() {
               room8-v15-18s-movie03；用户已确认历史效果，导师审核未记录。新任务需独立审核。屋顶Z=1.85米为工程假设。
             </p>
             <p className="tiny muted">
-              本任务将占用GPU；历史同规格耗时约78分钟，仅作预算参考。演示滑块不参与提交。
+              本任务将占用GPU；历史同规格耗时约78分钟，仅作预算参考。{workbench ? '使用工作台已确认方案；不会修改固定V15基线。' : '演示滑块不参与提交。'}
             </p>
           </>
         )}
@@ -270,7 +294,7 @@ export function TestSubmissionPanel() {
             </select>
           </label>
         )}
-        {effectiveProfile === 'v15_controlled' && (
+        {effectiveProfile === 'v15_controlled' && !workbench && (
           <fieldset disabled={busy || !r.controlledAvailable}>
             <legend>受控参数（独立实验，不改变固定V15）</legend>
             <p className="action-explanation">来源：{uncertain ? '原提交记录的锁定配置，不能换参数重发' : '当前受控表单'}。这里的数值只有在实际提交后才影响新任务，不会实时改变左侧模型或历史视频。</p>
@@ -330,6 +354,9 @@ export function TestSubmissionPanel() {
             </Button>
           </fieldset>
         )}
+        {effectiveProfile === 'v15_controlled' && workbench && <Button variant="outline"
+          disabled={busy || !workbenchReady || !r.source || r.stale || r.status !== 'connected' || !r.controlledAvailable}
+          onClick={() => void checkConfiguration()}>核对实际配置（不渲染）</Button>}
         {effectiveProfile === 'v15_controlled' && !r.controlledAvailable && (
           <p role="status">受控参数接口待部署；不会提交或模拟渲染结果。</p>
         )}
@@ -338,7 +365,7 @@ export function TestSubmissionPanel() {
         )}
         <h3>本次提交摘要</h3>
         <dl className="data-list">
-          <div><dt>参数来源</dt><dd>{uncertain ? '浏览器原待核对提交（复用原键）' : effectiveProfile === 'v15_controlled' ? '当前受控表单（非演示草稿）' : '冻结方案配置；不采用下方演示滑块'}</dd></div>
+          <div><dt>参数来源</dt><dd>{uncertain ? '浏览器原待核对提交（复用原键）' : effectiveProfile === 'v15_controlled' ? workbench ? '工作台已确认参数' : '当前受控表单（非演示草稿）' : '冻结方案配置；不采用自定义参数'}</dd></div>
           <div><dt>输出规格</dt><dd>{effectiveProfile === 'r3' ? '4秒 · 960×540 · 12fps · 48帧' : '18秒 · 1280×720 · 24fps · 432帧'}</dd></div>
           <div><dt>镜头与时序</dt><dd>{effectiveProfile === 'r3' ? `测试机位：${effectiveCamera}` : `5秒切换至总览；${effectiveProfile === 'v15_controlled' ? 5 + (effectiveParameters.spread_duration_s ?? 7) : 12}秒进入后期持续燃烧，18秒结束展示`}</dd></div>
           {effectiveProfile === 'v15_controlled' && <div><dt>本次参数摘要</dt><dd>{controlledRules.map(([name, label]) => `${label} ${effectiveParameters[name] ?? controlledDefaults[name]}`).join('；')}</dd></div>}
