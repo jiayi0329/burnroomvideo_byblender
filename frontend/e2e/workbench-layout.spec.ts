@@ -1,5 +1,37 @@
 import { test, expect } from '@playwright/test'
 
+test('受控登记明确确认一次后进入独立资产配置，不启动构建', async ({ page }) => {
+  const id = 'import-' + 'a'.repeat(32), version = 'scan-' + 'b'.repeat(32), asset = 'asset-' + 'd'.repeat(32), sha = 'c'.repeat(64)
+  let registered = false
+  const posts: string[] = []
+  await page.route('**/local-service/status', route => route.fulfill({ json: { configured: true } }))
+  await page.route('**/api/**', route => {
+    const request = route.request(), path = new URL(request.url()).pathname
+    if (request.method() === 'POST') {
+      posts.push(path)
+      if (!path.endsWith('/processing-target')) return route.fulfill({ status: 403, json: {} })
+      registered = true
+      return route.fulfill({ status: 201, json: { import_id: id, version_id: version, manifest_sha256: sha, asset_id: asset, state: 'ready', creates_render_task: false, render_enabled: false } })
+    }
+    return route.fulfill({ json: path.endsWith('/processing-target')
+      ? { import_id: id, version_id: version, manifest_sha256: sha, state: registered ? 'ready' : 'registration_required', asset_id: registered ? asset : null, creates_asset: false, render_enabled: false, registration_enabled: true }
+      : path.endsWith('/sources') ? { sources: [] }
+        : path.endsWith('/spatial-versions') ? { versions: [] }
+          : path.endsWith('/scene-builds') ? { jobs: [] }
+            : path === `/api/model-assets/${asset}` ? { asset_id: asset, kind: 'scan_zip', filename: 'TEST-scan.zip', size_bytes: 100, sha256: sha, status: 'awaiting_spatial_configuration', validation: 'passed' }
+              : path === '/api/model-assets/options' ? { spatial_api_available: true, cpu_obj_processing_enabled: false, scene_build: { api_available: true, submission_enabled: false } } : {} })
+  })
+  await page.goto(`/workbench?import=${id}&scan_version=${version}`)
+  await expect(page.getByRole('button', { name: '确认登记处理资产' })).toBeDisabled()
+  await page.getByLabel('确认将此导入版本登记为可处理资产').check()
+  await page.getByRole('button', { name: '确认登记处理资产' }).click()
+  await page.getByRole('link', { name: '打开该资产的空间配置' }).click()
+  await expect(page.getByText('尚未保存房间边界')).toBeVisible()
+  await expect(page.getByText('尚无房间构建任务')).toBeVisible()
+  expect(posts).toEqual([`/api/vendor-cloud/v2/imports/${id}/processing-target`])
+  await page.screenshot({ path: 'test-results/processing-registration.png', fullPage: true })
+})
+
 test('导入版本尚无处理登记时明确阻塞，不能借用Room8', async ({ page }) => {
   const id = 'import-' + 'a'.repeat(32), version = 'scan-' + 'b'.repeat(32)
   await page.route('**/local-service/status', route => route.fulfill({ json: { configured: true } }))

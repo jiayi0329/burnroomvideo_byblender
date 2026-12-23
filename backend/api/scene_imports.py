@@ -47,5 +47,17 @@ def read(import_id:str):return call(service.read,import_id)
 def processing_target(import_id:str):return call(service.processing_target,import_id)
 
 
+class ProcessingBody(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    version_id:str=Field(pattern=r'^scan-[a-f0-9]{32}$')
+    manifest_sha256:str=Field(pattern=r'^[a-f0-9]{64}$')
+    confirmed:bool=Field(strict=True)
+
+
+@router.post('/imports/{import_id}/processing-target',status_code=201)
+def register_processing_target(import_id:str,body:ProcessingBody,idempotency_key:str=Header(alias='Idempotency-Key')):
+    return call(service.register_processing_target,import_id,body.version_id,body.manifest_sha256,idempotency_key,body.confirmed)
+
+
 @router.get('/submissions/{key_hash}')
 def recover(key_hash:str):return call(service.recover,key_hash)

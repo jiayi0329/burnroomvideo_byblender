@@ -10,7 +10,7 @@ function open(path: string) { return render(<MemoryRouter initialEntries={[path]
 it('三个主入口完整，模型预览不伪造视频或空间检测', () => {
   const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
   open('/scenes')
-  for (const title of ['火灾处理与渲染工作台', '任务与成果中心', '场景资源库']) {
+  for (const title of ['火灾处理与渲染工作台', '视频结果', '场景资源库']) {
     fireEvent.click(screen.getByRole('link', { name: new RegExp(title) }))
     expect(screen.getByRole('heading', { level: 1, name: title === '场景资源库' ? '导入云端模型' : title })).toBeTruthy()
   }

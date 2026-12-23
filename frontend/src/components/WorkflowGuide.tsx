@@ -12,7 +12,7 @@ export function WorkflowGuide() {
   const location = useLocation(), resources = useResources()
   const uploaded = new URLSearchParams(location.search).get('asset')
   const current = steps.find(s => s.path === location.pathname) ?? steps[0]
-  if (['/scenes', '/workbench', '/processing', '/simulation'].includes(location.pathname)) return null
+  if (['/scenes', '/workbench', '/processing', '/simulation', '/results'].includes(location.pathname)) return null
   return (
     <section className="workflow-guide" aria-label="业务流程与当前对象">
       <nav aria-label="业务步骤">

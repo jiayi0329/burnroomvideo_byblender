@@ -12,6 +12,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 it('路由和日志只开放指定云端契约，不接收凭证路径', () => {
   expect(assetRoute('/api/vendor-cloud/v2/imports','GET')).toBe(true)
   expect(assetRoute('/api/vendor-cloud/v2/imports','POST')).toBe(true)
+  expect(assetRoute('/api/vendor-cloud/v2/imports/import-'+'a'.repeat(32)+'/processing-target','POST')).toBe(true)
+  expect(assetRoute('/api/vendor-cloud/v2/imports/import-'+'a'.repeat(32)+'/processing-target','DELETE')).toBe(false)
   expect(assetRoute('/api/vendor-cloud/v2/submissions/'+'a'.repeat(64),'GET')).toBe(true)
   expect(assetRoute('/api/vendor-cloud/v2/submissions/'+'a'.repeat(64),'POST')).toBe(false)
   expect(assetRoute('/api/vendor-cloud/v2/login','POST')).toBe(false)

@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 import { requestLog } from './readonly-proxy.ts'
 
 export function assetRoute(path: string, method: string) {
-  if (/^\/api\/vendor-cloud\/v2\/imports\/import-[a-f0-9]{32}\/processing-target$/.test(path)) return method === 'GET'
+  if (/^\/api\/vendor-cloud\/v2\/imports\/import-[a-f0-9]{32}\/processing-target$/.test(path)) return method === 'GET' || method === 'POST'
   if (path === '/api/vendor-cloud/v2/imports') return method === 'GET' || method === 'POST'
   if (/^\/api\/vendor-cloud\/v2\/(?:options|scenes\/[A-Za-z0-9_-]{1,96}|imports\/import-[a-f0-9]{32}|submissions\/[a-f0-9]{64})$/.test(path)) return method === 'GET'
   if (path === '/api/vendor-cloud/imports') return method === 'POST'
@@ -110,7 +110,9 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
     if (
       writing &&
       env[
-        url.pathname.startsWith('/api/vendor-cloud')
+        url.pathname.endsWith('/processing-target')
+          ? 'ROOM_PROCESSING_REGISTER_ENABLED'
+          : url.pathname.startsWith('/api/vendor-cloud')
           ? 'ROOM_CLOUD_IMPORT_ENABLED'
           : url.pathname.includes('/scene-builds')
           ? 'ROOM_SCENE_BUILD_ENABLED'
@@ -162,6 +164,11 @@ export function modelAssetProxy(env: Record<string, string>): Plugin {
             ? error.detail!.code!
             : 'asset_request_failed',
         )
+      }
+      if (method === 'GET' && url.pathname.endsWith('/processing-target')) {
+        const result = await upstream.json() as Record<string, unknown>
+        res.setHeader('Content-Type', 'application/json'); ok = true
+        return res.end(JSON.stringify({ ...result, registration_enabled: result.registration_enabled === true && env.ROOM_PROCESSING_REGISTER_ENABLED === '1' }))
       }
       if (url.pathname === '/api/vendor-cloud/options') {
         const options = await upstream.json() as Record<string, unknown>

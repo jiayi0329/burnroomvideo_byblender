@@ -27,8 +27,8 @@ const navigation = [
   },
   {
     to: '/results',
-    title: '任务与成果中心',
-    subtitle: '过程与交付',
+    title: '视频结果',
+    subtitle: '进度 · 播放 · 下载',
     icon: FolderKanban,
     number: '03',
   },

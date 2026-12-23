@@ -19,7 +19,8 @@ def options():
     return {'schema_version':2,'read_enabled':enabled() and old['read_enabled'],
         'import_enabled':enabled() and old['import_enabled'] and configured,
         'credential_configured':old['credential_configured'],'progress_available':True,
-        'history_scope':'controlled_workspace','history_limit':5,'render_enabled':False}
+        'history_scope':'controlled_workspace','history_limit':5,'render_enabled':False,
+        'processing_registration_enabled':enabled() and os.getenv('SCENE_PROCESSING_REGISTER_ENABLED')=='1'}
 
 
 def require_read():
@@ -64,7 +65,8 @@ def processing_target(import_id):
     """Resolve only an explicitly provenance-bound registry entry; never register on GET."""
     source=read(import_id)
     result=source.get('result')
-    base={'import_id':import_id,'asset_id':None,'render_enabled':False,'creates_asset':False}
+    base={'import_id':import_id,'asset_id':None,'render_enabled':False,'creates_asset':False,
+          'registration_enabled':enabled() and os.getenv('SCENE_PROCESSING_REGISTER_ENABLED')=='1'}
     if source.get('state')!='completed':return {**base,'state':'import_not_completed'}
     if not isinstance(result,dict) or not re.fullmatch(r'scan-[a-f0-9]{32}',result.get('version_id','')):
         raise cloud.assets.AssetError(409,'scene_processing_source_invalid')
@@ -84,3 +86,15 @@ def processing_target(import_id):
     if record.get('kind')!='scan_zip' or record.get('status')!='awaiting_spatial_configuration':
         return {**base,'state':'asset_not_ready'}
     return {**base,'state':'ready','asset_id':asset_id}
+
+
+@traced('scene.import','register_processing_target')
+def register_processing_target(import_id,version_id,manifest_sha256,key,confirmed):
+    require_read()
+    if confirmed is not True:raise cloud.assets.AssetError(422,'scene_processing_confirmation_required')
+    if os.getenv('SCENE_PROCESSING_REGISTER_ENABLED')!='1':raise cloud.assets.AssetError(403,'scene_processing_registration_disabled')
+    if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,96}',key):raise cloud.assets.AssetError(422,'scene_processing_key_required')
+    from backend.services.scene_processing_registration import register
+    source=read(import_id)
+    return {**register(source,version_id,manifest_sha256,key),'import_id':import_id,
+            'version_id':version_id,'manifest_sha256':manifest_sha256,'creates_render_task':False}
