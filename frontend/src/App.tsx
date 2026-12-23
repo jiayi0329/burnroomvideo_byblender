@@ -2,15 +2,13 @@ import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 're
 import {
   Flame,
   Layers3,
-  ScanLine,
   FolderKanban,
   Cable,
   ShieldCheck,
   ChevronRight,
 } from 'lucide-react'
 import { SceneLibraryPage } from '@/pages/SceneLibraryPage'
-import { RoomProcessingPage } from '@/pages/RoomProcessingPage'
-import { SimulationPage } from '@/pages/SimulationPage'
+import { WorkbenchPage } from '@/pages/WorkbenchPage'
 import { ResultsPage } from '@/pages/ResultsPage'
 import { recorder } from '@/lib/telemetry/operations'
 import { ResourceProvider } from '@/features/resources/ResourceProvider'
@@ -21,21 +19,26 @@ import { WorkflowGuide } from '@/components/WorkflowGuide'
 const navigation = [
   { to: '/scenes', title: '场景资源库', subtitle: '数据与资产', icon: Layers3, number: '01' },
   {
-    to: '/processing',
-    title: '房间处理工作台',
-    subtitle: '空间提取与核验',
-    icon: ScanLine,
+    to: '/workbench',
+    title: '火灾处理与渲染工作台',
+    subtitle: '房间 → 火烟 → 视频',
+    icon: Flame,
     number: '02',
   },
-  { to: '/simulation', title: '火灾模拟工作台', subtitle: '预览与参数', icon: Flame, number: '03' },
   {
     to: '/results',
     title: '任务与成果中心',
     subtitle: '过程与交付',
     icon: FolderKanban,
-    number: '04',
+    number: '03',
   },
 ]
+function LegacyWorkbenchRedirect({ step }: { step: string }) {
+  const location = useLocation()
+  const query = new URLSearchParams(location.search)
+  query.set('step', step)
+  return <Navigate to={`/workbench?${query}`} replace />
+}
 export function AppShell() {
   const resources = useResources()
   const location = useLocation()
@@ -140,8 +143,9 @@ export function AppShell() {
           <Routes>
             <Route path="/" element={<Navigate to="/scenes" replace />} />
             <Route path="/scenes" element={<SceneLibraryPage />} />
-            <Route path="/processing" element={<RoomProcessingPage />} />
-            <Route path="/simulation" element={<SimulationPage />} />
+            <Route path="/workbench" element={<WorkbenchPage />} />
+            <Route path="/processing" element={<LegacyWorkbenchRedirect step="room" />} />
+            <Route path="/simulation" element={<LegacyWorkbenchRedirect step="fire" />} />
             <Route path="/results" element={<ResultsPage />} />
             <Route path="*" element={<Navigate to="/scenes" replace />} />
           </Routes>

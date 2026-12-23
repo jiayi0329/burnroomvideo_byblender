@@ -11,6 +11,7 @@ export interface ImportJob {
   created_at?: string; completed_files: number; total_files: number | null
   downloaded_bytes: number; total_download_bytes: number | null; current_file?: string | null
   files: ImportFile[]; error_code?: string | null; revision?: number
+  result?: { version_id: string; manifest_sha256: string; spatial_status?: string } | null
 }
 export const validImportId = (value: unknown): value is string => typeof value === 'string' && /^import-[a-f0-9]{32}$/.test(value)
 export function parseJob(value: unknown): ImportJob {

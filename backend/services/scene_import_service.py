@@ -57,3 +57,30 @@ def recent(limit=5):
 def recover(key_hash):
     require_read()
     with connect() as conn:return repository.by_key(conn,key_hash)
+
+
+@traced('scene.import','resolve_processing_target')
+def processing_target(import_id):
+    """Resolve only an explicitly provenance-bound registry entry; never register on GET."""
+    source=read(import_id)
+    result=source.get('result')
+    base={'import_id':import_id,'asset_id':None,'render_enabled':False,'creates_asset':False}
+    if source.get('state')!='completed':return {**base,'state':'import_not_completed'}
+    if not isinstance(result,dict) or not re.fullmatch(r'scan-[a-f0-9]{32}',result.get('version_id','')):
+        raise cloud.assets.AssetError(409,'scene_processing_source_invalid')
+    manifest=result.get('manifest_sha256')
+    if not isinstance(manifest,str) or not re.fullmatch(r'[a-f0-9]{64}',manifest):
+        raise cloud.assets.AssetError(409,'scene_processing_source_invalid')
+    base.update(version_id=result['version_id'],manifest_sha256=manifest)
+    # A database numeric file asset ID is not an independent model asset ID.
+    asset_id='asset-'+hashlib.sha256(('scene-processing:'+import_id+':'+manifest).encode()).hexdigest()[:32]
+    try:record=cloud.assets.read(asset_id)
+    except cloud.assets.AssetError as exc:
+        if exc.code=='asset_not_found':return {**base,'state':'registration_required'}
+        raise
+    expected={'import_id':import_id,'version_id':result['version_id'],'manifest_sha256':manifest}
+    if record.get('source_import')!=expected or record.get('asset_id')!=asset_id:
+        raise cloud.assets.AssetError(409,'scene_processing_binding_mismatch')
+    if record.get('kind')!='scan_zip' or record.get('status')!='awaiting_spatial_configuration':
+        return {**base,'state':'asset_not_ready'}
+    return {**base,'state':'ready','asset_id':asset_id}

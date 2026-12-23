@@ -4,8 +4,7 @@ import { recorder } from '@/lib/telemetry/operations'
 
 const steps = [
   { path: '/scenes', label: '导入模型', hint: '输入厂商场景码' },
-  { path: '/processing', label: '空间配置与处理', hint: '边界核验 → 生成房间模型' },
-  { path: '/simulation', label: '火灾参数', hint: '选择有效房间 → 核对配置' },
+  { path: '/workbench', label: '处理与渲染', hint: '房间 → 火烟参数 → 视频设置' },
   { path: '/results', label: '成果下载', hint: '任务进度 → 视频与报告' },
 ]
 
@@ -13,12 +12,12 @@ export function WorkflowGuide() {
   const location = useLocation(), resources = useResources()
   const uploaded = new URLSearchParams(location.search).get('asset')
   const current = steps.find(s => s.path === location.pathname) ?? steps[0]
-  if (location.pathname === '/scenes') return null
+  if (['/scenes', '/workbench', '/processing', '/simulation'].includes(location.pathname)) return null
   return (
     <section className="workflow-guide" aria-label="业务流程与当前对象">
       <nav aria-label="业务步骤">
         {steps.map((s, i) => (
-          <Link key={s.path} to={s.path === '/processing' && uploaded ? `/processing?asset=${encodeURIComponent(uploaded)}` : s.path}
+          <Link key={s.path} to={s.path === '/workbench' && uploaded ? `/workbench?asset=${encodeURIComponent(uploaded)}` : s.path}
             aria-current={current.path === s.path ? 'step' : undefined}
             onClick={() => recorder.record('navigate')}>
             <span className="workflow-number">{i + 1}</span>

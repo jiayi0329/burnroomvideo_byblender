@@ -1,5 +1,9 @@
 # 阶段性发布与基线记录
 
+## 场景导入v2：隔离存储技术验收，非生产发布
+
+独立PostgreSQL16、MinIO及API测试容器使用5份合成源文件，通过迁移指纹/角色权限、对象回读SHA、发布事务回滚、幂等及重复场景摘要恢复、最近五条查询。回执`release/out/scene-storage-trials/review-a3374004179a/receipt.json`，SHA`6841ceba478dc8a48a22d0e98b88dfb8c6533ca0ee3c9f233e9b9031c7feb150`。临时容器/网络清理成功，生产运行配置不变；未运行厂商下载、工作器、Blender或GPU。不据此宣称生产导入闭环完成。候选仅本地准备，未构建/部署；原首次CRLF计划校验失败证据保留。
+
 ## 2026-12-15 真实扫描静态CPU技术验收（隔离，未发布）
 
 一次真实全扫描静态构建产出BLEND/GLB，9204三角形及22点信息核对通过，本地输出SHA匹配。未更新生产或进行GPU渲染。map_Ka警告、transmissionFactor=1仍需浏览器只读核验，不宣称材质视觉通过，见[记录](STATIC_SCAN_ACCEPTANCE.md)。

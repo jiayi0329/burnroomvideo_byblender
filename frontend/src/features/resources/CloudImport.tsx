@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { assetRequest, AssetRequestError } from './modelAssets'
 import { cloudBase as api, keyDigest, legacySlot, parseJob, pendingRecord, pendingSlot, terminalStates, validImportId } from './cloudImportV2'
 import type { ImportJob, Pending } from './cloudImportV2'
+import { Link } from 'react-router-dom'
+import { recorder } from '@/lib/telemetry/operations'
 
 type Capability = { schema_version: number; read_enabled: boolean; import_enabled: boolean }
 type Summary = Pick<ImportJob,'import_id'|'scene_code'|'scene_name'|'state'|'created_at'>
@@ -148,6 +150,7 @@ export function CloudImport({configured=true}:{configured?:boolean}) {
       {canContinue&&<Button variant="outline" disabled={busy} onClick={()=>void nextScene()}>导入其他场景</Button>}
     </section>}
     {job?.files.length ? <section className="panel import-main" aria-label="文件检查结果"><h2>文件检查结果</h2><div className="import-table-wrap"><table className="import-files"><thead><tr><th>文件名</th><th>大小</th><th>下载</th><th>检查</th><th>存储</th></tr></thead><tbody>{job.files.map(file=><tr key={file.relative_path}><td>{file.relative_path}</td><td>{file.size_bytes===null?'待确认':`${(file.size_bytes/1024).toFixed(1)} KB`}</td><td>{file.download_status==='completed'?'已完成':file.download_status==='failed'?'失败':'等待中'}</td><td>{file.validation_status==='passed'?'通过':file.validation_status==='failed'?'失败':'待检查'}</td><td>{file.storage_status==='verified'?'已核验':file.storage_status==='failed'?'失败':'待保存'}</td></tr>)}</tbody></table></div><p className="panel-note">文件完整不代表空间单位及渲染适用性已确认。</p></section>:completed?<p>暂未取得文件清单，请重新查询原任务。</p>:null}
+    {completed && job?.result && /^scan-[a-f0-9]{32}$/.test(job.result.version_id) && <section className="panel import-main"><h2>下一步：房间处理</h2><p>导入文件已完成，进入工作台核对处理资产。空间单位、房间边界和渲染适用性仍需确认。</p><Link to={`/workbench?import=${encodeURIComponent(job.import_id)}&scan_version=${encodeURIComponent(job.result.version_id)}`} onClick={() => recorder.record('navigate')}>进入处理与渲染工作台 →</Link></section>}
     {message&&<div role="status" className="info-note">{message}</div>}
     <details className="panel import-history"><summary>最近导入记录（最多5次）</summary>{historyError?<p>记录暂不可用，请稍后刷新。</p>:history.length?<ul>{history.map(item=><li key={item.import_id}><div><strong>{item.scene_name||item.scene_code}</strong><small>{item.created_at?new Date(item.created_at).toLocaleString():'时间未提供'} · {states[item.state]||'待核对'}</small></div><Button variant="outline" disabled={busy||!readReady} onClick={()=>{setJob(undefined);setSelected(item.import_id);setRetry(n=>n+1)}}>{terminalStates.includes(item.state)?'查看结果':'查看进度'}</Button></li>)}</ul>:<p>{readReady?'暂无导入记录':'连接后可查看导入记录'}</p>}</details>
     <details className="import-technical"><summary>技术详情</summary>{diagnostic&&<p>{diagnostic}</p>}{job&&<p>导入编号：{job.import_id} {job.error_code}</p>}{job?.files.map(file=><p key={file.relative_path}>{file.relative_path}：{file.sha256||'SHA待确认'}</p>)}{legacy&&<><p>旧版导入记录尚未核对，新提交暂时锁定。</p><Button disabled={busy} onClick={()=>void checkLegacy()}>核对旧版记录</Button></>}{initial.blocked&&<p>本地提交记录无法读取，请保留浏览器数据并联系管理员。</p>}</details>

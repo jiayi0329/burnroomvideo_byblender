@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { requestLog } from './readonly-proxy.ts'
 
 export function assetRoute(path: string, method: string) {
+  if (/^\/api\/vendor-cloud\/v2\/imports\/import-[a-f0-9]{32}\/processing-target$/.test(path)) return method === 'GET'
   if (path === '/api/vendor-cloud/v2/imports') return method === 'GET' || method === 'POST'
   if (/^\/api\/vendor-cloud\/v2\/(?:options|scenes\/[A-Za-z0-9_-]{1,96}|imports\/import-[a-f0-9]{32}|submissions\/[a-f0-9]{64})$/.test(path)) return method === 'GET'
   if (path === '/api/vendor-cloud/imports') return method === 'POST'

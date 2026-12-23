@@ -43,5 +43,9 @@ def recent(limit:int=Query(default=5,ge=1,le=5)):return call(service.recent,limi
 def read(import_id:str):return call(service.read,import_id)
 
 
+@router.get('/imports/{import_id}/processing-target')
+def processing_target(import_id:str):return call(service.processing_target,import_id)
+
+
 @router.get('/submissions/{key_hash}')
 def recover(key_hash:str):return call(service.recover,key_hash)
