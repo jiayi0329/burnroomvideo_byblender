@@ -38,6 +38,11 @@ def coordinate(cfg,directory,*,authorized=False):
     def original():
         value=probe()
         return value['actual_runtime']==runtime and value['compose_sha256']==hashes and idle(value)
+    def closed():
+        from tools.integration.scene_import_candidate_trial import GATES
+        code='import os,json;print(json.dumps({k:os.getenv(k,"0") for k in '+repr(GATES)+'}))'
+        value=json.loads(subprocess.check_output(['docker','exec',container(),'/usr/bin/python3','-B','-c',code],text=True,timeout=30))
+        return all(v=='0' for v in value.values())
     def inputs_unchanged():
         encoded=base64.b64encode(json.dumps(cfg['protected_inputs']).encode()).decode()
         ids=subprocess.check_output(['docker','ps','-q','--filter','label=com.docker.compose.service=app-server',
@@ -61,7 +66,13 @@ def coordinate(cfg,directory,*,authorized=False):
         found=os.fstat(handle.fileno())
         if cfg['expected_lock']!={'inode':found.st_ino,'device':found.st_dev}:raise ValueError('Lock changed')
         fcntl.flock(handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if not original() or not inputs_unchanged():raise ValueError('Protected runtime changed')
+        if not original() or not inputs_unchanged() or not closed():raise ValueError('Protected runtime changed')
+        pg=subprocess.check_output(['docker','ps','-q','--filter','label=com.docker.compose.service=postgres',
+            '--filter','label=com.docker.compose.project='+runtime['project']],text=True,timeout=30).split()
+        if pg!=[cfg['postgres_container_id']]:raise ValueError('Postgres container changed')
+        subprocess.run(['docker','exec',pg[0],'/bin/sh','-c',
+            'test "$POSTGRES_DB" = burnroom && test "${POSTGRES_USER:-postgres}" = postgres'],
+            check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=30)
         save({'pending_stage':'backup'})
         try:
             receipt=backup(runtime,hashes,cfg['postgres_container_id'],original,handle.fileno(),
@@ -78,7 +89,7 @@ def coordinate(cfg,directory,*,authorized=False):
             with override.open('xb') as stream:stream.write(raw)
             save({'pending_stage':'switch_app','override':str(override)})
             switch_app(runtime,str(override),expected_image_id=cfg['candidate_image_id'],candidate_tag=cfg['candidate_image'],
-                       verify_current=original,verify_idle_and_closed=original,save=save,authorized=True,override_sha256=cfg['override_sha256'])
+                       verify_current=original,verify_idle_and_closed=lambda:original() and closed(),save=save,authorized=True,override_sha256=cfg['override_sha256'])
             state=reconcile(runtime,cfg['candidate_image_id'],cfg['candidate_image'],str(override))
             if state.get('verified') is not True or state['state']!='candidate':raise ValueError('Post-switch runtime differs')
             save({'pending_stage':'readonly_http','stages':['backup','storage','switch_app']})

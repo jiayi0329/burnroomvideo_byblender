@@ -18,7 +18,8 @@ class AdapterTests(unittest.TestCase):
     @patch('tools.integration.scene_import_storage_adapter.provision_private_bucket',side_effect=RuntimeError('secret'))
     def test_bucket_failure_preserves_migration(self,*mocks):
         saved=[]
-        result=configure_storage(MagicMock(),MagicMock(),saved.append,authorized=True,**self.args())
+        client=MagicMock();client.bucket_exists.return_value=False
+        result=configure_storage(MagicMock(),client,saved.append,authorized=True,**self.args())
         self.assertTrue(result['migration_committed'])
         self.assertFalse(result['success']);self.assertTrue(result['reconciliation_required'])
         self.assertNotIn('secret',str(result))
@@ -34,5 +35,6 @@ class AdapterTests(unittest.TestCase):
     @patch('tools.integration.scene_import_storage_adapter.apply_002',side_effect=RuntimeError())
     def test_migration_failure_never_calls_bucket(self,*mocks):
         client=MagicMock()
+        client.bucket_exists.return_value=False
         result=configure_storage(MagicMock(),client,lambda r:None,authorized=True,**self.args())
-        self.assertFalse(result['migration_committed']);self.assertEqual(client.mock_calls,[])
+        self.assertFalse(result['migration_committed']);client.make_bucket.assert_not_called()

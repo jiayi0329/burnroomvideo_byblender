@@ -16,6 +16,10 @@ def configure_storage(connect_admin, client, save, *, raw_sql, sql_sha, role,
     validate_backup(backup,runtime,compose_sha256)
     result={'migration_committed':False,'bucket_created':False,'success':False,
             'automatic_database_restore':False,'automatic_object_cleanup':False}
+    # This release was reviewed with an absent bucket. Do not adopt a raced or
+    # pre-existing bucket with unknown ownership/access merely because it has no policy.
+    if client.bucket_exists('burnscape-scan-imports'):
+        raise ValueError('Reviewed absent bucket now exists; reconcile before migration')
     result['pending_stage']='migration';save(dict(result))
     try:
         with stage('scene.import.release','production_002_transaction'):

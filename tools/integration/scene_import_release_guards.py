@@ -31,7 +31,7 @@ def rollback_arguments(runtime, override):
     files = runtime['compose_files']
     if not isinstance(files, list) or not files or any(not p.startswith('/home/zhaojy/burnroom-prod/') or '..' in PurePosixPath(p).parts for p in files):
         raise ValueError('Unexpected Compose chain')
-    return ['docker', 'compose', '--project-name', runtime['project'],
+    return ['docker', 'compose', '--project-directory', runtime['working_dir'], '--project-name', runtime['project'],
             *(arg for p in [*files, str(path)] for arg in ('-f',p)),
             'up', '-d', '--no-deps', '--pull', 'never', 'app-server']
 

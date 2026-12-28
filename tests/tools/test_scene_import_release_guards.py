@@ -24,7 +24,7 @@ class ReleaseGuards(unittest.TestCase):
         with self.assertRaises(ValueError): validate_backup(receipt,runtime,chain)
 
     def test_rollback_only_app_preserves_chain(self):
-        runtime={'project':'fixture','compose_files':['/home/zhaojy/burnroom-prod/base.yml']}
+        runtime={'project':'fixture','working_dir':'/home/zhaojy/burnroom-prod','compose_files':['/home/zhaojy/burnroom-prod/base.yml']}
         args=rollback_arguments(runtime,'/home/zhaojy/burnroom-prod/new/rollback.yml')
         self.assertEqual(args[-1], 'app-server'); self.assertIn('--no-deps',args)
         with self.assertRaises(ValueError): rollback_arguments(runtime,'/tmp/rollback.yml')
