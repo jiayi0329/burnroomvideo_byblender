@@ -36,6 +36,7 @@ for(const lostResponse of [false,true]){
   const panel=page.getByRole('region',{name:'云端模型导入'})
   await panel.getByLabel('场景码',{exact:true}).fill('NEW-SCAN')
   await panel.getByRole('button',{name:'查询场景',exact:true}).click()
+  if(!lostResponse) await panel.screenshot({path:'test-results/scene-query-confirm.png'})
   await expect(panel.getByRole('button',{name:'确认导入',exact:true})).toBeDisabled()
   await panel.getByRole('checkbox').check()
   await panel.getByRole('button',{name:'确认导入',exact:true}).click()
@@ -46,8 +47,10 @@ for(const lostResponse of [false,true]){
   }else{
     await expect(panel.getByText('下载文件 · 2／5')).toBeVisible()
     await expect(panel.getByRole('status').filter({hasText:'texture1.jpg'})).toBeVisible()
+    await panel.screenshot({path:'test-results/scene-import-progress.png'})
     await expect(panel.getByRole('heading',{name:'导入完成'})).toBeVisible({timeout:12000})
     await expect(panel.getByRole('cell',{name:'已核验',exact:true})).toBeVisible()
+    await panel.screenshot({path:'test-results/scene-file-results.png'})
     const before=reads;await page.waitForTimeout(2300);expect(reads).toBe(before)
     await page.reload();await expect(panel.getByRole('heading',{name:'导入完成'})).toBeVisible()
   }

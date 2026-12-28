@@ -32,7 +32,7 @@ $BackendModules = @{
     'adapters/postgres' = @('database', 'room_asset_repository', 'room_job_repository', 'scene_import_repository')
     'adapters/minio' = @('s3_io', 'room_objects', 'scan_objects')
     cli = @('import_rooms', 'check_catalog', 'log_timeline', 'register_room_assets', 'run_room_job', 'run_model_build', 'run_scene_import')
-    services = @('observability', 'request_logging', 'room_registration', 'room_job_service', 'room_video', 'room_spatial_context', 'room_v15_service', 'room_v15_runtime', 'room_job_report', 'model_assets', 'model_point_adapter', 'model_spatial', 'model_spatial_review', 'model_build', 'model_build_runtime', 'vendor_cloud', 'scene_import_service', 'scene_import_worker')
+    services = @('observability', 'request_logging', 'room_registration', 'room_job_service', 'room_video', 'room_spatial_context', 'room_v15_service', 'room_v15_runtime', 'room_job_report', 'model_assets', 'model_point_adapter', 'model_spatial', 'model_spatial_review', 'model_build', 'model_build_runtime', 'vendor_cloud', 'scene_import_service', 'scene_import_worker', 'scene_processing_registration')
 }
 $BackendFiles = @('backend/__init__.py', 'backend/paths.py', 'backend/adapters/__init__.py', 'backend/database/migrations/001_rooms.sql', 'backend/database/migrations/002_scene_imports.sql', 'configs/processing/model_scene_build_v1.json', 'backend/blender/model_asset_build.py')
 foreach ($Group in $BackendModules.Keys) {
