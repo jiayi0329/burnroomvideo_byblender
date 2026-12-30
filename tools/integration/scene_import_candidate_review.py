@@ -36,7 +36,7 @@ def prepare(review_path,receipt_path,output_root):
             if not member.isfile() or not member.name.startswith('source/'):raise ValueError('Unexpected source archive')
             relative=member.name[len('source/'):]
             if '..' in Path(relative).parts or relative.startswith('/'):raise ValueError('Unsafe source path')
-            if relative.startswith(('backend/','configs/processing/')):
+            if relative.startswith(('backend/','configs/processing/','render_engine/controlled_v15/')):
                 data=archive.extractfile(member).read()
                 if sha(data)!=review['source_sha256'][relative]:raise ValueError('Source SHA differs')
                 install['install/'+relative]=data
@@ -47,6 +47,7 @@ def prepare(review_path,receipt_path,output_root):
     candidate='burnroom-app:scene-import-v2-'+fingerprint[:12]
     dockerfile=('FROM '+base['image']+'\nWORKDIR /app\nCOPY install/backend/ /app/backend/\n'
         'COPY install/configs/processing/ /app/configs/processing/\n'
+        'COPY install/render_engine/controlled_v15/ /app/render_engine/controlled_v15/\n'
         'ENV DK_CLOUD_V2_ENABLED=0 DK_CLOUD_IMPORT_ENABLED=0 MODEL_ASSET_UPLOAD_ENABLED=0 '
         'MODEL_ASSET_DELETE_ENABLED=0 MODEL_SPATIAL_PROCESS_ENABLED=0 MODEL_SCENE_BUILD_ENABLED=0 '
         'ROOM_JOB_RENDER_ENABLED=0 ROOM_JOB_V15_ENABLED=0 ROOM_JOB_V15_CONTROLLED_ENABLED=0\n')

@@ -20,6 +20,8 @@ class ReleaseReviewTests(unittest.TestCase):
             self.assertEqual(review['baseline_sql_sha256'],BASELINE_MIGRATION_SHA256)
             with tarfile.open(path.parent/'sources.tar.gz','r:gz') as archive:
                 names=archive.getnames()
+                for module in ('__init__','contract','materials','runner','worker','effects'):
+                    self.assertIn('source/render_engine/controlled_v15/'+module+'.py',names)
                 self.assertFalse(any('.env.local' in name for name in names))
                 sql=archive.extractfile('source/backend/database/migrations/001_rooms.sql').read()
                 self.assertEqual(hashlib.sha256(sql).hexdigest(),BASELINE_MIGRATION_SHA256)

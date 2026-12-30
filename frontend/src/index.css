@@ -2053,3 +2053,39 @@ main .spatial-review h4, main .scene-build h4 { font-size: 16px; margin: 0 0 12p
 .import-current-file span{display:inline-block;max-width:100%;white-space:nowrap;animation:import-file-scroll 10s linear infinite}
 @keyframes import-file-scroll{0%,20%{transform:translateX(0)}80%,100%{transform:translateX(-20%)}}
 @media(prefers-reduced-motion:reduce){.import-current-file span{animation:none;white-space:normal;overflow-wrap:anywhere}}
+
+/* The navigation drawer overlays its fixed rail, never resizing the workspace. */
+.app-shell .sidebar { position:fixed; inset:0 auto 0 0; z-index:30; width:76px; height:100dvh; padding:16px 10px; overflow-x:hidden; background:#14191f; }
+.app-shell .main-shell { margin-left:76px; width:calc(100% - 76px); }
+.navigation-toggle { display:flex; align-items:center; justify-content:center; width:44px; height:44px; margin:0 0 22px 5px; border:1px solid #394550; border-radius:8px; background:#202932; color:#e7eef4; }
+.app-shell .brand { padding:0 6px; margin-bottom:28px; }
+.app-shell .brand strong { font-size:17px; }
+.app-shell .brand small { font-size:12px; letter-spacing:0; }
+.app-shell .sidebar-section { font-size:13px; }
+.app-shell .nav-item { padding:14px 16px; min-height:62px; }
+.app-shell .nav-item svg { flex-shrink:0; width:22px; height:22px; }
+.app-shell .nav-item strong { font-size:16px; line-height:1.5; }
+.app-shell .nav-item small { font-size:13px; }
+.navigation-closed .brand > div:last-child,.navigation-closed .sidebar-section,.navigation-closed .nav-item > div,.navigation-closed .nav-item > span { display:none; }
+.navigation-open .sidebar { width:284px; box-shadow:12px 0 30px #0006; }
+.navigation-open .nav-item > span { display:none; }
+.app-shell .topbar { padding-inline:24px; }
+.app-shell .breadcrumb,.app-shell .connection { font-size:13px; }
+.import-next { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
+.import-next h2 { margin:0; }
+main .preview-controls { gap:12px; flex-wrap:wrap; padding:12px 16px; }
+main .preview-controls > span { font-size:14px; line-height:1.6; flex:1 1 220px; }
+main .preview-controls .ui-button { font-size:13px; margin-left:0; }
+@media(max-width:640px) {
+  .app-shell .sidebar { height:64px; width:100%; padding:8px 12px; display:flex; flex-direction:row; align-items:center; gap:12px; }
+  .app-shell .main-shell { margin-left:0; width:100%; padding-top:64px; }
+  .app-shell .navigation-toggle { margin:0; flex-shrink:0; }
+  .app-shell .brand,.app-shell .sidebar-section { display:none; }
+  .app-shell .sidebar nav { display:flex; gap:8px; }
+  .app-shell .nav-item { padding:10px; min-height:44px; margin:0; }
+  .navigation-open .sidebar { height:auto; align-items:flex-start; }
+  .navigation-open .sidebar nav { flex-direction:column; width:100%; }
+  .app-shell .topbar { height:auto; min-height:64px; padding:10px 14px; gap:10px; flex-wrap:wrap; }
+  .app-shell .connection { max-width:100%; flex-wrap:wrap; }
+  .connection time,.topbar-divider { display:none; }
+}

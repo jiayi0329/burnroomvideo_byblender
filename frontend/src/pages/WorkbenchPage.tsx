@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeading } from '@/components/PageHeading'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
@@ -6,11 +6,13 @@ import { SpatialPanel } from '@/features/resources/SpatialPanel'
 import { useResources } from '@/features/resources/context'
 import { recorder } from '@/lib/telemetry/operations'
 import { WorkbenchSpatial } from '@/features/resources/WorkbenchSpatial'
+import type { ScanPreviewSource } from '@/features/resources/WorkbenchSpatial'
 import { ProcessingTarget } from '@/features/resources/ProcessingTarget'
 import { WorkbenchParameters } from '@/features/simulation/WorkbenchParameters'
 import './workbench.css'
 
 const steps = ['房间处理', '火灾渲染参数', '视频设置']
+const ScanPreview = lazy(() => import('@/features/resources/ScanObjPreview'))
 
 export function WorkbenchPage() {
   const r = useResources()
@@ -28,7 +30,9 @@ export function WorkbenchPage() {
   }, [sourceKey])
   const onParameterReady = useCallback((ready: boolean) => setParameterReady({ source: sourceKey, ready }), [sourceKey])
   const [derived, setDerived] = useState<{ source: string; url: string }>()
-  const showDerived = useCallback((url?: string) => setDerived(url ? { source: sourceKey, url } : undefined), [sourceKey])
+  const [scan, setScan] = useState<{ source: string; model: ScanPreviewSource }>()
+  const showDerived = useCallback((url?: string) => { setDerived(url ? { source: sourceKey, url } : undefined); if (url) setScan(undefined) }, [sourceKey])
+  const showScan = useCallback((model?: ScanPreviewSource) => { setScan(model ? { source: sourceKey, model } : undefined); if (model) setDerived(undefined) }, [sourceKey])
   const roomReady = !!model && r.status === 'connected' && !r.stale && !independent && r.source?.room_id === 'Room8' && spatialCheck?.source === sourceKey && spatialCheck.ready
   const confirmed = roomReady && confirmedSource === sourceKey
   function navigate(index: number) {
@@ -47,15 +51,14 @@ export function WorkbenchPage() {
     <div className="workbench-layout">
       <section className="workbench-view">
         <p>{independent ? '独立资产：请先完成该资产的空间配置' : r.source ? `${r.source.scene_code} / ${r.source.room_id}` : '请先选择已登记房间'}</p>
-        <RoomPreview key={`${sourceKey}/${derived?.source === sourceKey ? derived.url : ''}`} modelOnly modelUrl={independent ? derived?.source === sourceKey ? derived.url : undefined : model ? `/room-assets/${model.id}` : undefined} />
-        {independent && derived?.source === sourceKey && <p>当前显示本资产已校验的房间派生模型；人工审核与渲染适配尚未完成。</p>}
-        <p className="muted">此处查看扫描模型；浏览器视角不会改变成片机位，火烟不在浏览器中实时模拟。</p>
+        {independent && scan?.source === sourceKey ? <Suspense fallback={<p role="status">正在加载扫描预览…</p>}><ScanPreview key={`${sourceKey}/${scan.model.objUrl}`} {...scan.model} /></Suspense>
+          : <RoomPreview key={`${sourceKey}/${derived?.source === sourceKey ? derived.url : ''}`} modelOnly modelUrl={independent ? derived?.source === sourceKey ? derived.url : undefined : model ? `/room-assets/${model.id}` : undefined} />}
       </section>
       <section className="panel workbench-settings" aria-label="当前步骤设置">
         <h2>{steps[step]}</h2>
         {step === 0 && <>
           {independent ? query.get('asset') ? <WorkbenchSpatial key={query.get('asset')} assetId={query.get('asset')!} configured={r.modelAssetsConfigured === true}
-            onPreview={showDerived} />
+            onPreview={showDerived} onSourcePreview={showScan} />
             : query.get('import') ? <ProcessingTarget key={`${query.get('import')}/${query.get('scan_version')}`} importId={query.get('import')!} version={query.get('scan_version') ?? ''} configured={r.modelAssetsConfigured === true} />
               : <p role="status">当前扫描版本尚未绑定独立资产ID，请从场景导入结果选择处理资产；不会自动套用Room8。</p> : <>
           <label htmlFor="workbench-room">选择房间</label>
@@ -64,7 +67,7 @@ export function WorkbenchPage() {
             {!r.sources.length && <option value="">暂无可用房间</option>}
             {r.sources.map((s, i) => <option key={i} value={i}>{s.scene_code} / {s.room_id}</option>)}
           </select>
-          <p>{model ? '使用已有房间模型，预览加载状态请查看左侧。' : '尚未取得当前房间模型。'}</p>
+          {!model && <p>尚未取得当前房间模型。</p>}
           <SpatialPanel summary onChecked={onSpatialChecked} />
           <label className="workbench-check"><input type="checkbox" checked={confirmed} disabled={!roomReady}
             onChange={e => recorder.record('draft_change', () => setConfirmedSource(e.target.checked ? sourceKey : undefined))} />确认使用当前已登记房间</label>

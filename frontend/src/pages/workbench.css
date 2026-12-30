@@ -38,3 +38,37 @@
 @media(max-width:1000px) { .workbench-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:540px) { .workbench-steps { gap:6px; } .workbench-steps button { padding:8px 4px; font-size:12px; } .workbench-settings { padding:16px; } }
 @media(max-width:540px) { .workbench-view .viewport { height:300px; min-height:0; } }
+
+/* Balanced two-pane editor: only the settings pane scrolls on desktop. */
+.workbench { --workspace-height:clamp(520px,calc(100dvh - 270px),860px); }
+.workbench-layout { grid-template-columns:minmax(0,1fr) minmax(340px,420px); align-items:stretch; }
+.workbench-settings { padding:20px; gap:12px; font-size:14px; scrollbar-gutter:stable; }
+.workbench-settings h2 { font-size:20px; }
+.workbench-settings h3,.workbench-settings .spatial-check-form h3 { font-size:17px; }
+.workbench-settings p,.workbench-settings label,.workbench-settings .spatial-check-form p { font-size:14px; line-height:1.65; }
+.workbench-settings .spatial-check-fields { gap:12px; }
+.workbench-settings .spatial-check-fields label { font-size:14px; gap:6px; font-weight:500; }
+.workbench-settings .spatial-check-fields input { min-height:40px; font-size:14px; padding:8px 10px; }
+.workbench-settings .spatial-extra { margin-top:4px; }
+.workbench-settings .spatial-extra .spatial-check-fields { margin-top:12px; }
+.workbench-parameter { grid-template-columns:minmax(0,1fr) 84px; gap:8px 12px; padding:14px 0; }
+.workbench-parameter > label,.workbench-parameter > small { grid-column:1 / -1; }
+.workbench-parameter > input[type=number] { padding:6px 8px; }
+.workbench-settings dt { font-size:14px; }
+.workbench-settings fieldset { gap:8px; padding:12px; }
+.scan-preview-title,.scan-view-help { padding:10px 16px; font-size:14px; }
+@media(min-width:1001px) {
+  .workbench-layout { height:var(--workspace-height); }
+  .workbench-view { display:flex; flex-direction:column; gap:10px; height:100%; min-height:0; }
+  .workbench-view > p { flex:none; }
+  .workbench-view > .preview { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .workbench-view .preview > .viewport { height:auto; flex:1; min-height:0; }
+  .workbench-settings { height:100%; overflow-y:auto; overscroll-behavior-y:contain; }
+  .workbench-view > .panel { flex:1; min-height:0; overflow:auto; }
+  .workbench-view > .panel:has(.scan-viewport) { display:flex; flex-direction:column; }
+  .workbench-view .scan-viewport { flex:1; min-height:240px; }
+}
+@media(max-width:1000px) {
+  .workbench-layout { grid-template-columns:minmax(0,1fr); }
+  .workbench-settings { max-height:70dvh; overflow-y:auto; overscroll-behavior-y:contain; }
+}

@@ -27,6 +27,11 @@ test('视频结果：任务筛选、真实进度、失败详情及手机布局�
     await expect(page.getByRole('heading', { name: '视频结果', level: 1 })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: '真实渲染帧进度' })).toHaveAttribute('value', '32')
     const list = page.getByRole('complementary', { name: '视频任务列表' })
+    if (width > 1000) {
+      const sidebar = await list.boundingBox()
+      const video = await page.locator('.video-results-main').boundingBox()
+      expect(video!.x + video!.width).toBeLessThan(sidebar!.x)
+    }
     await expect(list.getByText('失败', { exact: true })).toBeVisible()
     await page.getByLabel('任务状态').selectOption('active')
     await expect(list.getByText('失败', { exact: true })).toHaveCount(0)

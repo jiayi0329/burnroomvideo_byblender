@@ -116,8 +116,8 @@ function SpatialContent({ summary, onChecked }: { summary: boolean; onChecked?: 
       onClick={() => recorder.record('resource_refresh', () => { onChecked?.(false); setState({}); setRetry(v => v + 1) })}>
       {loading ? '检测中…' : '一键检测'}
     </button>
-    <p>{d ? '已核对保存的配置。工程高度不是实测结果，自动识别尚未开放。' : '点击一键检测后显示结果；以下项目只读。'}</p>
-    <div className="spatial-check-fields">{values.map(([label, value]) => <label key={label}>{label}<input aria-label={label} type="text" value={value} readOnly /></label>)}</div>
+    <div className="spatial-check-fields">{values.slice(0, 6).map(([label, value]) => <label key={label}>{label}<input aria-label={label} type="text" value={value} readOnly /></label>)}</div>
+    <details className="spatial-extra"><summary>更多检测项目</summary><div className="spatial-check-fields">{values.slice(6).map(([label, value]) => <label key={label}>{label}<input aria-label={label} type="text" value={value} readOnly /></label>)}</div></details>
     {state.error && <p role="alert">空间信息检查失败，请重试。未使用其他模型的数据。</p>}
     {(!r.spatialEnabled || !job) && <p role="status">{!r.spatialEnabled ? '空间信息服务暂不可用。' : '当前模型尚无可读取的空间配置。'}</p>}
   </section>

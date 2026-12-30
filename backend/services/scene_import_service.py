@@ -17,7 +17,9 @@ def options():
     bucket=os.getenv('SCAN_IMPORT_BUCKET','')
     configured=bool(re.fullmatch(r'[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]',bucket)) and '..' not in bucket
     return {'schema_version':2,'read_enabled':enabled() and old['read_enabled'],
-        'import_enabled':enabled() and old['import_enabled'] and configured,
+        # v2 persists its own DB/object records; it never uses legacy file upload.
+        'import_enabled':enabled() and old['read_enabled'] and old['download_hosts_configured']
+            and old['runtime_available'] and os.getenv('DK_CLOUD_IMPORT_ENABLED')=='1' and configured,
         'credential_configured':old['credential_configured'],'progress_available':True,
         'history_scope':'controlled_workspace','history_limit':5,'render_enabled':False,
         'processing_registration_enabled':enabled() and os.getenv('SCENE_PROCESSING_REGISTER_ENABLED')=='1'}

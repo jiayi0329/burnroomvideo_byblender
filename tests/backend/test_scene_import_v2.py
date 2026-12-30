@@ -19,6 +19,16 @@ ID='import-'+'a'*32
 
 
 class API(unittest.TestCase):
+    def test_v2_import_does_not_require_legacy_upload_gate(self):
+        env={'DK_CLOUD_V2_ENABLED':'1','DK_CLOUD_IMPORT_ENABLED':'1','SCAN_IMPORT_BUCKET':'private-scans','MODEL_ASSET_UPLOAD_ENABLED':'0'}
+        capabilities={'read_enabled':True,'download_hosts_configured':True,'runtime_available':True,
+                      'credential_configured':True,'import_enabled':False}
+        with patch.dict(os.environ,env),patch.object(service.cloud,'options',return_value=capabilities):
+            self.assertTrue(service.options()['import_enabled'])
+            for key in ('read_enabled','download_hosts_configured','runtime_available'):
+                with patch.object(service.cloud,'options',return_value={**capabilities,key:False}):
+                    self.assertFalse(service.options()['import_enabled'])
+
     def setUp(self):
         app=FastAPI();app.include_router(router);self.client=TestClient(app)
 

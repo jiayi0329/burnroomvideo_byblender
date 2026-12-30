@@ -101,9 +101,18 @@ def bounded(response, maximum, deadline, progress=None):
     return bytes(result)
 
 
+class VendorRequestError(assets.AssetError):
+    """Safe failure classification; never preserve transport message or request."""
+    def __init__(self,path,phase,error):
+        super().__init__(502,'vendor_request_failed')
+        self.diagnostic={'endpoint':path,'phase':phase,'exception_type':type(error).__name__,
+                         'http_status':None,'raw_error_saved':False}
+
+
 def vendor_json(path, payload):
     require(options()['read_enabled'], 'vendor_read_disabled', 403)
     require(path in ('/scene/getSceneList', '/scene/getSceneObj', '/scene/getScenePointInfo', '/scene/getScenePanorama'), 'vendor_route_invalid')
+    phase='request_or_body_read'
     try:
         with new_session() as session, session.post(BASE + path,
             headers={'Authorization': os.environ['DK_APPKEY'], 'Content-Type': 'application/json'},
@@ -111,15 +120,16 @@ def vendor_json(path, payload):
             if response.status_code != 200:
                 raise VendorResponseError(path,response.status_code)
             raw = bounded(response, MAX_JSON, time.monotonic() + 30)
+        phase='decode_response'
         value = json.loads(raw, parse_constant=assets.no_constants)
         if not (isinstance(value, dict) and value.get('code') == 0 and value.get('success') is not False):
             raise VendorResponseError(path,200,value)
         return value.get('data')
     except assets.AssetError:
         raise
-    except Exception:
+    except Exception as exc:
         # Never expose vendor bodies, credential headers, signed URLs or transport exceptions.
-        raise assets.AssetError(502, 'vendor_request_failed') from None
+        raise VendorRequestError(path,phase,exc) from None
 
 
 @traced('vendor.cloud', 'list_scenes')

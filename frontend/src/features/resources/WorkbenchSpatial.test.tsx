@@ -6,11 +6,11 @@ import { recorder } from '@/lib/telemetry/operations'
 const id = 'asset-' + 'a'.repeat(32)
 const asset = { asset_id: id, kind: 'scan_zip', filename: 'scan.zip', size_bytes: 100, sha256: 'b'.repeat(64), status: 'awaiting_spatial_configuration', validation: 'passed' }
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-function service(jobs: unknown[] = []) {
+function service(jobs: unknown[] = [], record: unknown = asset) {
   const fetcher = vi.fn(async (path: string, _init?: RequestInit) => new Response(JSON.stringify(
     path.endsWith('/options') ? { spatial_api_available: true, spatial_context_api_available: true, cpu_obj_processing_enabled: false, scene_build: { api_available: true, submission_enabled: false } }
       : path.endsWith('/spatial-versions') ? { versions: [] }
-        : path.endsWith('/scene-builds') ? { jobs } : asset,
+        : path.endsWith('/scene-builds') ? { jobs } : record,
   ), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   vi.stubGlobal('fetch', fetcher)
   return fetcher
@@ -65,6 +65,7 @@ it('派生房间模型只有报告指纹与列表匹配才回填左侧', async (
   await screen.findByText('技术处理完成，待人工检查')
   fireEvent.click(screen.getByRole('button', { name: '在左侧查看房间模型' }))
   await waitFor(() => expect(preview).toHaveBeenCalledWith(`/api/model-assets/${id}/scene-builds/${job.job_id}/files/scene.glb`))
+  expect(screen.getByRole('link', { name: '下载GLB模型' }).getAttribute('href')).toBe(`/api/model-assets/${id}/scene-builds/${job.job_id}/files/scene.glb`)
 })
 
 it('报告与列表指纹不一致禁止回填', async () => {
@@ -78,4 +79,15 @@ it('报告与列表指纹不一致禁止回填', async () => {
   fireEvent.click(screen.getByRole('button', { name: '在左侧查看房间模型' }))
   await screen.findByRole('alert')
   expect(preview.mock.calls.every(call => call[0] === undefined)).toBe(true)
+  expect(screen.queryByRole('link', { name: '下载GLB模型' })).toBeNull()
+})
+
+it('原始扫描预览绑定当前资产文件，不提交构建或借用Room8', async () => {
+  const fetcher = service([], { ...asset, summary: { obj_path: 'scan/mesh.obj', mtl_path: 'scan/mesh.mtl' } })
+  const preview = vi.fn(), log = vi.spyOn(recorder, 'record')
+  render(<WorkbenchSpatial assetId={id} configured onSourcePreview={preview} />)
+  fireEvent.click(await screen.findByRole('button', { name: '查看原始扫描模型' }))
+  expect(preview).toHaveBeenCalledWith({ objUrl: `/api/model-assets/${id}/files/scan/mesh.obj`, mtlUrl: `/api/model-assets/${id}/files/scan/mesh.mtl` })
+  expect(log).toHaveBeenCalledWith('resource_select', expect.any(Function))
+  expect(fetcher.mock.calls.every(call => !call[1]?.method)).toBe(true)
 })

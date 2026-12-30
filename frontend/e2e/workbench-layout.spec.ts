@@ -1,5 +1,26 @@
 import { test, expect } from '@playwright/test'
 
+test('原始扫描从独立资产按钮进入左侧预览，不创建处理任务', async ({ page }) => {
+  const id = 'asset-' + 'a'.repeat(32), writes: string[] = []
+  await page.route('**/local-service/status', route => route.fulfill({ json: { configured: true } }))
+  await page.route('**/api/**', route => {
+    const request = route.request(), path = new URL(request.url()).pathname
+    if (request.method() !== 'GET') writes.push(request.method())
+    if (path.endsWith('/files/mesh.obj')) return route.fulfill({ contentType: 'text/plain', body: 'mtllib mesh.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl scan\nf 1 2 3\n' })
+    if (path.endsWith('/files/mesh.mtl')) return route.fulfill({ contentType: 'text/plain', body: 'newmtl scan\nKd 0.5 0.5 0.5\nd 1\n' })
+    return route.fulfill({ json: path === `/api/model-assets/${id}` ? { asset_id: id, kind: 'scan_zip', filename: 'fixture.zip', size_bytes: 100,
+      sha256: 'b'.repeat(64), status: 'awaiting_spatial_configuration', validation: 'passed', summary: { obj_path: 'mesh.obj', mtl_path: 'mesh.mtl' } }
+      : path.endsWith('/sources') ? { sources: [] } : {} })
+  })
+  await page.goto(`/workbench?asset=${id}`)
+  await page.getByRole('button', { name: '查看原始扫描模型' }).click()
+  await expect(page.getByText('扫描模型', { exact: true })).toBeVisible()
+  await expect(page.locator('canvas')).toBeVisible()
+  await expect(page.getByRole('button', { name: '下一步' })).toBeDisabled()
+  expect(writes).toEqual([])
+  await page.screenshot({ path: 'test-results/source-scan-preview.png', fullPage: true })
+})
+
 test('空间结果初始空白，点击后填值且不冒充实测', async ({ page }) => {
   const source = { scene_code: 'KK-EEz16cmU14', room_id: 'Room8', database_room_id: 1, layout_version_id: 1, asset_version: '20261102T025550Z-7f677509' }
   const hash = 'a'.repeat(64), job = { scene_code: source.scene_code, room_id: 'Room8', job_id: 'spatial-fixture', asset_version: source.asset_version, runtime_state: 'awaiting_visual_review', technical_complete: true, preset: 'final' }
@@ -19,6 +40,20 @@ test('空间结果初始空白，点击后填值且不冒充实测', async ({ pa
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })
     await page.goto('/workbench')
+    if (width > 1000) {
+      const before = await page.locator('.main-shell').boundingBox()
+      await page.getByRole('button', { name: '展开导航' }).click()
+      const after = await page.locator('.main-shell').boundingBox()
+      expect(after?.x).toBe(before?.x)
+      expect(after?.width).toBe(before?.width)
+      await page.getByRole('button', { name: '收起导航' }).click()
+      const view = await page.locator('.workbench-view').boundingBox()
+      const settings = await page.getByRole('region', { name: '当前步骤设置' }).boundingBox()
+      expect(Math.abs(view!.height - settings!.height)).toBeLessThan(2)
+      expect(await page.locator('.workbench-settings').evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+      await page.locator('.workbench-settings').evaluate(el => { el.scrollTop = 200 })
+      expect((await page.locator('.workbench-view').boundingBox())?.y).toBe(view?.y)
+    }
     await expect(page.getByLabel('房间边界', { exact: true })).toHaveValue('')
     await expect(page.getByLabel('确认使用当前已登记房间')).toBeDisabled()
     await page.getByRole('button', { name: '一键检测', exact: true }).click()
@@ -28,8 +63,10 @@ test('空间结果初始空白，点击后填值且不冒充实测', async ({ pa
     await expect(page.getByLabel('确认使用当前已登记房间')).toBeEnabled()
     await expect(page.getByText('查看边界、点位与数据来源')).toHaveCount(0)
     await expect(page.getByRole('link', { name: '返回场景导入' })).toHaveCount(0)
+    await page.getByText('更多检测项目', { exact: true }).click()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
     await page.getByRole('region', { name: '空间检查项目与结果' }).screenshot({ path: `test-results/spatial-summary-${width}.png` })
+    await page.screenshot({ path: `test-results/workbench-balanced-${width}.png`, fullPage: true })
   }
   expect(writes).toEqual([])
 })

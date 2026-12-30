@@ -81,7 +81,7 @@ export default function ScanObjPreview({ objUrl, mtlUrl }: { objUrl: string; mtl
   }, [objUrl, mtlUrl, retry])
   return (
     <section className="panel">
-      <p>原始OBJ坐标预览 · 尚未分配空间边界、层高或起火点</p>
+      <p className="scan-preview-title">扫描模型</p>
       <button
         className="ui-button button-outline"
         onClick={() =>
@@ -99,7 +99,7 @@ export default function ScanObjPreview({ objUrl, mtlUrl }: { objUrl: string; mtl
       ) : !object ? (
         <p role="status">正在读取真实OBJ、MTL与纹理…</p>
       ) : (
-        <div style={{ height: 420 }}>
+        <div className="scan-viewport" style={{ height: 420 }}>
           <SceneBoundary key={retry} onFailure={() => setError(true)}>
             <Canvas
               frameloop="demand"
@@ -118,6 +118,7 @@ export default function ScanObjPreview({ objUrl, mtlUrl }: { objUrl: string; mtl
           </SceneBoundary>
         </div>
       )}
+      <p className="scan-view-help">鼠标旋转 · 右键平移 · 滚轮缩放</p>
       <button
         className="ui-button button-outline"
         disabled={!object || error}

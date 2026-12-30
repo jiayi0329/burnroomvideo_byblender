@@ -6,6 +6,16 @@ import { ResultsPage } from './ResultsPage'
 import { recorder } from '@/lib/telemetry/operations'
 import * as submission from '@/features/jobs/submission'
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+it('仅显示最近三条，不删除历史，不提供加载更多', () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+  const jobs = Array.from({ length: 5 }, (_, i) => ({ scene_code: 'TEST', room_id: `Room${i}`, job_id: `2026122${i}T010000Z_a`, runtime_state: 'failed' }))
+  render(<MemoryRouter><Context.Provider value={{ ...empty, jobs }}><ResultsPage /></Context.Provider></MemoryRouter>)
+  const list = within(screen.getByRole('complementary', { name: '视频任务列表' }))
+  expect(list.getAllByRole('button', { name: /失败/ })).toHaveLength(3)
+  expect(list.queryByText('TEST / Room0')).toBeNull()
+  expect(jobs).toHaveLength(5)
+  expect(screen.queryByRole('button', { name: '加载更多' })).toBeNull()
+})
 it('任务编号折叠，筛选只改变列表，失败任务没有重试或伪造进度', async () => {
   const fetcher = vi.fn(async (_path: string, _init?: RequestInit) => new Response('{}', { status: 503 }))
   vi.stubGlobal('fetch', fetcher)

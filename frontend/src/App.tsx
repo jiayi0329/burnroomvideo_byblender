@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   Flame,
   Layers3,
   FolderKanban,
   Cable,
-  ShieldCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronRight,
 } from 'lucide-react'
 import { SceneLibraryPage } from '@/pages/SceneLibraryPage'
@@ -40,12 +42,17 @@ function LegacyWorkbenchRedirect({ step }: { step: string }) {
   return <Navigate to={`/workbench?${query}`} replace />
 }
 export function AppShell() {
+  const [navigationOpen, setNavigationOpen] = useState(false)
   const resources = useResources()
   const location = useLocation()
   const current = navigation.find((n) => n.to === location.pathname) ?? navigation[0]
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${navigationOpen ? 'navigation-open' : 'navigation-closed'}`}>
       <aside className="sidebar">
+        <button className="navigation-toggle" aria-label={navigationOpen ? '收起导航' : '展开导航'} aria-expanded={navigationOpen} aria-controls="primary-navigation"
+          onClick={() => recorder.record('navigate', () => setNavigationOpen(value => !value))}>
+          {navigationOpen ? <PanelLeftClose size={22} /> : <PanelLeftOpen size={22} />}
+        </button>
         <NavLink to="/scenes" className="brand" aria-label="火灾可视化平台首页">
           <div className="brand-mark">
             <Flame size={25} />
@@ -56,13 +63,15 @@ export function AppShell() {
           </div>
         </NavLink>
         <div className="sidebar-section">
-          工作空间 <span>前端第一阶段</span>
+          工作空间
         </div>
-        <nav aria-label="主导航">
+        <nav id="primary-navigation" aria-label="主导航">
           {navigation.map(({ to, title, subtitle, icon: Icon, number }) => (
             <NavLink
               to={to}
               key={to}
+              aria-label={title}
+              title={title}
               onClick={() => recorder.record('navigate')}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
@@ -75,13 +84,6 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <ShieldCheck size={18} />
-          <div>
-            <strong>基线保护</strong>
-            <small>不改写原始资产与 R3 配置</small>
-          </div>
-        </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
@@ -149,10 +151,6 @@ export function AppShell() {
             <Route path="/results" element={<ResultsPage />} />
             <Route path="*" element={<Navigate to="/scenes" replace />} />
           </Routes>
-          <footer className="page-footer">
-            <span>燃境 BurnScape · 实验室科研原型</span>
-            <span>程序化视觉演示，非 CFD 火灾动力学仿真</span>
-          </footer>
         </main>
       </div>
     </div>

@@ -9,6 +9,13 @@ from backend.services import vendor_cloud as cloud
 
 
 class VendorDiagnosisTests(unittest.TestCase):
+    def test_explicit_scene_diagnosis_does_not_list_or_download(self):
+        with tempfile.TemporaryDirectory() as tmp,patch.object(cloud,'vendor_json',return_value=[]) as call,patch.object(cloud,'new_session') as download:
+            result=diagnose.diagnose('offline-secret-value','NEW-SCAN',Path(tmp),scene_only=True)
+        self.assertEqual([c.args[0] for c in call.call_args_list],['/scene/getSceneObj','/scene/getScenePointInfo'])
+        self.assertEqual(result['query_scope'],'selected_scene_metadata_only')
+        self.assertFalse(result['model_downloaded']);download.assert_not_called()
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
         self.root=Path(temp.name)

@@ -51,6 +51,7 @@ if ((Get-FileHash -LiteralPath (Join-Path $ProjectRoot 'backend/database/migrati
 }
 # Canonical Room8 and Legacy engine packages.
 $EngineModules = @{
+    controlled_v15 = @('contract', 'materials', 'runner', 'worker', 'effects')
     blender = @('F8_prepare_room_asset', 'F8_room_demo', 'F8_room_animation', 'F8_room_fire_style', 'F8_room_helpers')
     jobs = @('run_room_animation', 'room_animation_job', 'operation_logging')
     effects = @('room_fire_config')

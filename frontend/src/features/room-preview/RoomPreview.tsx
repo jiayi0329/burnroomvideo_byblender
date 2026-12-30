@@ -190,9 +190,9 @@ export function RoomPreview({
         )}
       </div>
       <div className="preview-controls">
-        <span>
+        <span title={alignment || undefined}>
           {view === 'model'
-            ? alignment || '鼠标旋转 · 右键平移 · 滚轮缩放'
+            ? '鼠标旋转 · 右键平移 · 滚轮缩放'
             : '已归档成果，只读查看'}
         </span>
         <Button

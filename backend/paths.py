@@ -43,6 +43,7 @@ MODULE_LOCATIONS = {
     'run_room_job': 'cli',
 }
 PACKAGE_FILES = (
+    *(f'render_engine/controlled_v15/{name}.py' for name in ('__init__','contract','materials','runner','worker','effects')),
     'backend/blender/model_asset_build.py', 'configs/processing/model_scene_build_v1.json',
     'backend/__init__.py', 'backend/paths.py',
     'backend/api/model_assets.py',

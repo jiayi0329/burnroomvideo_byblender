@@ -13,7 +13,9 @@ test('离线扫描处理体验：边界草图、高度假设、关闭窗口及�
     else if (path === '/api/room-jobs/sources') json = { sources: [] }
     else if (path === '/api/model-assets/options') json = { spatial_api_available: true, spatial_context_api_available: true, cpu_obj_processing_enabled: false, scene_build: { api_available: true, static_scan_available: true, submission_enabled: false } }
     else if (path.endsWith('/spatial-versions')) json = { versions: [{ version, polygon: [[0, 0], [2, 0], [0, 2]], triangle_count: 1, outputs: [] }] }
-    else if (path.endsWith('/reviews')) json = { reviews: [] }
+    else if (path.endsWith('/reviews')) json = { reviews: [{ review_id: 'review-' + 'd'.repeat(32),
+      height_m: 3.15, configuration: { floor_z_m: -1.3, roof_z_m: 1.85 }, counts: { interior: 1, boundary: 0, outside: 0 },
+      points: [], ignition: { point_id: 'own-camera', surface_position: [.2, .2, -1.3], root_position: [.2, .2, -1.27] } }] }
     else if (path.endsWith('/spatial-points')) json = { points: [{ id: 'own-camera', position: [.2, .2, 5] }] }
     else if (path.endsWith('/scene-builds')) json = { jobs: [] }
     else if (path === `/api/model-assets/${asset}`) json = { asset_id: asset, kind: 'scan_zip', filename: 'synthetic-scan.zip', size_bytes: 100, sha256: 'c'.repeat(64), status: 'awaiting_spatial_configuration', validation: 'passed' }
@@ -21,7 +23,8 @@ test('离线扫描处理体验：边界草图、高度假设、关闭窗口及�
     await route.fulfill({ json })
   })
   await page.goto(`/processing?asset=${asset}`)
-  await expect(page.getByRole('heading', { name: 'synthetic-scan.zip' })).toBeVisible()
+  await expect(page.getByText('synthetic-scan.zip', { exact: true })).toBeVisible()
+  await page.getByText('编辑房间边界与工程高度', { exact: true }).click()
   const boundary = page.getByLabel('新资产边界JSON')
   await boundary.fill('[[0,0],[2,2],[0,2],[2,0]]')
   await expect(page.locator('#boundary-feedback')).toContainText('边界存在交叉')

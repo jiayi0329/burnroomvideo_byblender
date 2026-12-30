@@ -15,7 +15,8 @@ it('三个主入口完整，模型预览不伪造视频或空间检测', () => {
     expect(screen.getByRole('heading', { level: 1, name: title === '场景资源库' ? '导入云端模型' : title })).toBeTruthy()
   }
   fireEvent.click(screen.getByRole('link', { name: /火灾处理与渲染工作台/ }))
-  expect(screen.getByText('点击一键检测后显示结果；以下项目只读。')).toBeTruthy()
+  expect(screen.queryByText('点击一键检测后显示结果；以下项目只读。')).toBeNull()
+  expect(screen.getByLabelText('参考地面高度')).toBeTruthy()
   expect((screen.getByRole('button', { name: '一键检测' }) as HTMLButtonElement).disabled).toBe(true)
   expect(document.querySelector('video,canvas,progress')).toBeNull()
   expect(fetcher).not.toHaveBeenCalled()

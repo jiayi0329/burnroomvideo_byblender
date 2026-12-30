@@ -30,6 +30,7 @@ def run(root, manifest):
     from backend.api.main import app
     from backend.services import scene_processing_registration  # noqa: F401
     checks = [('/api/vendor-cloud/v2/options', 200),
+              ('/api/room-jobs/options', 200),
               ('/api/vendor-cloud/v2/imports', 403),
               ('/api/vendor-cloud/v2/scenes/fixture', 403),
               ('/api/vendor-cloud/v2/imports/import-' + 'a'*32 + '/processing-target', 403)]
@@ -40,9 +41,13 @@ def run(root, manifest):
         if response.status_code != expected: raise ValueError('Closed HTTP contract differs')
         if not response.headers.get('x-request-id') or not response.headers.get('x-trace-id'):
             raise ValueError('Request context missing')
-        if path.endswith('/options') and any(response.json().get(k) is not False for k in
+        if path == '/api/vendor-cloud/v2/options' and any(response.json().get(k) is not False for k in
                 ('read_enabled', 'import_enabled', 'render_enabled', 'processing_registration_enabled')):
             raise ValueError('API gates differ')
+        if path == '/api/room-jobs/options':
+            profile=response.json()['profiles']['v15_controlled']
+            if response.json()['render_enabled'] is not False or profile['enabled'] is not False or profile['profile_id']!='room8-v15-controls-v2':
+                raise ValueError('Room options profile differs')
         observations.append({'status': expected, 'request_id': response.headers['x-request-id']})
     return {'checks': observations, 'closed_api_verified': True, 'database_accessed': False,
             'vendor_contacted': False, 'render_started': False}

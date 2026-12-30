@@ -7,6 +7,7 @@ import getpass
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -45,6 +46,10 @@ def prepare(output_root=ROOT/'release/out/vendor-local-validation'):
         path=PREVIEW.parent/image['file']
         if digest(path) != image['sha256']:raise ValueError('Selected preview image changed')
         evidence[str(path)]=image['sha256']
+    return write_selected_plan(expected,evidence,output_root)
+
+
+def write_selected_plan(expected,evidence,output_root,expected_obj_sha=None):
     folder=Path(output_root).resolve()/('review-'+uuid.uuid4().hex);folder.mkdir(parents=True)
     with bind_context(sink=JsonlSink(folder/'operations')),stage('vendor.local_validation','prepare_selected_scene'):
         plan={'scope':'single_scene_local_download_and_validation_only','scene':expected,
@@ -55,18 +60,56 @@ def prepare(output_root=ROOT/'release/out/vendor-local-validation'):
             'maximum_model_files':3,'maximum_download_attempts':1,
             'asset_registration_authorized':False,'cpu_build_authorized':False,'gpu_authorized':False,
             'production_change_authorized':False,'automatic_retry':False}
+        if expected_obj_sha:plan['expected_obj_sha256']=expected_obj_sha
         path=folder/'plan.json';path.write_text(json.dumps(plan,indent=2),encoding='utf-8')
         return {'plan':str(path),'plan_sha256':digest(path),'scene_code':expected['scene_code'],'remote_files_written':False}
+
+
+def prepare_selected(selection_root,scene_code,output_root=ROOT/'release/out/vendor-local-validation'):
+    root=Path(selection_root).resolve();cloud.scene_code(scene_code)
+    metadata=root/'selected-metadata.json';comparison=root/'comparison.json'
+    selected=read(metadata);rows=read(comparison)
+    if len(rows)!=1 or rows[0].get('scene_code')!=scene_code or selected.get('scene_code')!=scene_code:
+        raise ValueError('Explicit selected scene differs')
+    expected={key:selected[key] for key in ('scene_code','files','point_count','point_schema','download_hosts')}
+    if (sorted(expected['files'])!=['mesh.mtl','mesh.obj','texture1.jpg'] or expected['download_hosts']!=['4dkk.4dage.com']
+        or type(expected['point_count']) is not int or expected['point_count']<1 or expected['point_schema']!='scanner_pose_device_v1'):
+        raise ValueError('Selected source scope unsupported')
+    obj=root/(scene_code+'.obj');obj_sha=digest(obj)
+    if obj_sha!=rows[0].get('obj_sha256'):raise ValueError('Selected OBJ changed')
+    preview_path=(root/rows[0]['gallery']).parent/'preview-report.json'
+    if not preview_path.resolve().is_relative_to(root):raise ValueError('Preview outside selected root')
+    preview=read(preview_path)
+    if preview.get('scene_code')!=scene_code or preview.get('preview_ready') is not True:raise ValueError('Preview not verified')
+    evidence={str(p):digest(p) for p in (metadata,comparison,obj,preview_path)}
+    for image in preview['images']:
+        if Path(image['file']).name!=image['file']:raise ValueError('Unsafe preview filename')
+        image_path=preview_path.parent/image['file']
+        if digest(image_path)!=image['sha256']:raise ValueError('Selected preview changed')
+        evidence[str(image_path)]=image['sha256']
+    return write_selected_plan(expected,evidence,output_root,obj_sha)
 
 
 def configuration(path, expected_sha):
     path=Path(path).resolve()
     if digest(path) != expected_sha:raise ValueError('Plan changed')
     plan=read(path)
+    if 'expected_obj_sha256' in plan and not re.fullmatch('[a-f0-9]{64}',plan['expected_obj_sha256']):raise ValueError('Invalid selected OBJ fingerprint')
+    expected_sequence=['/scene/getSceneList','/scene/getSceneObj','/scene/getScenePointInfo']
+    if plan.get('target_recovery'):
+        evidence=plan['target_recovery'];diagnostic=read(evidence['diagnostic_report'])
+        if (plan['evidence_sha256'].get(evidence['diagnostic_report'])!=digest(evidence['diagnostic_report'])
+            or diagnostic.get('query_scope')!='selected_scene_metadata_only'
+            or diagnostic.get('scene_code')!=plan['scene']['scene_code']
+            or diagnostic.get('all_read_apis_accepted') is not True
+            or [x['endpoint'] for x in diagnostic.get('checks',[])]!=['/scene/getSceneObj','/scene/getScenePointInfo']
+            or any(x.get('accepted') is not True for x in diagnostic['checks'])):
+            raise ValueError('Selected-scene diagnostic binding invalid')
+        expected_sequence=expected_sequence[1:]
     if (plan.get('scope') != 'single_scene_local_download_and_validation_only' or plan.get('maximum_download_attempts') != 1
             or plan.get('maximum_model_files') != 3 or plan.get('maximum_model_bytes') != cloud.MAX_TOTAL
             or plan.get('minimum_free_bytes') != 8*cloud.MAX_TOTAL or plan.get('scene_selected_by_user') is not True
-            or plan.get('metadata_query_sequence') != ['/scene/getSceneList','/scene/getSceneObj','/scene/getScenePointInfo']
+            or plan.get('metadata_query_sequence') != expected_sequence
             or plan.get('maximum_model_link_queries') != 1
             or plan.get('automatic_retry') is not False or set(plan['sources']) != set(SOURCES)
             or any(plan.get(n) is not False for n in ('asset_registration_authorized','cpu_build_authorized','gpu_authorized','production_change_authorized'))):
@@ -77,6 +120,33 @@ def configuration(path, expected_sha):
         if digest(name) != sha:raise ValueError('Selected scene evidence changed')
     if (path.parent/'execution-requested.json').exists():raise ValueError('Already attempted; inspect original report, no retry')
     return path,plan
+
+
+def prepare_selected_recovery(selection_root,scene,failed_path,failed_sha,diagnostic_path,diagnostic_sha,
+                              output_root=ROOT/'release/out/vendor-local-validation'):
+    failure=Path(failed_path).resolve();diagnostic=Path(diagnostic_path).resolve()
+    if digest(failure)!=failed_sha or digest(diagnostic)!=diagnostic_sha:raise ValueError('Recovery evidence changed')
+    failed=read(failure);checked=read(diagnostic)
+    original=failure.parent.parent/'plan.json';marker=original.parent/'execution-requested.json'
+    if (failure!=original.parent/'candidate/validation-report.json' or failed.get('scene_code')!=scene
+        or failed.get('plan_sha256')!=digest(original) or read(marker).get('plan_sha256')!=digest(original)
+        or failed.get('error_code')!='vendor_request_failed' or failed.get('validation_passed') is not False
+        or failed.get('downloaded_source_files')!=[] or failed.get('model_downloaded') is not False
+        or any(failed.get(k) is not False for k in ('asset_registered','blender_started','render_started','production_modified'))):
+        raise ValueError('Only proven no-download request failure eligible')
+    if (failure.parent/'source').exists() or (failure.parent/'scan.zip').exists():raise ValueError('Source already exists')
+    if checked.get('scene_code')!=scene or checked.get('query_scope')!='selected_scene_metadata_only' or checked.get('all_read_apis_accepted') is not True:
+        raise ValueError('Successful exact-scene diagnosis required')
+    result=prepare_selected(selection_root,scene,output_root)
+    path=Path(result['plan']);plan=read(path)
+    if plan['scene']!=read(original)['scene'] or plan.get('expected_obj_sha256')!=read(original).get('expected_obj_sha256'):
+        raise ValueError('Original selected scope differs')
+    plan['metadata_query_sequence']=['/scene/getSceneObj','/scene/getScenePointInfo']
+    plan['target_recovery']={'diagnostic_report':str(diagnostic),'original_marker_preserved':True,'reason':'selected_scene_apis_verified_list_preflight_failed'}
+    plan['evidence_sha256'].update({str(p):digest(p) for p in (failure,diagnostic,original,marker)})
+    path.write_text(json.dumps(plan,indent=2),encoding='utf-8')
+    configuration(path,digest(path))
+    return {**result,'plan_sha256':digest(path),'automatic_retry':False,'original_marker_preserved':True}
 
 
 def prepare_recovery(failed_report,failed_sha,diagnostic_report,diagnostic_sha,output_root=ROOT/'release/out/vendor-local-validation'):
@@ -157,9 +227,14 @@ def execute(path,expected_sha,secret):
          bind_context(trace_id=trace,sink=JsonlSink(folder/'operations')):
         try:
             with stage('vendor.local_validation','same_authorization_read_preflight'):
-                result['read_preflight']=verify_read_preflight()
+                if plan.get('target_recovery'):
+                    result['read_preflight']={'scope':'prior_selected_scene_diagnostic_only','live_list_query':False}
+                else:result['read_preflight']=verify_read_preflight()
             bundle, inventory=cloud.fetch_scan_bundle(plan['scene']['scene_code'],folder,expected=plan['scene'])
             result['model_downloaded']=True
+            if plan.get('expected_obj_sha256'):
+                obj_entry=next(item for item in inventory if item['path'].lower().endswith('.obj'))
+                if obj_entry['sha256']!=plan['expected_obj_sha256']:raise ValueError('Selected OBJ bytes changed since preview')
             with stage('vendor.local_validation','validate_actual_source_bundle'):
                 validation=folder/'validation';validation.mkdir()
                 files,summary=assets.validate_zip(bundle,validation)
@@ -176,7 +251,7 @@ def execute(path,expected_sha,secret):
         except Exception as error:
             result.update(validation_passed=False,error_code=error.code if isinstance(error,assets.AssetError) else 'vendor_local_validation_failed',
                           exception_type=type(error).__name__)
-            if isinstance(error,cloud.VendorResponseError):result['vendor_diagnostic']=error.diagnostic
+            if isinstance(error,(cloud.VendorResponseError,cloud.VendorRequestError)):result['vendor_diagnostic']=error.diagnostic
     result['downloaded_source_files']=[{'file':p.name,'bytes':p.stat().st_size} for p in sorted((folder/'source').glob('*')) if p.is_file()]
     target=folder/'validation-report.json';target.write_text(json.dumps(result,indent=2),encoding='utf-8')
     return {'report':str(target),'report_sha256':digest(target),**result}
@@ -186,12 +261,23 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--prepare',action='store_true');mode.add_argument('--execute-local-validation',action='store_true')
+    mode.add_argument('--prepare-selected',action='store_true')
+    mode.add_argument('--prepare-selected-recovery',action='store_true')
     mode.add_argument('--prepare-recovery',action='store_true')
     parser.add_argument('--allow-network',action='store_true')
     parser.add_argument('--plan',type=Path);parser.add_argument('--plan-sha')
+    parser.add_argument('--selection-root',type=Path);parser.add_argument('--scene-code')
     parser.add_argument('--failed-report',type=Path);parser.add_argument('--failed-sha')
     parser.add_argument('--diagnostic-report',type=Path);parser.add_argument('--diagnostic-sha')
     args=parser.parse_args(argv)
+    if args.prepare_selected_recovery:
+        if not all((args.selection_root,args.scene_code,args.failed_report,args.failed_sha,args.diagnostic_report,args.diagnostic_sha)):
+            parser.error('Selected source, original failure and exact-scene diagnostic required')
+        print(json.dumps(prepare_selected_recovery(args.selection_root,args.scene_code,args.failed_report,args.failed_sha,
+                         args.diagnostic_report,args.diagnostic_sha),indent=2),flush=True);return 0
+    if args.prepare_selected:
+        if not args.selection_root or not args.scene_code:parser.error('Explicit selected evidence and scene required')
+        print(json.dumps(prepare_selected(args.selection_root,args.scene_code),indent=2),flush=True);return 0
     if args.prepare:
         print(json.dumps(prepare(),indent=2),flush=True);return 0
     if args.prepare_recovery:

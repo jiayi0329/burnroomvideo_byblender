@@ -54,9 +54,7 @@ export function WorkbenchParameters({ step, sourceConfirmed, onContinue, onReady
       <select id="workbench-profile" disabled={busy} value={profile} onChange={e => recorder.record('draft_change', () => { setProfile(e.target.value as typeof profile); setAccepted(undefined); setMessage(''); onReadyChange?.(false) })}>
         <option value="v15">V15固定预设</option><option value="v15_controlled">自定义火烟参数</option>
       </select>
-      <p>起火参考沿用已核验22号区域；工程屋顶Z=1.85米，不代表实测层高。输出仍为18秒固定分镜。</p>
-      <p>参数不会实时改变左侧扫描模型；只在新渲染任务中生效。</p>
-      {profile === 'v15' ? <p>固定预设沿用已确认火焰与黑烟，不采用自定义草稿。</p> : <>
+      {profile === 'v15' ? <p>使用默认火烟参数。</p> : <>
         {(['flame_height_scale', 'fire_emission_scale', 'smoke_density_scale', 'spread_duration_s', 'exposure_ev'] as Field[]).map(name => {
           const [, , min, max, increment] = controlledRules.find(rule => rule[0] === name)!
           const error = parsed.errors[name]
@@ -68,7 +66,6 @@ export function WorkbenchParameters({ step, sourceConfirmed, onContinue, onReady
             <small id={`parameter-help-${name}`}>{error ?? `范围${min}—${max}，步长${increment}，默认${controlledDefaults[name]}`}</small>
           </div>
         })}
-        <p className="muted">主要蔓延从第5秒开始；大火阶段到达时间为第{5 + (parsed.parameters?.spread_duration_s ?? controlledDefaults.spread_duration_s)}秒。这是人为演示节奏，不是物理预测。</p>
         <button disabled={busy} onClick={() => recorder.record('draft_reset', () => { setDraft(initial()); setAccepted(undefined); setMessage(''); onReadyChange?.(false) })}>恢复默认参数</button>
       </>}
       <button disabled={busy || !sourceConfirmed || (profile === 'v15_controlled' && (!parsed.parameters || !r.controlledAvailable))} onClick={() => void proceed()}>{busy ? '正在校验参数…' : '确认参数并继续'}</button>
@@ -80,7 +77,7 @@ export function WorkbenchParameters({ step, sourceConfirmed, onContinue, onReady
         <label><input type="radio" name="video-camera" defaultChecked />多机位分镜（当前V15）</label>
         <label><input type="radio" name="video-camera" />固定镜头</label><label><input type="radio" name="video-camera" />跟踪镜头</label>
       </fieldset>
-      <p id="video-unavailable" className="muted">镜头方式暂不可修改。当前使用已确认V15分镜。</p>
+      <p id="video-unavailable" className="muted">更多镜头设置即将开放。</p>
       <label htmlFor="video-cut">切镜时间（秒）</label><input id="video-cut" type="number" value={5} disabled />
       <label htmlFor="video-duration">自由时长（秒）</label><input id="video-duration" type="number" value={18} disabled />
       <label htmlFor="video-resolution">分辨率</label><select id="video-resolution" disabled><option>1280×720</option></select>

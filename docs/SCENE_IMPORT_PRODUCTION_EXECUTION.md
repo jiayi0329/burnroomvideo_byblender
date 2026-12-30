@@ -2,6 +2,14 @@
 
 ## 最新冻结审核包（取代下方历史开发状态）
 
+选项接口补丁执行成功：options-patch-498fcd85ee77/deploy-review-4edef61485f8/receipt.json，SHAe1d9311ada43e3aa5a4dffc5bcba43415a2b6b0a0e2e8827ec2812a0eb22444d。实际镜像scene-options-fix-46255452e67e，15份Compose（14份原链+新覆盖），10项HTTP通过；数据库/桶未改、未渲染、未请求回退、runtime_unknown=false。随后真实网页3项只读专项全部通过。保持导入与渲染开关关闭，原成功计划均禁止重跑。下一步独立审核厂商查询/单场景导入窗口。
+
+后续选项接口六文件修复：受控模块缺失导致room-jobs/options500。仅六文件候选scene-options-fix-46255452e67e已真实CPU试跑通过（5项，含room options200），ID4d91731a3738a3385e406ca2059dbf0a4deffba7cb65fa0b5533133fe4f846ee。已准备独立app-only更新计划options-patch-498fcd85ee77/deploy-review-4edef61485f8/plan.json，SHA81de20dd0200541b19a638697517f3034e7fc74b3053b02a1412906ae979d56e。原锁、14份实际Compose及镜像绑定；只备份应用Compose/原镜像引用，不重新dump/迁移/建桶，保留12月28日已成功存储变更。10项HTTP验收新增room options，失败仅安全回退应用。独立Python全包导入验证与21项相关离线回归通过；尚未执行应用切换，需新批准，绝不复用原含002/建桶的成功发布命令。
+
+2026-12-28修正版真实执行成功：production-review-4986153f728f/receipt.json，remote_directory=/home/zhaojy/burnroom-prod/scene-import-release-e92166467be343628ff29c3e82fa3bd8。备份/data/zhaojy/burnroom-data/deploy-backups/20261228T141738Z-9a4fc12b，数据库dump格式检查及13份Compose/回滚引用已保存；未做恢复测试/全卷备份。002迁移提交，SHA9182e07f6a55d974aabe8e59132684180984c295ea843a1f27d45610cd770bbf；burnscape-scan-imports桶新建且无匿名策略。仅app-server切到已验证候选ID48b18e68…31a9e7，9项关闭门禁及V1/V15报告/HEAD/Range检查通过，未请求回退。18份保护输入最终校验通过。没有真实厂商下载、处理任务或GPU。业务开关仍关闭，不能声称真实网页导入链路已验收。回执中runtime_unknown/outcome是切换前保存的意图字段，成功后未清理，属于展示缺陷；不修改历史回执，以success、完成阶段、HTTP和实际运行态检查结果判定本次成功，后续执行器应更新这些意图字段。
+
+首次执行在主流程导入前停止：审核包遗漏render_engine.paths，未进入coordinate，未开始备份/迁移/切换，仅留下独立暂存目录。修复补齐依赖，增加全包在python -I隔离进程内的导入验证，阻止工作区依赖掩盖遗漏；bootstrap导入失败也保存失败回执。39项相关回归通过，包含缺依赖必失败/补齐成功、整批故障注入。修正包production-review-4986153f728f/plan.json，SHAe18fa0afccd9eed5e603975660b9bdf7e781a659377e45e23087cc6affa3aaa3；范围保持原备份/002/私有桶/app-only切换与受控应用回退，尚未执行。旧计划及单次标记保留，不可重跑；新包须重新明确确认，不能直接复用旧SHA。
+
 production-review-a3ccad97a025/plan.json，SHA27889db8c500cd307ed159e34a669b05a5d6895fe16c5731d0b4247cbf2df455。统一SSH入口scene_import_production_release默认只准备，执行需明确--execute-approved-release、--submissions-paused、计划SHA及单次标记；源码、候选回执、原运行态、18份保护文件和9项历史/新版HTTP验收已冻结。83项相关离线回归通过，含统一host备份/存储/切换/HTTP/回退故障注入。整批生产尚未执行，execution_approved=false；production_execution_ready只表示材料可提交人工审核，不代表生产操作已成功或被授权。
 
 拟批准范围：原锁内新数据库dump及完整Compose/回滚镜像引用（非全卷/镜像导出，未恢复实测）、仅002和四表权限且不改密码、创建缺失私有桶、仅app-server切换至已试跑镜像48b18e68…31a9e7、关闭门禁下HTTP验收与满足安全条件的应用回退。已有桶意外出现则停止不接管；数据库提交或桶创建后若应用失败，不自动DROP/删桶/整库恢复。数据和文件保留，API会短暂中断。无新镜像构建、厂商下载、处理构建、GPU、Git提交。全程超时30分钟，备份子命令有独立超时；不承诺完整恢复演练或全数据备份。

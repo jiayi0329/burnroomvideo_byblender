@@ -12,7 +12,7 @@ def switch_app(runtime, override, *, expected_image_id, candidate_tag, verify_cu
                verify_idle_and_closed, save, authorized=False, override_sha256=None):
     if authorized is not True: raise ValueError('Application switch not approved')
     if not re.fullmatch(r'sha256:[a-f0-9]{64}',expected_image_id):raise ValueError('Image ID invalid')
-    if not re.fullmatch(r'burnroom-app:scene-import-v2-[a-f0-9]{12}',candidate_tag):raise ValueError('Candidate tag invalid')
+    if not re.fullmatch(r'burnroom-app:scene-(?:import-v2|options-fix)-[a-f0-9]{12}',candidate_tag):raise ValueError('Candidate tag invalid')
     if verify_current() is not True or verify_idle_and_closed() is not True:raise ValueError('Runtime preconditions failed')
     actual=subprocess.check_output(['docker','image','inspect','--format','{{.Id}}',candidate_tag],text=True,timeout=30).strip()
     if actual!=expected_image_id:raise ValueError('Candidate tag changed')
