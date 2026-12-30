@@ -2069,6 +2069,17 @@ main .spatial-review h4, main .scene-build h4 { font-size: 16px; margin: 0 0 12p
 .navigation-closed .brand > div:last-child,.navigation-closed .sidebar-section,.navigation-closed .nav-item > div,.navigation-closed .nav-item > span { display:none; }
 .navigation-open .sidebar { width:284px; box-shadow:12px 0 30px #0006; }
 .navigation-open .nav-item > span { display:none; }
+.app-shell .sidebar { padding-inline:8px; }
+.app-shell .navigation-toggle { margin-inline:auto; }
+.app-shell .brand { justify-content:center; padding:0; }
+.app-shell .nav-item { justify-content:center; }
+.app-shell .nav-item > .nav-compact-label { margin:0; font:12px/1.5 'Microsoft YaHei',sans-serif; color:inherit; white-space:nowrap; }
+.navigation-closed .nav-item { flex-direction:column; gap:8px; padding:14px 0; }
+.navigation-closed .nav-item > .nav-compact-label { display:block; }
+.app-shell .nav-item svg { width:18px; height:18px; }
+.navigation-open .nav-item { justify-content:flex-start; }
+.navigation-open .brand { justify-content:flex-start; padding-inline:12px; }
+.navigation-open .navigation-toggle { margin-left:12px; }
 .app-shell .topbar { padding-inline:24px; }
 .app-shell .breadcrumb,.app-shell .connection { font-size:13px; }
 .import-next { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
@@ -2083,6 +2094,8 @@ main .preview-controls .ui-button { font-size:13px; margin-left:0; }
   .app-shell .brand,.app-shell .sidebar-section { display:none; }
   .app-shell .sidebar nav { display:flex; gap:8px; }
   .app-shell .nav-item { padding:10px; min-height:44px; margin:0; }
+  .navigation-closed .nav-item { padding:4px 8px; gap:2px; }
+  .app-shell .nav-item > .nav-compact-label { font-size:11px; }
   .navigation-open .sidebar { height:auto; align-items:flex-start; }
   .navigation-open .sidebar nav { flex-direction:column; width:100%; }
   .app-shell .topbar { height:auto; min-height:64px; padding:10px 14px; gap:10px; flex-wrap:wrap; }

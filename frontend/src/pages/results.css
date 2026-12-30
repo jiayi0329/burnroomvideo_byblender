@@ -21,7 +21,12 @@
 
 .video-results-layout { grid-template-columns:minmax(0,1fr) minmax(300px,360px); }
 .video-results-main { grid-column:1; grid-row:1; }
-.video-task-list { grid-column:2; grid-row:1; padding:20px; gap:12px; max-height:calc(100dvh - 210px); overflow-y:auto; scrollbar-gutter:stable; }
+.video-results-side { grid-column:2; grid-row:1; display:flex; flex-direction:column; gap:16px; min-width:0; max-height:calc(100dvh - 210px); overflow-y:auto; scrollbar-gutter:stable; }
+.video-task-list { padding:20px; gap:12px; flex:none; }
+.video-results-side > .video-result-details { flex:none; }
+.video-results-side .video-result-details dl { grid-template-columns:minmax(0,1fr); }
+.video-results-side .data-list > div { flex-wrap:wrap; }
+.video-results-side .data-list dd { text-align:left; }
 .video-result-summary { display:grid; gap:18px; padding:24px; line-height:1.8; }
 .video-result-summary p { margin:0; font-size:14px; }
 .video-result-summary progress { height:10px; margin:14px 0 0; }
@@ -30,8 +35,17 @@
 .video-results .history-button strong { font-size:14px; }
 .video-result-details dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding-block:16px; }
 .video-result-details dd { margin:4px 0 0; }
+@media(min-width:1001px) {
+  .video-results-layout { --result-height:clamp(620px,calc(100dvh - 210px),1000px); }
+  .video-results-main,.video-results-side { height:var(--result-height); min-height:0; }
+  .video-results-side { max-height:none; overflow-y:auto; }
+  .video-result-card { height:100%; display:flex; flex-direction:column; }
+  .video-result-card header,.video-result-summary { flex:none; }
+  .video-result-card .results-video { flex:1; min-height:160px; max-height:none; object-fit:contain; }
+  .video-result-card > .status-panel { flex:1; min-height:160px; }
+}
 @media(max-width:1000px) {
   .video-results-layout { grid-template-columns:minmax(0,1fr); }
   .video-results-main { grid-column:1; grid-row:1; }
-  .video-task-list { grid-column:1; grid-row:2; max-height:none; }
+  .video-results-side { grid-column:1; grid-row:2; max-height:none; }
 }

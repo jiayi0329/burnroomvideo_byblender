@@ -19,10 +19,11 @@ import { Button } from '@/components/ui/button'
 import { WorkflowGuide } from '@/components/WorkflowGuide'
 
 const navigation = [
-  { to: '/scenes', title: '场景资源库', subtitle: '数据与资产', icon: Layers3, number: '01' },
+  { to: '/scenes', title: '场景资源库', compact: '场景导入', subtitle: '数据与资产', icon: Layers3, number: '01' },
   {
     to: '/workbench',
     title: '火灾处理与渲染工作台',
+    compact: '渲染工作台',
     subtitle: '房间 → 火烟 → 视频',
     icon: Flame,
     number: '02',
@@ -30,6 +31,7 @@ const navigation = [
   {
     to: '/results',
     title: '视频结果',
+    compact: '视频结果',
     subtitle: '进度 · 播放 · 下载',
     icon: FolderKanban,
     number: '03',
@@ -66,7 +68,7 @@ export function AppShell() {
           工作空间
         </div>
         <nav id="primary-navigation" aria-label="主导航">
-          {navigation.map(({ to, title, subtitle, icon: Icon, number }) => (
+          {navigation.map(({ to, title, compact, subtitle, icon: Icon, number }) => (
             <NavLink
               to={to}
               key={to}
@@ -76,6 +78,7 @@ export function AppShell() {
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
               <Icon size={19} />
+              <span className="nav-compact-label" aria-hidden="true">{compact}</span>
               <div>
                 <strong>{title}</strong>
                 <small>{subtitle}</small>

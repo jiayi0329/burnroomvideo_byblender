@@ -69,7 +69,6 @@ export function WorkbenchParameters({ step, sourceConfirmed, onContinue, onReady
         <button disabled={busy} onClick={() => recorder.record('draft_reset', () => { setDraft(initial()); setAccepted(undefined); setMessage(''); onReadyChange?.(false) })}>恢复默认参数</button>
       </>}
       <button disabled={busy || !sourceConfirmed || (profile === 'v15_controlled' && (!parsed.parameters || !r.controlledAvailable))} onClick={() => void proceed()}>{busy ? '正在校验参数…' : '确认参数并继续'}</button>
-      {profile === 'v15_controlled' && !r.controlledAvailable && <p role="status">自定义参数服务尚未就绪，暂不能继续。</p>}
       {message && <p role="alert">{message}</p>}
     </>}
     {step === 2 && <>

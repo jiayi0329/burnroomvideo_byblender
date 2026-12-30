@@ -60,6 +60,7 @@ export function ResultsPage() {
   return <section className="video-results">
     <PageHeading number="03" title="视频结果" description="选择任务，查看进度、播放并下载视频。" />
     <div className="video-results-layout">
+      <div className="video-results-side">
       <aside className="panel video-task-list" aria-label="视频任务列表">
         <h2>最近任务</h2>
         <label htmlFor="result-scene">场景／房间</label>
@@ -78,6 +79,20 @@ export function ResultsPage() {
         </button>)}
         {!list.length && <p role="status">{history.loading ? '正在读取任务…' : history.items.length ? '当前筛选下暂无任务。' : '暂无任务，请先在工作台完成配置。'}</p>}
       </aside>
+        {evidence && <details className="panel video-result-details"><summary>查看本次配置</summary>
+          <p>仅展示当前任务报告中的实际配置，不使用浏览器草稿。</p><p>方案：{job?.style_preset ?? '未提供'} · {job?.fps ?? '—'}帧／秒 · {job?.resolution?.join('×') ?? '分辨率未提供'}</p>
+          {evidence.configuration.controlled_parameters && <dl>{Object.entries(evidence.configuration.controlled_parameters.parameters).map(([name, value]) => <div key={name}><dt>{({ smoke_density_scale: '烟雾密度倍率', exposure_ev: '曝光EV', flame_height_scale: '火舌高度倍率', fire_emission_scale: '火焰亮度倍率', spread_duration_s: '主要蔓延时长（秒）' } as Record<string, string>)[name] ?? name}</dt><dd>{value}</dd></div>)}</dl>}
+          <button className="ui-button button-outline" onClick={exportConfiguration}>导出报告内配置摘要</button>{notice?.key === key && <p role="status">{notice.message}</p>}
+        </details>}
+        {selectedId && <details className="panel video-result-details"><summary>{['failed', 'interrupted'].includes(state ?? '') ? '错误详情与更多信息' : '更多信息'}</summary>
+          <p>任务编号：<code>{selectedId}</code></p><p>错误编号：{evidence?.failure?.code ?? job?.error_code ?? '无错误码'}</p><p>资产版本：{job?.asset_version ?? '未提供'}</p>
+          <p>提交追踪：{pending?.job_id === selectedId ? pending.submission_trace_id ?? pending.trace_id ?? '未提供' : '见报告'}</p>
+          {pending?.job_id && pending.job_id !== selectedId && <Link to={`/results?scene=${encodeURIComponent(pending.payload.scene_code)}&job=${encodeURIComponent(pending.job_id)}`}>查看浏览器保存的原提交任务</Link>}
+          {tracker.trace && <p>任务请求追踪：{tracker.trace.trace_id} / {tracker.trace.request_id ?? '未提供'}</p>}
+          {evidence && <a className="ui-button button-outline" href={`/api/room-jobs/${selectedId}/report?scene_code=${encodeURIComponent(evidence.identity.scene_code)}&room_id=Room8`} download={`${selectedId}-report.json`}>下载任务运行报告</a>}
+          <JobReportPanel report={evidence} loading={report.loading} error={report.error} trace={report.trace} refresh={report.refresh} />
+        </details>}
+      </div>
       <div className="video-results-main">
         <section className="panel video-result-card" aria-label="当前视频结果">
           <header><h2>{job ? `${job.scene_code ?? scene} / ${job.room_id ?? 'Room8'}` : selectedId ? '正在查询指定任务' : '请选择任务'}</h2><span>{state ? states[state] ?? '未知状态' : '尚未选择'}</span></header>
@@ -98,19 +113,7 @@ export function ResultsPage() {
             </div>
           </div>}
         </section>
-        {evidence && <details className="panel video-result-details"><summary>查看本次配置</summary>
-          <p>仅展示当前任务报告中的实际配置，不使用浏览器草稿。</p><p>方案：{job?.style_preset ?? '未提供'} · {job?.fps ?? '—'}帧／秒 · {job?.resolution?.join('×') ?? '分辨率未提供'}</p>
-          {evidence.configuration.controlled_parameters && <dl>{Object.entries(evidence.configuration.controlled_parameters.parameters).map(([name, value]) => <div key={name}><dt>{({ smoke_density_scale: '烟雾密度倍率', exposure_ev: '曝光EV', flame_height_scale: '火舌高度倍率', fire_emission_scale: '火焰亮度倍率', spread_duration_s: '主要蔓延时长（秒）' } as Record<string, string>)[name] ?? name}</dt><dd>{value}</dd></div>)}</dl>}
-          <button className="ui-button button-outline" onClick={exportConfiguration}>导出报告内配置摘要</button>{notice?.key === key && <p role="status">{notice.message}</p>}
-        </details>}
-        {selectedId && <details className="panel video-result-details"><summary>{['failed', 'interrupted'].includes(state ?? '') ? '错误详情与更多信息' : '更多信息'}</summary>
-          <p>任务编号：<code>{selectedId}</code></p><p>错误编号：{evidence?.failure?.code ?? job?.error_code ?? '无错误码'}</p><p>资产版本：{job?.asset_version ?? '未提供'}</p>
-          <p>提交追踪：{pending?.job_id === selectedId ? pending.submission_trace_id ?? pending.trace_id ?? '未提供' : '见报告'}</p>
-          {pending?.job_id && pending.job_id !== selectedId && <Link to={`/results?scene=${encodeURIComponent(pending.payload.scene_code)}&job=${encodeURIComponent(pending.job_id)}`}>查看浏览器保存的原提交任务</Link>}
-          {tracker.trace && <p>任务请求追踪：{tracker.trace.trace_id} / {tracker.trace.request_id ?? '未提供'}</p>}
-          {evidence && <a className="ui-button button-outline" href={`/api/room-jobs/${selectedId}/report?scene_code=${encodeURIComponent(evidence.identity.scene_code)}&room_id=Room8`} download={`${selectedId}-report.json`}>下载任务运行报告</a>}
-          <JobReportPanel report={evidence} loading={report.loading} error={report.error} trace={report.trace} refresh={report.refresh} />
-        </details>}
+
       </div>
     </div>
   </section>

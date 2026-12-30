@@ -31,6 +31,10 @@ test('视频结果：任务筛选、真实进度、失败详情及手机布局�
       const sidebar = await list.boundingBox()
       const video = await page.locator('.video-results-main').boundingBox()
       expect(video!.x + video!.width).toBeLessThan(sidebar!.x)
+      const side = await page.locator('.video-results-side').boundingBox()
+      expect(Math.abs(video!.height - side!.height)).toBeLessThan(2)
+      await expect(page.locator('.video-results-side').getByText('查看本次配置', { exact: true })).toBeVisible()
+      await expect(page.locator('.video-results-main details')).toHaveCount(0)
     }
     await expect(list.getByText('失败', { exact: true })).toBeVisible()
     await page.getByLabel('任务状态').selectOption('active')

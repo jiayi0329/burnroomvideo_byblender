@@ -48,9 +48,9 @@ export function WorkbenchPage() {
       {steps.map((label, index) => <button key={label} aria-current={step === index ? 'step' : undefined}
         disabled={(index > 0 && !confirmed) || (index === 2 && !(parameterReady?.source === sourceKey && parameterReady.ready))} onClick={() => navigate(index)}>{index + 1}. {label}</button>)}
     </nav>
+    <p className="workbench-source">{independent ? '独立资产：请先完成该资产的空间配置' : r.source ? `${r.source.scene_code} / ${r.source.room_id}` : '请先选择已登记房间'}</p>
     <div className="workbench-layout">
       <section className="workbench-view">
-        <p>{independent ? '独立资产：请先完成该资产的空间配置' : r.source ? `${r.source.scene_code} / ${r.source.room_id}` : '请先选择已登记房间'}</p>
         {independent && scan?.source === sourceKey ? <Suspense fallback={<p role="status">正在加载扫描预览…</p>}><ScanPreview key={`${sourceKey}/${scan.model.objUrl}`} {...scan.model} /></Suspense>
           : <RoomPreview key={`${sourceKey}/${derived?.source === sourceKey ? derived.url : ''}`} modelOnly modelUrl={independent ? derived?.source === sourceKey ? derived.url : undefined : model ? `/room-assets/${model.id}` : undefined} />}
       </section>
