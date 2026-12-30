@@ -27,7 +27,7 @@
 .video-results-side .video-result-details dl { grid-template-columns:minmax(0,1fr); }
 .video-results-side .data-list > div { flex-wrap:wrap; }
 .video-results-side .data-list dd { text-align:left; }
-.video-result-summary { display:grid; gap:18px; padding:24px; line-height:1.8; }
+.video-result-summary { display:grid; gap:12px; padding:20px 24px; line-height:1.8; }
 .video-result-summary p { margin:0; font-size:14px; }
 .video-result-summary progress { height:10px; margin:14px 0 0; }
 .video-result-summary .result-actions { display:flex; gap:12px; flex-wrap:wrap; padding-top:18px; border-top:1px solid #35414c; }
@@ -36,7 +36,7 @@
 .video-result-details dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding-block:16px; }
 .video-result-details dd { margin:4px 0 0; }
 @media(min-width:1001px) {
-  .video-results-layout { --result-height:clamp(620px,calc(100dvh - 210px),1000px); }
+  .video-results-layout { --result-height:var(--workspace-pane-height); }
   .video-results-main,.video-results-side { height:var(--result-height); min-height:0; }
   .video-results-side { max-height:none; overflow-y:auto; }
   .video-result-card { height:100%; display:flex; flex-direction:column; }

@@ -37,6 +37,7 @@
   --radius-md: 8px;
 }
 :root {
+  --workspace-pane-height: clamp(640px,calc(100dvh - 220px),960px);
   font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   color: #e7ebf0;
   background: #101419;
@@ -2084,6 +2085,9 @@ main .spatial-review h4, main .scene-build h4 { font-size: 16px; margin: 0 0 12p
 .app-shell .breadcrumb,.app-shell .connection { font-size:13px; }
 .import-next { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; }
 .import-next h2 { margin:0; }
+.room-plan { width:100%; height:100%; display:flex; flex-direction:column; padding:24px; gap:12px; }
+.room-plan svg { width:100%; flex:1; min-height:200px; }
+.room-plan p { font-size:14px; color:#adbdca; }
 main .preview-controls { gap:12px; flex-wrap:wrap; padding:12px 16px; }
 main .preview-controls > span { font-size:14px; line-height:1.6; flex:1 1 220px; }
 main .preview-controls .ui-button { font-size:13px; margin-left:0; }

@@ -2,26 +2,27 @@ import { useEffect, useState } from 'react'
 import { createApiClient, ApiError } from '@/lib/api/client'
 import { useResources } from './context'
 import { recorder } from '@/lib/telemetry/operations'
-interface Spatial {
+export interface Spatial {
   file_job_id: string
   boundary: { polygon_raw_xy: number[][]; floor_z: number }
   ignition: { device: number; position_raw_xyz: number[] }
   members: { interior: number[]; boundary: number[] }
   source: { glb_sha256: string }
 }
-export function SpatialPanel({ summary = false, onChecked }: { summary?: boolean; onChecked?: (ready: boolean) => void }) {
+export function SpatialPanel({ summary = false, onChecked, onVerified }: { summary?: boolean; onChecked?: (ready: boolean) => void; onVerified?: (data: Spatial) => void }) {
   const r = useResources()
   return (
     <SpatialContent
       summary={summary}
       onChecked={onChecked}
+      onVerified={onVerified}
       key={[r.source?.scene_code, r.source?.asset_version, r.spatialEnabled, r.lastUpdated].join(
         '/',
       )}
     />
   )
 }
-function SpatialContent({ summary, onChecked }: { summary: boolean; onChecked?: (ready: boolean) => void }) {
+function SpatialContent({ summary, onChecked, onVerified }: { summary: boolean; onChecked?: (ready: boolean) => void; onVerified?: (data: Spatial) => void }) {
   const r = useResources(),
     [state, setState] = useState<{ data?: Spatial; error?: string; trace?: string }>({}),
     [retry, setRetry] = useState(0)
@@ -76,7 +77,7 @@ function SpatialContent({ summary, onChecked }: { summary: boolean; onChecked?: 
         const p = r.points.find((p) => p.device === d.ignition.device)
         if (!p || ![p.x, p.y, p.z].every((n, i) => n === d.ignition.position_raw_xyz[i]))
           throw Error('point')
-        if (!controller.signal.aborted) { setState({ data: d }); onChecked?.(true) }
+        if (!controller.signal.aborted) { setState({ data: d }); onChecked?.(true); onVerified?.(d) }
       })
       .catch((e) => {
         if (!controller.signal.aborted)
@@ -86,7 +87,7 @@ function SpatialContent({ summary, onChecked }: { summary: boolean; onChecked?: 
           })
       })
     return () => controller.abort()
-  }, [r.spatialEnabled, r.points, scene, version, glb, job, retry, summary, onChecked])
+  }, [r.spatialEnabled, r.points, scene, version, glb, job, retry, summary, onChecked, onVerified])
   const d = state.data,
     ring = d?.boundary.polygon_raw_xy,
     xs = ring?.map((p) => p[0]) ?? [],

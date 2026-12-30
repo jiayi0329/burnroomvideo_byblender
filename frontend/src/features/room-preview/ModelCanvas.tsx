@@ -84,7 +84,7 @@ function Model({
         >
           <sphereGeometry args={[selectedPointId === p.id ? 0.08 : 0.065, 12, 8]} />
           <meshBasicMaterial
-            color={selectedPointId === p.id ? '#ffe29c' : p.selectable ? '#ff803d' : '#8ec6ed'}
+            color={p.ignition ? '#ff624d' : selectedPointId === p.id ? '#ffe29c' : p.selectable ? '#ff803d' : '#8ec6ed'}
           />
           <PointLabel id={p.id} selected={selectedPointId === p.id} />
         </mesh>

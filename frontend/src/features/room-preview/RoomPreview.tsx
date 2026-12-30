@@ -7,6 +7,7 @@ export interface PreviewPoint {
   id: string
   position: [number, number, number]
   selectable: boolean
+  ignition?: boolean
 }
 export interface RoomPreviewProps {
   modelUrl?: string
@@ -23,6 +24,7 @@ export interface RoomPreviewProps {
   modelOnly?: boolean
   fitDistanceScale?: number
   lightingScale?: number
+  plan?: ReactNode
 }
 class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -57,6 +59,7 @@ export function RoomPreview({
   modelOnly = false,
   fitDistanceScale = 1,
   lightingScale = 1,
+  plan,
 }: RoomPreviewProps) {
   const [view, setView] = useState('model')
   const [reset, setReset] = useState(0)
@@ -66,7 +69,7 @@ export function RoomPreview({
   const [alignment, setAlignment] = useState('')
   const [fullError, setFullError] = useState('')
   const root = useRef<HTMLElement>(null)
-  const url = view === 'model' ? modelUrl : view === 'image' ? imageUrl : videoUrl
+  const url = view === 'model' ? modelUrl : view === 'plan' ? undefined : view === 'image' ? imageUrl : videoUrl
   const resourceKey = `${url ?? ''}|${retry}`
   const modelStatus = head?.key === resourceKey ? head.status : 'loading'
   const trace = head?.key === resourceKey ? head.trace : undefined
@@ -113,10 +116,11 @@ export function RoomPreview({
                 {label}
               </button>
             ))}
+          {plan && <button aria-pressed={view === 'plan'} onClick={() => recorder.record('preview_tab', () => { setView('plan'); setMediaError(false) })}>平面示意</button>}
         </div>
         <Button
           variant="ghost"
-          disabled={!url}
+          disabled={!url && view !== 'plan'}
           onClick={() => {
             recorder.record('view_fullscreen')
             if (document.fullscreenElement) void document.exitFullscreen()
@@ -131,7 +135,7 @@ export function RoomPreview({
         </Button>
       </div>
       <div className="viewport">
-        {!url ? (
+        {view === 'plan' ? plan : !url ? (
           <div className="viewport-content">
             <h2>
               {view === 'model'
@@ -191,7 +195,7 @@ export function RoomPreview({
       </div>
       <div className="preview-controls">
         <span title={alignment || undefined}>
-          {view === 'model'
+          {view === 'plan' ? '平面视图 · 房间边界与参考位置' : view === 'model'
             ? '鼠标旋转 · 右键平移 · 滚轮缩放'
             : '已归档成果，只读查看'}
         </span>

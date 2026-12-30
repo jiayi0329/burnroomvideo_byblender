@@ -7,14 +7,13 @@ import { useJob } from '@/features/jobs/useJob'
 import { useHistory } from '@/features/jobs/useHistory'
 import { useReport } from '@/features/jobs/useReport'
 import { JobReportPanel } from '@/features/jobs/JobReportPanel'
-import { reviewLabels } from '@/features/jobs/report'
 import { restoreSubmission } from '@/features/jobs/submission'
 import { configurationEvidence } from '@/features/jobs/configurationEvidence'
 import { recorder } from '@/lib/telemetry/operations'
 import './results.css'
 
 const active = ['created', 'preparing', 'rendering', 'encoding']
-const states: Record<string, string> = { created: '等待处理', preparing: '正在准备', rendering: '渲染中', encoding: '正在生成视频', awaiting_visual_review: '生成完成 · 待人工审核', failed: '失败', interrupted: '已中断', unknown: '记录待核查' }
+const states: Record<string, string> = { created: '等待处理', preparing: '正在准备', rendering: '渲染中', encoding: '正在生成视频', awaiting_visual_review: '生成完成', failed: '失败', interrupted: '已中断', unknown: '记录待核查' }
 const failures: Record<string, string> = { render_failed: '渲染执行失败，请查看错误详情。', job_evidence_invalid: '任务记录校验未通过。', room_render_active: '已有渲染任务占用资源。', v15_engine_failed: '视频生成失败，请核对运行报告。' }
 function dateLabel(id: string) {
   const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z_/.exec(id)
@@ -105,7 +104,6 @@ export function ResultsPage() {
             <p>已用时间：{elapsed == null ? '尚未提供' : `${Math.round(elapsed)}秒`}</p>
             {active.includes(state ?? '') && <p>正在自动查询进度；连接失败后停止刷新，不估算剩余时间。</p>}
             {['failed', 'interrupted'].includes(state ?? '') && <p role="status">{failures[evidence?.failure?.code ?? job?.error_code ?? ''] ?? '任务执行未完成，请展开错误详情查看原因。'}</p>}
-            {evidence && <p>审核状态：{reviewLabels[evidence.human_review.status]}</p>}
             <div className="result-actions">
               {job && videoUrl && !mediaError && <a className="ui-button button-outline" href={videoUrl} download={`${selectedId}.mp4`} onClick={() => recorder.record('artifact_export')}>下载已有视频</a>}
               <button className="ui-button button-outline" onClick={refresh}>刷新状态</button>

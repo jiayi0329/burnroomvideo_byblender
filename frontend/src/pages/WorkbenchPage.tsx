@@ -1,8 +1,11 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeading } from '@/components/PageHeading'
 import { RoomPreview } from '@/features/room-preview/RoomPreview'
 import { SpatialPanel } from '@/features/resources/SpatialPanel'
+import type { Spatial } from '@/features/resources/SpatialPanel'
+import { RoomPlan } from '@/features/room-preview/RoomPlan'
+import { glbPoint } from '@/features/resources/contracts'
 import { useResources } from '@/features/resources/context'
 import { recorder } from '@/lib/telemetry/operations'
 import { WorkbenchSpatial } from '@/features/resources/WorkbenchSpatial'
@@ -23,10 +26,14 @@ export function WorkbenchPage() {
   const sourceKey = independent ? JSON.stringify([query.get('asset'), query.get('scan_version')]) : JSON.stringify([r.source, model?.sha256])
   const [confirmedSource, setConfirmedSource] = useState<string>()
   const [spatialCheck, setSpatialCheck] = useState<{ source: string; ready: boolean }>()
+  const [geometry, setGeometry] = useState<{ source: string; data: Spatial }>()
+  const onVerified = useCallback((data: Spatial) => setGeometry({ source: sourceKey, data }), [sourceKey])
+  const verifiedGeometry = geometry?.source === sourceKey ? geometry.data : undefined
+  const previewPoints = useMemo(() => verifiedGeometry ? r.points.map(p => ({ id: String(p.device), position: glbPoint(p), selectable: false, ignition: p.device === verifiedGeometry.ignition.device })) : [], [r.points, verifiedGeometry])
   const [parameterReady, setParameterReady] = useState<{ source: string; ready: boolean }>()
   const onSpatialChecked = useCallback((ready: boolean) => {
     setSpatialCheck({ source: sourceKey, ready })
-    if (!ready) { setConfirmedSource(undefined); setParameterReady(undefined) }
+    if (!ready) { setConfirmedSource(undefined); setParameterReady(undefined); setGeometry(undefined) }
   }, [sourceKey])
   const onParameterReady = useCallback((ready: boolean) => setParameterReady({ source: sourceKey, ready }), [sourceKey])
   const [derived, setDerived] = useState<{ source: string; url: string }>()
@@ -52,7 +59,7 @@ export function WorkbenchPage() {
     <div className="workbench-layout">
       <section className="workbench-view">
         {independent && scan?.source === sourceKey ? <Suspense fallback={<p role="status">正在加载扫描预览…</p>}><ScanPreview key={`${sourceKey}/${scan.model.objUrl}`} {...scan.model} /></Suspense>
-          : <RoomPreview key={`${sourceKey}/${derived?.source === sourceKey ? derived.url : ''}`} modelOnly modelUrl={independent ? derived?.source === sourceKey ? derived.url : undefined : model ? `/room-assets/${model.id}` : undefined} />}
+          : <RoomPreview key={`${sourceKey}/${derived?.source === sourceKey ? derived.url : ''}`} modelOnly plan={<RoomPlan data={verifiedGeometry} />} points={previewPoints} modelUrl={independent ? derived?.source === sourceKey ? derived.url : undefined : model ? `/room-assets/${model.id}` : undefined} />}
       </section>
       <section className="panel workbench-settings" aria-label="当前步骤设置">
         <h2>{steps[step]}</h2>
@@ -68,7 +75,7 @@ export function WorkbenchPage() {
             {r.sources.map((s, i) => <option key={i} value={i}>{s.scene_code} / {s.room_id}</option>)}
           </select>
           {!model && <p>尚未取得当前房间模型。</p>}
-          <SpatialPanel summary onChecked={onSpatialChecked} />
+          <SpatialPanel summary onChecked={onSpatialChecked} onVerified={onVerified} />
           <label className="workbench-check"><input type="checkbox" checked={confirmed} disabled={!roomReady}
             onChange={e => recorder.record('draft_change', () => setConfirmedSource(e.target.checked ? sourceKey : undefined))} />确认使用当前已登记房间</label>
           {!roomReady && <p role="status">请先完成空间检查，再确认当前房间。</p>}

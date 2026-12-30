@@ -40,7 +40,7 @@
 @media(max-width:540px) { .workbench-view .viewport { height:300px; min-height:0; } }
 
 /* Balanced two-pane editor: only the settings pane scrolls on desktop. */
-.workbench { --workspace-height:clamp(640px,calc(100dvh - 220px),960px); }
+.workbench { --workspace-height:var(--workspace-pane-height); }
 .workbench-source { margin-bottom:12px; font-size:14px; }
 .workbench-layout { grid-template-columns:minmax(0,1fr) minmax(340px,420px); align-items:stretch; }
 .workbench-settings { padding:20px; gap:12px; font-size:14px; scrollbar-gutter:stable; }
